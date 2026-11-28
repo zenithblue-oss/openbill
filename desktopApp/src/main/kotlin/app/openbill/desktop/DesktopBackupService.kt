@@ -40,6 +40,13 @@ internal class DesktopBackupService(
         return "Backup saved to ${out.name}"
     }
 
+    override suspend fun saveFile(fileName: String, bytes: ByteArray): String? {
+        val target = withContext(Dispatchers.IO) { chooseFile("Save backup", FileDialog.SAVE, fileName) } ?: return null
+        val out = if (target.name.endsWith(".zip")) target else File(target.path + ".openbill.zip")
+        withContext(Dispatchers.IO) { out.writeBytes(bytes) }
+        return "Saved ${out.name}"
+    }
+
     override suspend fun pickBackup(askPassword: suspend () -> String?, onProgress: OnProgress): BackupSummary? {
         val file = withContext(Dispatchers.IO) { chooseFile("Choose a backup", FileDialog.LOAD, null) } ?: return null
         val password = if (withContext(Dispatchers.IO) { BackupCrypto.isEncrypted(file) }) askPassword() ?: return null else null

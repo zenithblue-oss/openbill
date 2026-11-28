@@ -62,6 +62,12 @@ interface BackupService {
 
     /** Replaces all local data with the archive (keeping a safety copy), then restarts or closes the app. */
     suspend fun restore(summary: BackupSummary, onProgress: OnProgress = {})
+
+    /**
+     * Asks where to save [bytes] as [fileName] (a backup file downloaded from the sync server); a message for the user,
+     * or null if cancelled. Where this is not offered the call fails with an explanation.
+     */
+    suspend fun saveFile(fileName: String, bytes: ByteArray): String? = throw UnsupportedOperationException("Saving files is not available here")
 }
 
 /** Provided by each app shell; null hides the section (e.g. in previews). */

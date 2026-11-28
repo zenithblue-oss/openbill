@@ -322,6 +322,7 @@ class SyncManager(
     suspend fun downloadServerBackup(): ServerBackupFile {
         val c = requireNotNull(state.value.connection) { "Not connected" }
         val slug = c.workspaceName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifBlank { "workspace" }
+        // ponytail: the date is UTC (no date library in common code); just a label, so late-night IST shows the day before.
         val day = Clock.System.now().toString().take(10).replace("-", "")
         return ServerBackupFile("server-backup-$slug-$day.openbill.zip", transport().exportBackup(c.workspaceId))
     }

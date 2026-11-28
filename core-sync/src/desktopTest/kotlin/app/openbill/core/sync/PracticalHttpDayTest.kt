@@ -29,7 +29,8 @@ class PracticalHttpDayTest {
         val ws = System.getProperty("openbill.sim.workspace")!!
         val root = File(System.getProperty("openbill.sim.keep")!!)
         val phase = System.getProperty("openbill.sim.phase") ?: "1"
-        val client = HttpClient(OkHttp)
+        // A self-signed server is trusted by its pinned fingerprint (-Popenbill.sim.fingerprint=AA:BB:...), like a paired device.
+        val client = syncHttpClient(System.getProperty("openbill.sim.fingerprint"))
         try {
             // Like a paired device: sign in once, keep the refresh token, work offline when the server is down.
             val tokenFile = File(root, "refresh.token")

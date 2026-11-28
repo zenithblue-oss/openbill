@@ -64,7 +64,7 @@ kotlin {
 tasks.withType<Test>().configureEach {
     listOf(
         "openbill.sim.seed", "openbill.sim.seeds", "openbill.sim.steps", "openbill.sim.keep",
-        "openbill.sim.url", "openbill.sim.workspace", "openbill.sim.phase", "openbill.sim.serverdb",
+        "openbill.sim.url", "openbill.sim.workspace", "openbill.sim.phase", "openbill.sim.serverdb", "openbill.sim.fingerprint",
     ).forEach { key ->
         providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
     }

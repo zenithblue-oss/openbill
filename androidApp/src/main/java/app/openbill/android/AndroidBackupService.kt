@@ -53,6 +53,14 @@ class AndroidBackupService(
         return "Backup saved"
     }
 
+    override suspend fun saveFile(fileName: String, bytes: ByteArray): String? {
+        val uri = createDocument(fileName) ?: return null
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("Could not open the chosen location")
+        }
+        return "Saved $fileName"
+    }
+
     override suspend fun pickBackup(askPassword: suspend () -> String?, onProgress: OnProgress): BackupSummary? {
         val uri = openDocument() ?: return null
         val file = withContext(Dispatchers.IO) {

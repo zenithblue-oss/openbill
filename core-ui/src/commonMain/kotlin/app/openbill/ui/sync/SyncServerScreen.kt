@@ -70,6 +70,7 @@ import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.PrimaryButton
 import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.pageGutter
+import app.openbill.ui.more.LocalBackupService
 import app.openbill.ui.pdf.encodeQr
 import app.openbill.ui.theme.Spacing
 import kotlin.time.Instant
@@ -279,6 +280,7 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
     val messages = LocalAppMessages.current
     val connection = status.connection ?: return
     var inviting by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var devices by remember { mutableStateOf<List<ServerDevice>?>(null) }
     var devicesError by remember { mutableStateOf<String?>(null) }
@@ -338,6 +340,26 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
                     Text(if (status.phase == SyncStatus.Phase.SYNCING) "Syncing…" else "Sync now")
                 }
                 OutlinedButton(onClick = { inviting = true }) { Text("Add another device") }
+            }
+            val backupService = LocalBackupService.current
+            if (backupService != null && status.signedOut == null) {
+                OutlinedButton(
+                    enabled = !downloading,
+                    onClick = {
+                        downloading = true
+                        scope.launch {
+                            runCatching { sync.downloadServerBackup().let { backupService.saveFile(it.fileName, it.bytes) } }
+                                .onSuccess { saved -> saved?.let { messages?.show(it) } }
+                                .onFailure { messages?.show(it.message ?: "Could not download the backup") }
+                            downloading = false
+                        }
+                    },
+                ) { Text(if (downloading) "Preparing backup…" else "Download server backup") }
+                Text(
+                    "Owner only. Saves the server's copy of this business, with pictures, as a backup file. To use it without a server, choose Restore from backup in the Backup section (the app asks to leave the server first; the restored business is standalone).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (sync.canSkipMetered) {
                 Row(
