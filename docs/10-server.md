@@ -249,7 +249,7 @@ uses. How to run it: [server-setup.md](server-setup.md).
 - **Wire**: `SyncWire` (JSON bodies) and `HttpSyncTransport` (Ktor client, OkHttp on Android
   and the JVM) implement `SyncTransport`. 5xx, 408, 429 and link failures are retryable
   `SyncTransportException`; 4xx refusals, 501 and a rejected sign-in are `SyncRefusedException`.
-  Not wired into the apps until pairing (S1b).
+  The apps use it from S1b (`SyncManager`, section 7.2).
 - **Accounts** (`instance.sqlite`, schema version checked, downgrade refused): local users with
   PBKDF2 hashes; a one-time setup token (`obst_`) printed on start while no admin exists, or
   `openbill-server admin create`; sign-in gives a refresh token (`obrt_`, 90 days, not rotated,
@@ -363,6 +363,22 @@ coordinate a single counter, so:
 - Unpairing keeps the local database and marks it standalone. Re-pairing requires a fresh
   snapshot exchange, so diverged copies are never silently merged.
 
+As built (S1b): the first device to connect to an empty workspace seeds it and keeps its
+plain counters (`INV-0006` goes on as `INV-0007`). A device that connects to a workspace with
+data downloads a snapshot, asks for confirmation when it already holds data of its own, keeps
+its old database as `before-sync-join-<time>.db` in the app's backup area, takes the snapshot
+and its own series (A, B, ...), and restarts the app. Disconnect revokes the device on the
+server (best effort), stops the outbox and keeps the database, the series and every counter,
+so numbering never restarts at `INV-0001`; changes made after the last sync stay on that
+device only. Connecting again always goes through the snapshot path, so such local changes are
+kept only in the safety copy.
+
+Background sync (S1b): at app start, shortly after a local write (debounced), and about once
+a minute while the app is open; it never runs in a foreground service and never blocks the UI.
+Failures back off and show in Settings > Sync server; an op the server refuses is listed with
+its reason and pauses automatic sync until the owner has seen it. Android can skip metered
+networks ("Wait for Wi-Fi").
+
 ### 6.7 Server-side validation
 
 On apply, the server re-runs the same `core-domain` validation the device ran, including a
@@ -410,6 +426,24 @@ No external identity provider is required. OIDC login is a later optional plugin
    redeems the invitation with the user's password or an owner approval.
 4. The server issues a device-bound refresh token and records the device in the audit log.
 5. Devices without a camera, and the CLI, can paste the invitation as text.
+
+**As built (S1b).** The code is 12 Crockford base32 characters (`XXXX-XXXX-XXXX`, about 60 bits),
+stored only as a hash, valid 10 minutes, one use. A wrong or used code answers the same
+403 `bad_code`. The payload is the server URL, the workspace id, the code and, for a
+self-signed server, the certificate SHA-256: a QR code, an `openbill://pair?u=...&c=...&w=...&fp=...`
+link (on Android also opened from outside the app), or the URL and code typed by
+hand. When a fingerprint is given the client trusts that leaf certificate only (hostname checks
+are off because the fingerprint is the identity); otherwise the normal system trust applies.
+Plain `http` is accepted only for this machine, or for any address after an explicit LAN
+opt-in with a warning. The device generates its own id; a second active device with the same
+id is refused (409 `device_exists`). Redeeming returns the device's refresh token, which is
+bound to that device and rotates on every use. The owner creates a code in the app
+(Settings > Sync server > Add another device) or with `openbill-server pair create --workspace <id>`,
+lists devices with `device list` and revokes with `device revoke <id>` (or `token revoke <user>`
+for every token of an account). Pairing endpoints are throttled per address (doubling, 1 to
+64 minutes) and per account (15 to 120 seconds), persisted in `instance.sqlite` so a restart
+does not reset them; a per-account lock is short on purpose so a stranger cannot lock the
+owner out for long.
 
 Revoking a device invalidates its tokens immediately. Ops it pushes afterwards are
 quarantined for owner review, not applied and not discarded, because they may be legitimate
@@ -608,7 +642,7 @@ A thin web client is a later milestone, not part of the first server releases.
 | Milestone | Deliverable | Depends on |
 | --- | --- | --- |
 | S0 | Done. Sync protocol spec, `core-sync` with outbox and in-memory server, simulation suite green. S0a: local operation log, device identity, schema 19 (section 6.2.1). S0b: engine, server validation, per-device series, schema 20 (section 6.2.2) | 1.0 |
-| S1 | Single-user multi-device sync: Ktor server, SQLite, local accounts, QR pairing, push/pull, snapshots, per-device series, scheduled backups. S1a done: server process, SQLite op log per workspace, accounts and tokens, HTTP sync and seeding, TLS (files or self-signed), JAR, runtime tarball, image, Compose, systemd, install script (section 6.2.3). Next: S1b pairing, S1c snapshots and backups | S0 |
+| S1 | Single-user multi-device sync: Ktor server, SQLite, local accounts, QR pairing, push/pull, snapshots, per-device series, scheduled backups. S1a done: server process, SQLite op log per workspace, accounts and tokens, HTTP sync and seeding, TLS (files or self-signed), JAR, runtime tarball, image, Compose, systemd, install script (section 6.2.3). S1b done: one-time pairing codes, QR, link and manual pairing, device-bound rotating refresh tokens, certificate pinning, device list and revoke, persistent throttling, admin CLI (`pair`, `device`, `token`), Settings > Sync server in the apps, background sync, join by snapshot, disconnect. Next: S1c snapshots and backups | S0 |
 | S2 | Multi-user: memberships, roles, CA seat, device management, review tasks, hash-chained audit | S1 |
 | S3 | REST API v1 with OpenAPI, API tokens, CLI remote mode ([11-cli.md](11-cli.md)) | S2 |
 | S4 | PostgreSQL adapter, E2EE workspaces, metrics and OpenTelemetry, OCI image | S3 |

@@ -95,7 +95,7 @@ lookup, e-invoice and e-way bill) or are app UI translation (invoices already pr
 | POS | Counter billing: scan or search items, Cash sale default, held bills, split tender with change, keyboard shortcuts, tablet layout, thermal receipt | 100% (5 / 5) |
 | Desktop apps | Windows and Linux builds run the shared UI | Stable |
 | CLI | Direct mode: masters, invoices and PDF, orders, recurring, payments, stock, import/export, attachments, reports, GST, Tally, audit, staff sign-in with roles | C0-C3 complete |
-| Server | S0 done; S1a done: `openbill-server` (Ktor, SQLite op log per workspace, local accounts and hashed tokens, HTTP sync, built-in or self-signed TLS), JAR, runtime tarball, Docker/Compose with Caddy, systemd and install script ([docs/server-setup.md](docs/server-setup.md)); device pairing next (S1b) | S1a of S0-S3 |
+| Server | S0 done; S1a done: `openbill-server` (Ktor, SQLite op log per workspace, local accounts and hashed tokens, HTTP sync, built-in or self-signed TLS), JAR, runtime tarball, Docker/Compose with Caddy, systemd and install script ([docs/server-setup.md](docs/server-setup.md)); S1b done: pair devices by QR, link or code, live background sync, device list and revoke, disconnect (Settings > Sync server); snapshots and server backups next (S1c) | S1b of S0-S3 |
 
 ## What's left
 
@@ -122,7 +122,7 @@ businesses have little recourse. OpenBill aims to provide a transparent, local-f
 alternative:
 
 - Your data stays in an open SQLite database that you can back up and move.
-- Core billing and inventory work without a network connection.
+- Core billing and inventory work without a network connection. The only network use is the optional sync server you run yourself.
 - No advertising SDKs, contact harvesting, or hidden telemetry.
 - Import and export are first-class features, not paid add-ons.
 - The tax engine is testable and auditable.

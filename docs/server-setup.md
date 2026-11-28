@@ -1,9 +1,9 @@
 # OpenBill Server setup
 
 The server is optional: every app works without it. It keeps your devices in sync and holds
-a copy of the books. Design: [10-server.md](10-server.md). Status: milestone S1a (server,
-accounts, HTTP sync). Pairing devices from the apps arrives in S1b, so for now this is for
-trying the server out and for operators preparing an install.
+a copy of the books. Design: [10-server.md](10-server.md). Status: milestone S1b (server,
+accounts, HTTP sync, pairing devices from the apps). Snapshots and scheduled server backups
+arrive in S1c.
 
 Pick one:
 
@@ -66,7 +66,7 @@ sudo bash install-server.sh            # or: --version v1.2.0, --docker
 
 It listens on port 8090 on every interface with a self-signed certificate (created once, kept
 in `/var/lib/openbill/keys`, so its fingerprint stays the same). Devices will pin that
-fingerprint when they pair (S1b); browsers and curl need `-k` until then. Settings:
+fingerprint when they pair (the pairing link and QR code carry it); browsers and curl need `-k`. Settings:
 `/etc/openbill/server.env`; logs: `journalctl -u openbill-server`.
 
 If other devices cannot connect, the firewall may block the port. On a distribution with
@@ -75,6 +75,38 @@ with ufw: `sudo ufw allow 8090/tcp`. Allow it on your LAN only, not from the int
 
 Without the script (any OS with Java 17+): run the JAR with `OPENBILL_SERVER_BIND=0.0.0.0` and
 `OPENBILL_TLS_MODE=self_signed`.
+
+## Connecting devices
+
+Owner only, in the app: More > Sync server.
+
+1. On the server, create a workspace and a one-time pairing code (valid 10 minutes, one use):
+   `openbill-server workspace create "Sharma Traders" --user admin`, then
+   `openbill-server pair create --workspace <id> --url https://192.168.1.20:8090`. It prints
+   the code, the certificate SHA-256 of a self-signed server and an `openbill://pair?...` link.
+2. First device: Sync server > Connect, paste the link, or type the server address and code
+   (add the fingerprint for a self-signed server). If the server's workspace is empty, this
+   device uploads its books and becomes the source; its invoice numbers carry on unchanged.
+3. Another device: on a connected device open Sync server > Add another device (a QR code and
+   a copyable link; the code works once), then on the new device scan it (Android), paste the
+   link, or type the address and code. A device that joins a workspace with data downloads a
+   snapshot, keeps its previous database as a safety copy, gets its own number series (for
+   example `INV-A-0001`) and restarts once. On a new install the first-run screen has
+   "Already use a sync server? Connect this device instead".
+4. Changes sync in the background while the app is open, a few seconds after each save and
+   about every minute otherwise; Sync now forces it. Edits made offline are sent when the
+   server is reachable again. The screen shows the state, the devices and any change the
+   server refused, with the reason.
+5. Lost or stolen device: Sync server > Remove next to it, or
+   `openbill-server device list` then `device revoke <id>`. It is cut off at once; changes it
+   made offline are held for review, not applied.
+6. Disconnect this device keeps all data and numbering on it and works on its own again.
+   Connecting it again needs a new code; if the server still lists the old entry, remove it
+   first (the app tells you).
+
+Plain `http` is accepted only to this PC. For a LAN server use https with the pinned
+fingerprint; the app refuses http to other addresses unless you opt in, with a warning.
+Item images and other attachments do not sync yet.
 
 ## VPS with a domain (Docker Compose and Caddy)
 
@@ -144,7 +176,12 @@ mode 0600). Commands: `openbill-server serve | version | admin create <name> | a
 
 - Passwords are hashed (PBKDF2-SHA256, 600,000 iterations); tokens are stored only as hashes
   and never logged; logs carry method, path, status and time only.
-- Five failed sign-ins in a minute lock the account and the address for a minute, doubling up
-  to 64 minutes.
+- Failed sign-ins and pairing attempts are throttled per address (doubling up to 64 minutes)
+  and per account (a short lock, so a stranger cannot lock the owner out); the counters are
+  stored, so a restart does not reset them.
+- A pairing code is 12 characters, valid 10 minutes, one use, stored only as a hash. Treat the
+  link or QR code like a password until it has been used.
+- Device refresh tokens are bound to one device and replaced on every use; revoking a device
+  ends its tokens at once.
 - Plain HTTP is refused except on localhost or with `allow_insecure_http`; there is no CORS.
 - Keep the data directory private (the server creates it with mode 0700) and back it up.
