@@ -30,6 +30,48 @@ object SyncSnapshots {
         listOf("sync_state", "sync_outbox", "sync_inbox", "voucher_number_sequences").forEach { c.execSQL("DELETE FROM `$it`") }
     }
 
+    /**
+     * Makes a server copy [file] the database of a standalone business (the "download server backup" export):
+     * [prepare], then one number counter per (business, document type, financial year) that goes on after
+     * the highest number issued so far, so the app never repeats an invoice number. When several series
+     * issued numbers (`INV-0006`, `INV-A-0003`, `INV-B-0002`) the plainest prefix is continued.
+     */
+    fun toStandalone(file: File) {
+        val c = BundledSQLiteDriver().open(file.path)
+        try {
+            prepare(c)
+            class Group(val firm: String, val year: String, val type: String, val prefix: String, var highest: Long, var digits: Int)
+            val groups = HashMap<String, Group>()
+            c.prepare("SELECT firmId, financialYearId, type, number FROM vouchers WHERE number IS NOT NULL").use { s ->
+                while (s.step()) {
+                    val number = s.getText(3)
+                    val n = number.substringAfterLast('-').toLongOrNull() ?: continue
+                    val g = Group(s.getText(0), s.getText(1), s.getText(2).lowercase(), number.substringBeforeLast('-', ""), n, number.substringAfterLast('-').length)
+                    val key = "${g.firm}|${g.year}|${g.type}|${g.prefix}"
+                    groups[key]?.let { if (n > it.highest) it.highest = n; it.digits = maxOf(it.digits, g.digits) } ?: run { groups[key] = g }
+                }
+            }
+            val now = System.currentTimeMillis()
+            for (g in groups.values.groupBy { "${it.firm}|${it.year}|${it.type}" }.values.map { list -> list.minWith(compareBy<Group> { it.prefix.length }.thenBy { it.prefix }) }) {
+                c.prepare(
+                    "INSERT OR IGNORE INTO voucher_number_sequences (firmId, documentType, financialYearId, nextNumber, prefix, padding, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ).use {
+                    it.bindText(1, g.firm)
+                    it.bindText(2, g.type)
+                    it.bindText(3, g.year)
+                    it.bindLong(4, g.highest + 1)
+                    it.bindText(5, g.prefix)
+                    it.bindLong(6, g.digits.toLong().coerceIn(1, 12))
+                    it.bindLong(7, now)
+                    it.bindLong(8, now)
+                    it.step()
+                }
+            }
+        } finally {
+            c.close()
+        }
+    }
+
     /** A consistent copy of a live database file. */
     fun vacuumInto(source: File, out: File) {
         val c = BundledSQLiteDriver().open(source.path)

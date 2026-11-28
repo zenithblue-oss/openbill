@@ -549,7 +549,8 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
         }
     }
 
-    private companion object {
+    companion object {
+        /** `PRAGMA user_version` of this server's `instance.sqlite`; backups from a newer one are refused. */
         const val SCHEMA = 3L
         const val DAY = 86_400_000L
         const val GENESIS = "0"

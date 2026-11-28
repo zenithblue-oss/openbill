@@ -33,16 +33,39 @@ data class ServerConfig(
     val refreshTokenDays: Long = 90,
     /** The address devices reach this server at, for `openbill-server pair create` links (default: this machine's LAN address). */
     val publicUrl: String? = null,
+    /** Scheduled backups (S1d, docs/10-server.md section 9): every [backupIntervalHours] hours (0 = off), newest [backupKeep] kept. */
+    val backupIntervalHours: Long = 24,
+    val backupKeep: Int = 7,
+    /** Where archives go (default `<data-dir>/backups`); put it on another disk or a mounted share for real protection. */
+    val backupDir: File? = null,
+    /** A file holding the passphrase archives are encrypted with (never the passphrase itself, section 3); null: not encrypted. */
+    val backupPassphraseFile: File? = null,
+    /** Pictures no row refers to are removed after this many hours (a picture is uploaded before the row that names it). */
+    val blobGraceHours: Long = 168,
+    /** The settings file this was read from, kept in archives. */
+    val configFile: File? = null,
 ) {
     enum class TlsMode { OFF, FILES, SELF_SIGNED }
 
     val secure get() = tls != TlsMode.OFF
+
+    val backupsDir: File get() = backupDir ?: File(dataDir, "backups")
+
+    /** The archive passphrase from its file (first line, trimmed); null when none is configured. */
+    fun backupPassphrase(): CharArray? = backupPassphraseFile?.let { f ->
+        require(f.isFile) { "backup.passphrase_file $f is not a readable file" }
+        val text = f.readLines().firstOrNull()?.trim().orEmpty()
+        require(text.length >= MIN_PASSPHRASE) { "The backup passphrase in $f must be at least $MIN_PASSPHRASE characters" }
+        text.toCharArray()
+    }
 
     /** Deny-by-default checks; the message says what to change. */
     fun validate() {
         require(port in 0..65535) { "server.port must be 0-65535" }
         require(loginAttemptsPerMinute in 1..1000 && maxPushOps in 1..5000 && accessTokenMinutes in 1..1440 && refreshTokenDays in 1..3650) { "A [limits] value is out of range" }
         require(maxBlobBytes in (1L shl 20)..(1024L shl 20) && maxWorkspaceBlobBytes >= maxBlobBytes) { "limits.max_blob_mb is 1-1024 and limits.max_workspace_blob_mb at least that" }
+        require(backupIntervalHours in 0..8760 && backupKeep in 1..1000 && blobGraceHours in 1..8760) { "backup.interval_hours is 0-8760 (0 = off), backup.keep 1-1000, backup.blob_grace_hours 1-8760" }
+        backupPassphrase()?.fill(' ')
         if (tls == TlsMode.FILES) {
             require(certFile?.isFile == true && keyFile?.isFile == true) { "tls.mode = \"files\" needs readable tls.cert_file and tls.key_file" }
         }
@@ -56,6 +79,8 @@ data class ServerConfig(
     }
 
     companion object {
+        const val MIN_PASSPHRASE = 8
+
         fun isLoopback(host: String): Boolean = runCatching { InetAddress.getByName(host).isLoopbackAddress }.getOrDefault(false)
 
         fun load(env: Map<String, String> = System.getenv()): ServerConfig {
@@ -92,6 +117,12 @@ data class ServerConfig(
                 accessTokenMinutes = long("limits.access_token_minutes", d.accessTokenMinutes),
                 refreshTokenDays = long("limits.refresh_token_days", d.refreshTokenDays),
                 publicUrl = values["server.public_url"]?.trim()?.trimEnd('/')?.ifEmpty { null },
+                backupIntervalHours = long("backup.interval_hours", d.backupIntervalHours),
+                backupKeep = long("backup.keep", d.backupKeep.toLong()).toInt(),
+                backupDir = values["backup.dir"]?.trim()?.ifEmpty { null }?.let(::File),
+                backupPassphraseFile = values["backup.passphrase_file"]?.trim()?.ifEmpty { null }?.let(::File),
+                blobGraceHours = long("backup.blob_grace_hours", d.blobGraceHours),
+                configFile = file.takeIf { it.isFile },
             )
         }
 
@@ -100,6 +131,7 @@ data class ServerConfig(
             "tls.mode", "tls.cert_file", "tls.key_file", "tls.hosts",
             "limits.login_attempts_per_minute", "limits.max_push_ops", "limits.max_request_mb", "limits.max_seed_mb",
             "limits.max_blob_mb", "limits.max_workspace_blob_mb", "limits.access_token_minutes", "limits.refresh_token_days",
+            "backup.interval_hours", "backup.keep", "backup.dir", "backup.passphrase_file", "backup.blob_grace_hours",
         )
     }
 }

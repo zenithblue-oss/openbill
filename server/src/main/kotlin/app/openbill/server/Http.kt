@@ -1,6 +1,7 @@
 package app.openbill.server
 
 import androidx.sqlite.SQLiteException
+import app.openbill.core.backup.OpenBillBackup
 import app.openbill.core.database.OPENBILL_DATABASE_VERSION
 import app.openbill.core.sync.HttpSyncTransport
 import app.openbill.core.sync.SyncRefusedException
@@ -42,6 +43,10 @@ import org.slf4j.LoggerFactory
 class ServerApp(val config: ServerConfig, val instance: Instance, val sync: SyncServer, val version: String, val fingerprint: String? = null) {
     val limiter = LoginLimiter(instance, config.loginAttemptsPerMinute)
     val blobs = BlobStore(java.io.File(config.dataDir, "workspaces"))
+    val backups = ServerBackups(config, version)
+
+    /** One standalone export is prepared at a time: it copies a whole database and its pictures. */
+    val exports = java.util.concurrent.Semaphore(1)
 }
 
 /** An error with a stable code for clients (RFC 9457 problem body). */
@@ -297,6 +302,29 @@ fun Application.openBillApi(app: ServerApp) {
                 call.response.header(HttpSyncTransport.SEQ_HEADER, snapshot.seq.toString())
                 call.response.header(HttpSyncTransport.EPOCH_HEADER, snapshot.epoch)
                 call.respondBytes(snapshot.database, ContentType.Application.OctetStream)
+            }
+        }
+
+        // "Download server backup" (S1d): the workspace as an ordinary OpenBill app backup (pictures included), which the
+        // apps' Restore from backup turns into a standalone business. Owner only; built on disk, one at a time, audited.
+        get("/api/v1/workspaces/{w}/export") {
+            call.guard {
+                val user = call.user(app)
+                val w = call.workspace(app, user)
+                if (!app.instance.isOwner(w, user)) throw ApiError(403, "forbidden", "Only the workspace owner downloads a server backup")
+                if (!app.sync.exists(w)) throw ApiError(409, "not_seeded", "The workspace has no data yet")
+                if (!app.exports.tryAcquire()) throw ApiError(429, "busy", "Another backup download is being prepared; try again in a minute", 30)
+                val out = java.io.File.createTempFile(".download-", ".openbill.zip", app.backups.workDir())
+                try {
+                    withContext(Dispatchers.IO) { app.backups.exportWorkspace(w, app.sync, out, null) }
+                    app.instance.audit(user.id, "workspace.export", w, call.address(config), "${out.length()} bytes")
+                    val name = app.instance.workspace(w)?.name
+                    call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"${OpenBillBackup.defaultFileName(name, java.time.Instant.now())}\"")
+                    call.respond(LocalFileContent(out, ContentType.Application.Zip))
+                } finally {
+                    app.exports.release()
+                    out.delete()
+                }
             }
         }
 

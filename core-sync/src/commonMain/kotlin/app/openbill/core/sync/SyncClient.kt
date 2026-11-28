@@ -175,6 +175,18 @@ class SyncClient(
      * the inbox (this device applied the rejected ops before). Unsent own ops follow in the next push.
      */
     private suspend fun refill(page: PullResponse, cursor: Long) {
+        // The server went back to a point older than what this device already dropped as safe in an earlier backup
+        // (an old archive was restored on purpose): the changes between are no longer on the server and not retained here.
+        // Re-pushing what is left would hide the gap, so stop and say so; the data on this device is untouched.
+        // (Copies awaiting a second pull after an earlier restore have no seq yet: nothing to compare, the normal refill covers them.)
+        val oldest = dao.oldestRetained()
+        if (cursor > page.epochStart && (if (oldest == null) dao.retained().isEmpty() else oldest > page.epochStart + 1)) {
+            throw SyncRefusedException(
+                "The server was restored from an older backup (up to change ${page.epochStart}) than this device had already synced (${cursor}). " +
+                    "Changes after that point are not on the server and cannot be re-sent automatically. Your data on this device is unchanged; " +
+                    "ask the owner, then disconnect this device (keeping changes) and connect it again to a fresh code.",
+            )
+        }
         val common = minOf(cursor, page.epochStart, dao.oldestRetained()?.minus(1) ?: cursor)
         val responses = wholeGroups(dao.retained().map(SyncOperation::fromJson)).map { transport.push(workspaceId, it) }
         transactions.writeWith("sync.epoch") { c ->

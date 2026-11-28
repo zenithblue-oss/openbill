@@ -22,6 +22,8 @@ version = providers.gradleProperty("openbill.version").get()
 
 dependencies {
     implementation(project(":core-sync"))
+    // Server archives use the apps' password envelope; the standalone export is an app backup file.
+    implementation(project(":core-backup"))
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.ktor.server.core)

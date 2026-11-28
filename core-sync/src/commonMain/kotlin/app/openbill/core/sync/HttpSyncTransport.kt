@@ -84,6 +84,12 @@ class HttpSyncTransport(
         return Snapshot(r.headers[SEQ_HEADER]!!.toLong(), r.headers[EPOCH_HEADER]!!, r.bodyAsBytes())
     }
 
+    /**
+     * The workspace as an ordinary OpenBill app backup file with its pictures (owner only, S1d): what the apps' Restore from
+     * backup turns into a standalone business. Held in memory, like the snapshot (ponytail: stream it to a file for very large data).
+     */
+    suspend fun exportBackup(workspaceId: String): ByteArray = call(HttpMethod.Get, "/api/v1/workspaces/$workspaceId/export").bodyAsBytes()
+
     /** Seeds an empty [workspaceId] with this device's database file (section 6.6). */
     suspend fun seed(workspaceId: String, database: ByteArray) {
         call(HttpMethod.Post, "/api/v1/sync/workspaces/$workspaceId/seed", database, ContentType.Application.OctetStream)

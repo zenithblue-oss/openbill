@@ -30,6 +30,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
+/** A server backup downloaded by [SyncManager.downloadServerBackup]: an OpenBill app backup file under a suggested [fileName]. */
+class ServerBackupFile(val fileName: String, val bytes: ByteArray)
+
 /**
  * This device's link to a sync server, saved by [SyncManager]. [fingerprint] is the pinned
  * SHA-256 of a self-signed certificate; [refreshToken] is the device-bound session (rotated on use).
@@ -310,6 +313,17 @@ class SyncManager(
         val c = requireNotNull(state.value.connection) { "Not connected" }
         val invite = transport().createPairing(c.workspaceId)
         return PairingLink(c.url, invite.code, c.workspaceId, (invite.fingerprint ?: c.fingerprint)?.let { PairingLink.normalizeFingerprint(it) })
+    }
+
+    /**
+     * The server's copy of this workspace as an OpenBill app backup file with its pictures (S1d; owner only, the server
+     * refuses anyone else). Save it, then use Restore from backup to open it as a standalone, unsynced business.
+     */
+    suspend fun downloadServerBackup(): ServerBackupFile {
+        val c = requireNotNull(state.value.connection) { "Not connected" }
+        val slug = c.workspaceName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifBlank { "workspace" }
+        val day = Clock.System.now().toString().take(10).replace("-", "")
+        return ServerBackupFile("server-backup-$slug-$day.openbill.zip", transport().exportBackup(c.workspaceId))
     }
 
     /** Every device of the workspace, removed ones included. */

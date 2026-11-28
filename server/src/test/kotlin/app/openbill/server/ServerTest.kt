@@ -96,6 +96,35 @@ class ServerTest {
     }
 
     @Test
+    fun backupSettingsComeFromTomlAndEnvironmentAndAreChecked() {
+        val dir = File(root, "cfgb").apply { mkdirs() }
+        File(dir, "server.toml").writeText("[backup]\ninterval_hours = 6\nkeep = 3\ndir = \"/mnt/backups\"\npassphrase_file = \"/nonexistent/pass\"\nblob_grace_hours = 48\n")
+        val c = ServerConfig.load(mapOf("OPENBILL_DATA_DIR" to dir.path, "OPENBILL_BACKUP_KEEP" to "5"))
+        assertEquals(6, c.backupIntervalHours)
+        assertEquals(5, c.backupKeep, "environment wins over the file")
+        assertEquals(48, c.blobGraceHours)
+        assertEquals(File("/mnt/backups"), c.backupsDir)
+        assertEquals(File(dir, "backups"), ServerConfig(dir).backupsDir, "default: inside the data directory")
+        // A passphrase file that is missing or too short fails when the server starts, not at the first backup.
+        assertTrue(assertFailsWith<IllegalArgumentException> { c.validate() }.message!!.contains("passphrase_file"))
+        val short = File(root, "short.txt").apply { writeText("abc\n") }
+        assertFailsWith<IllegalArgumentException> { c.copy(backupPassphraseFile = short).validate() }
+        val good = File(root, "good.txt").apply { writeText("a long enough passphrase\n") }
+        c.copy(backupPassphraseFile = good).validate()
+        assertFailsWith<IllegalArgumentException> { c.copy(backupPassphraseFile = good, backupKeep = 0).validate() }
+        assertFailsWith<IllegalArgumentException> { ServerConfig.load(mapOf("OPENBILL_DATA_DIR" to dir.path, "OPENBILL_BACKUP_KEEP" to "many")) }
+    }
+
+    @Test
+    fun aSecondServerOnTheSameDataDirectoryIsRefused() {
+        val first = start()
+        val e = assertFailsWith<IllegalStateException> { startServer(ServerConfig(File(root, "data"), port = 0)) }
+        assertTrue(e.message!!.contains("is using"), e.message)
+        first.close()
+        start().close() // free again once the first one stopped
+    }
+
+    @Test
     fun passwordsAndThrottle() {
         val hash = Passwords.hash("correct horse battery")
         assertTrue(Passwords.verify("correct horse battery", hash))

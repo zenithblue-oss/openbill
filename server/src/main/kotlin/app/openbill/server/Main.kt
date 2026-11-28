@@ -20,22 +20,43 @@ private const val SWEEP_MS = 24 * 60 * 60 * 1000L
 val VERSION: String =ServerApp::class.java.`package`?.implementationVersion ?: "dev"
 
 /** A started server: [port] is the bound one (useful with port 0). */
-class RunningServer(val engine: EmbeddedServer<*, *>, val port: Int, val app: ServerApp, val tls: TlsMaterial?, private val housekeeping: Timer? = null) : AutoCloseable {
+class RunningServer(
+    val engine: EmbeddedServer<*, *>,
+    val port: Int,
+    val app: ServerApp,
+    val tls: TlsMaterial?,
+    private val housekeeping: Timer? = null,
+    private val backupTimer: Timer? = null,
+    private val dataLock: DataLock? = null,
+) : AutoCloseable {
     val baseUrl get() = (if (tls != null) "https" else "http") + "://" + (if (app.config.bind == "0.0.0.0" || app.config.bind == "::") "localhost" else app.config.bind) + ":" + port
 
     override fun close() {
         housekeeping?.cancel()
+        backupTimer?.cancel()
         engine.stop(500, 3_000)
+        // A backup that is still running finishes before the databases it copies are closed.
+        app.backups.quiesce()
         runBlocking { app.sync.close() }
         app.instance.close()
+        dataLock?.close()
     }
 }
+
+private const val BACKUP_TICK_MS = 10 * 60 * 1000L
 
 /** Opens the data directory (section 3 layout), prints the first-run setup token, and starts listening. */
 fun startServer(config: ServerConfig): RunningServer {
     config.validate()
     privateDir(config.dataDir)
-    val instance = Instance(File(config.dataDir, "instance.sqlite"))
+    // One server per data directory; also what an offline restore checks before it replaces files.
+    val dataLock = DataLock.tryAcquire(config.dataDir) ?: throw IllegalStateException("Another OpenBill Server (or an admin restore) is using ${config.dataDir}")
+    val instance = try {
+        Instance(File(config.dataDir, "instance.sqlite"))
+    } catch (e: Throwable) {
+        dataLock.close()
+        throw e
+    }
     privateFile(File(config.dataDir, "instance.sqlite"))
     val tls = tlsMaterial(config)
     // Devices pin only a self-signed certificate; a CA-issued one renews every few months and is checked the normal way.
@@ -45,6 +66,15 @@ fun startServer(config: ServerConfig): RunningServer {
     fun sweep() = runCatching { instance.sweep() }.onSuccess { if (it > 0) log.info("Housekeeping removed {} expired rows", it) }.onFailure { log.warn("Housekeeping failed: {}", it.toString()) }
     sweep()
     val housekeeping = Timer("openbill-housekeeping", true).apply { schedule(timerTask { sweep() }, SWEEP_MS, SWEEP_MS) }
+    // Scheduled backups (S1d): checked every ten minutes, taken when the newest archive is older than backup.interval_hours.
+    app.backups.cleanScratch()
+    val backupTimer = if (config.backupIntervalHours <= 0) null else Timer("openbill-backup", true).apply {
+        schedule(
+            timerTask { runCatching { app.backups.createIfDue(instance, app.sync) }.onFailure { log.warn("Scheduled backup failed: {}", it.toString()) } },
+            60_000L, BACKUP_TICK_MS,
+        )
+    }
+    if (config.backupIntervalHours <= 0) log.warn("Scheduled backups are off (backup.interval_hours = 0)")
     if (!config.secure && !ServerConfig.isLoopback(config.bind)) {
         log.warn("Plain HTTP on {} (allow_insecure_http): only safe behind a TLS reverse proxy on a private network", config.bind)
     }
@@ -65,9 +95,17 @@ fun startServer(config: ServerConfig): RunningServer {
         requestReadTimeoutSeconds = 60
         responseWriteTimeoutSeconds = 60
     }) { openBillApi(app) }
-    engine.start(wait = false)
+    try {
+        engine.start(wait = false)
+    } catch (e: Throwable) {
+        housekeeping.cancel()
+        backupTimer?.cancel()
+        instance.close()
+        dataLock.close()
+        throw e
+    }
     val port = runBlocking { engine.engine.resolvedConnectors().first().port }
-    val running = RunningServer(engine, port, app, tls, housekeeping)
+    val running = RunningServer(engine, port, app, tls, housekeeping, backupTimer, dataLock)
     log.info("OpenBill Server {} on {} (data in {})", VERSION, running.baseUrl, config.dataDir)
     tls?.let { log.info("TLS certificate SHA-256 fingerprint: {}", it.fingerprint) }
     if (!instance.hasUsers()) {
@@ -110,10 +148,12 @@ private const val USAGE = """Usage: openbill-server [serve]                 run 
        openbill-server device revoke <device id> [--workspace <id>]
        openbill-server token revoke <username>  end every session and device token of an account
        openbill-server audit verify            check the server audit log's hash chain
+$BACKUP_USAGE
        openbill-server version"""
 
 private fun run(args: List<String>): Int = when (args.firstOrNull()) {
     "pair", "device", "token", "workspace" -> withInstance { instance -> adminCommand(instance, args) }
+    "backup" -> backupCommand(ServerConfig.load(), VERSION, args.drop(1))
     else -> runBasic(args)
 }
 

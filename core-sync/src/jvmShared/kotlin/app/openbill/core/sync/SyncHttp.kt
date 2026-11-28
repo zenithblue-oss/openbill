@@ -39,7 +39,8 @@ actual fun syncHttpClient(fingerprint: String?): HttpClient =HttpClient(OkHttp) 
     engine {
         config {
             connectTimeout(15, TimeUnit.SECONDS)
-            readTimeout(60, TimeUnit.SECONDS)
+            // Long enough for the server to pack a "download server backup" before its first byte (ponytail: a workspace that needs longer fails retryably).
+            readTimeout(180, TimeUnit.SECONDS)
             writeTimeout(60, TimeUnit.SECONDS)
             if (fingerprint != null) {
                 val trust = PinnedTrust(fingerprint)

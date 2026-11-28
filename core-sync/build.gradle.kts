@@ -53,6 +53,8 @@ kotlin {
                 implementation(libs.androidx.sqlite.bundled)
                 // HTTP contract test: the simulation against the real server process code.
                 implementation(project(":server"))
+                // Server backups and the standalone export (S1d) are read back with the apps' own backup code.
+                implementation(project(":core-backup"))
             }
         }
     }

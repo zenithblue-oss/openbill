@@ -75,6 +75,30 @@ class SyncServer(
     /** Process restart: the database and the log are closed and reopened from their files. */
     suspend fun restart(id: String) = ws(id).let { w -> w.mutex.withLock { w.reopen() } }
 
+    /**
+     * Server backups (S1d): consistent copies of the workspace's database and log, taken between
+     * requests so both stand at the same seq. The caller archives and verifies them, then calls
+     * [markDurable]: devices may drop their retained copies only for what a verified archive holds.
+     */
+    suspend fun checkpoint(id: String, projection: File, oplog: File): Checkpoint = ws(id).let { w ->
+        w.mutex.withLock {
+            SyncSnapshots.vacuumInto(w.file, projection)
+            SyncSnapshots.vacuumInto(File(w.home, OPLOG), oplog)
+            Checkpoint(w.log.head(), w.epoch)
+        }
+    }
+
+    /** Ops up to [seq] are in a verified archive, so they survive a restore from it (never lowers the mark). */
+    suspend fun markDurable(id: String, seq: Long) = ws(id).let { w -> w.mutex.withLock { w.makeDurable(seq) } }
+
+    /** A consistent copy of the projection alone (the standalone export), and the seq it stands at. */
+    suspend fun copyProjection(id: String, out: File): Long = ws(id).let { w ->
+        w.mutex.withLock {
+            SyncSnapshots.vacuumInto(w.file, out)
+            w.log.head()
+        }
+    }
+
     suspend fun close() = lock.withLock {
         workspaces.values.forEach { w -> w.mutex.withLock { w.close() } }
         workspaces.clear()
@@ -264,6 +288,13 @@ class SyncServer(
             }
         }
 
+        fun makeDurable(seq: Long) {
+            val mark = minOf(seq, log.head())
+            if (mark <= durable) return
+            durable = mark
+            log.setMeta(mapOf(DURABLE to mark.toString()))
+        }
+
         fun backup() {
             backupFile.delete()
             SyncSnapshots.vacuumInto(file, backupFile)
@@ -310,6 +341,22 @@ class SyncServer(
         private const val BACKUP_SEQ = "backupSeq"
 
         /**
+         * A workspace restored from a server archive (the server is stopped): the log in [oplog] is the
+         * archive's, so it ends at its own head, and a new epoch begins there with everything in it
+         * durable. Devices see the new epoch and re-push what they hold beyond that point. Returns the head.
+         */
+        fun startRestoredEpoch(oplog: File): Long = SqliteSyncLog(oplog).use { log ->
+            val head = log.head()
+            log.truncateAfter(head, mapOf(EPOCH to newEpoch(), EPOCH_START to head.toString(), DURABLE to head.toString()))
+            head
+        }
+
+        /** The seq up to which devices have dropped their copies (0 when unknown): a restore to less than this loses changes. */
+        fun durableOf(oplog: File): Long = SqliteSyncLog(oplog).use { it.meta(DURABLE)?.toLongOrNull() ?: 0L }
+
+        private fun newEpoch() = Ulid.create(Clock.System.now().toEpochMilliseconds()).toString()
+
+        /**
          * Whether [e] is the op's fault (a rule, a malformed op, a constraint), so the op is
          * rejected for good; anything else (disk, locks) fails the call and the device retries.
          * SQLite: 1 SQL error (unknown column), 19 constraint, 20 type mismatch, 25 range.
@@ -321,6 +368,9 @@ class SyncServer(
         }
     }
 }
+
+/** Where a workspace stood when [SyncServer.checkpoint] copied it: its last seq and sync epoch. */
+class Checkpoint(val head: Long, val epoch: String)
 
 /**
  * Content-addressed blob store in [dir]: a referenced file is copied in under its SHA-256, so a
