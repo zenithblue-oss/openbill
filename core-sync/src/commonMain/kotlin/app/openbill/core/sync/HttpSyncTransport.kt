@@ -17,23 +17,61 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
+
+/** A pairing code from [HttpSyncTransport.createPairing]; [fingerprint] is set for a self-signed server. */
+data class PairingInvite(val code: String, val expiresAt: Long, val fingerprint: String?)
+
+/** A device as the server lists it; [revokedAt] is set once removed. */
+data class ServerDevice(val id: String, val name: String, val platform: String, val series: String, val lastSeenAt: Long, val revokedAt: Long?)
+
+/** A redeemed pairing code: the workspace joined, whether it holds data, this device's number series and session. */
+data class Redeemed(val workspaceId: String, val workspaceName: String, val seeded: Boolean, val series: String, val refreshToken: String)
 
 /**
  * [SyncTransport] over the server's HTTP API (docs/10-server.md 6.3, 8). Signs in with a
  * long-lived [refreshToken] for short-lived access tokens, renewed on 401. Link failures and 5xx/429
  * are [SyncTransportException] (retried by [SyncClient]); a refusal (403/404/409, a revoked sign-in)
- * is [SyncRefusedException]. [client] carries TLS settings (certificate pinning comes with pairing).
+ * is [SyncRefusedException]. [client] carries TLS settings (certificate pinning from pairing).
+ *
+ * The server rotates the refresh token on every renewal (section 7.1): [onRefreshToken] must store
+ * the new one durably before it returns; until then the old one still renews.
  */
 class HttpSyncTransport(
     baseUrl: String,
-    private val refreshToken: String,
+    refreshToken: String,
     private val client: HttpClient,
+    private val onRefreshToken: suspend (String) -> Unit = {},
 ) : SyncTransport {
     private val base = baseUrl.trimEnd('/')
     private val lock = Mutex()
     private var access: String? = null
+    private var refreshToken: String = refreshToken
+
+    /** A one-time code for another device to join [workspaceId] (owner only). */
+    suspend fun createPairing(workspaceId: String, series: String? = null): PairingInvite {
+        val body = JsonObject(series?.let { mapOf("series" to JsonPrimitive(it)) }.orEmpty()).toString()
+        val o = Json.parseToJsonElement(call(HttpMethod.Post, "/api/v1/workspaces/$workspaceId/pairing-invitations", body).bodyAsText()).jsonObject
+        return PairingInvite(o.str("code")!!, o.getValue("expiresAt").jsonPrimitive.long, o.str("fingerprint"))
+    }
+
+    /** The workspace's paired devices, revoked ones included (owner only). */
+    suspend fun devices(workspaceId: String): List<ServerDevice> =
+        Json.parseToJsonElement(call(HttpMethod.Get, "/api/v1/workspaces/$workspaceId/devices").bodyAsText()).jsonObject.getValue("devices").jsonArray.map {
+            val o = it.jsonObject
+            ServerDevice(o.str("id")!!, o.str("name")!!, o.str("platform")!!, o.str("series")!!, o.getValue("lastSeenAt").jsonPrimitive.long, o["revokedAt"]?.jsonPrimitive?.longOrNull)
+        }
+
+    /** Revokes a device: the owner any device, a device itself when it unpairs. */
+    suspend fun revokeDevice(workspaceId: String, deviceId: String) {
+        call(HttpMethod.Delete, "/api/v1/workspaces/$workspaceId/devices/$deviceId")
+    }
 
     override suspend fun push(workspaceId: String, ops: List<SyncOperation>): PushResponse =
         SyncWire.parsePushResponse(call(HttpMethod.Post, "/api/v1/sync/workspaces/$workspaceId/ops", SyncWire.pushRequest(ops)).bodyAsText())
@@ -66,8 +104,12 @@ class HttpSyncTransport(
 
     private suspend fun renew(): String {
         val body = JsonObject(mapOf("refreshToken" to JsonPrimitive(refreshToken))).toString()
-        val text = send(HttpMethod.Post, "/api/v1/auth/token", null, body, ContentType.Application.Json).checked().bodyAsText()
-        return Json.parseToJsonElement(text).jsonObject.getValue("accessToken").jsonPrimitive.content
+        val o = Json.parseToJsonElement(send(HttpMethod.Post, "/api/v1/auth/token", null, body, ContentType.Application.Json).checked().bodyAsText()).jsonObject
+        o.str("refreshToken")?.takeIf { it != refreshToken }?.let { next ->
+            onRefreshToken(next)
+            refreshToken = next
+        }
+        return o.getValue("accessToken").jsonPrimitive.content
     }
 
     private suspend fun send(method: HttpMethod, path: String, token: String?, body: Any?, type: ContentType): HttpResponse = try {
@@ -92,7 +134,7 @@ class HttpSyncTransport(
         throw when (status) {
             501 -> SyncRefusedException(detail)
             408, 429, in 500..599 -> SyncTransportException("Server busy or failing: $detail")
-            401 -> SyncRefusedException("The server no longer accepts this sign-in: $detail")
+            401 -> SyncRefusedException("The server refused this device's sign-in: $detail")
             else -> SyncRefusedException(detail)
         }
     }
@@ -100,6 +142,41 @@ class HttpSyncTransport(
     companion object {
         const val SEQ_HEADER = "X-OpenBill-Seq"
         const val EPOCH_HEADER = "X-OpenBill-Epoch"
+
+        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+        /**
+         * Redeems a pairing [code] (section 7.2) as this install ([deviceId], the S0a sync id). The
+         * returned refresh token is bound to the device. Link failures are [SyncTransportException];
+         * a wrong, used or expired code, a duplicate device or another schema is [SyncRefusedException].
+         */
+        suspend fun redeem(client: HttpClient, baseUrl: String, code: String, deviceId: String, name: String, platform: String, schemaVersion: Int): Redeemed {
+            val body = JsonObject(
+                mapOf("code" to JsonPrimitive(code), "deviceId" to JsonPrimitive(deviceId), "name" to JsonPrimitive(name), "platform" to JsonPrimitive(platform)),
+            ).toString()
+            val r = try {
+                client.request(baseUrl.trimEnd('/') + "/api/v1/pairing/redeem") {
+                    method = HttpMethod.Post
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw SyncTransportException("Server unreachable: ${e.message}", e)
+            }
+            val text = r.bodyAsText()
+            if (r.status.value != 201) {
+                val detail = SyncWire.parseProblem(text)?.second ?: "Pairing failed (HTTP ${r.status.value})"
+                throw if (r.status.value == 429 || r.status.value >= 500) SyncTransportException(detail) else SyncRefusedException(detail)
+            }
+            val o = Json.parseToJsonElement(text).jsonObject
+            val server = o.getValue("schemaVersion").jsonPrimitive.int
+            if (server != schemaVersion) {
+                throw SyncRefusedException("The server stores data schema $server and this app schema $schemaVersion: update ${if (server > schemaVersion) "this app" else "the server"} first")
+            }
+            return Redeemed(o.str("workspaceId")!!, o.str("workspaceName")!!, o.getValue("seeded").jsonPrimitive.boolean, o.str("series")!!, o.str("refreshToken")!!)
+        }
 
         /** Signs in with a password; returns the refresh token to keep (never the password). */
         suspend fun login(client: HttpClient, baseUrl: String, username: String, password: String): String {

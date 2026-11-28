@@ -32,12 +32,10 @@ fun startServer(config: ServerConfig): RunningServer {
     privateDir(config.dataDir)
     val instance = Instance(File(config.dataDir, "instance.sqlite"))
     privateFile(File(config.dataDir, "instance.sqlite"))
-    val app = ServerApp(config, instance, SyncServer(File(config.dataDir, "workspaces")), VERSION)
-    val tls = when (config.tls) {
-        ServerConfig.TlsMode.OFF -> null
-        ServerConfig.TlsMode.FILES -> TlsMaterial.fromPem(config.certFile!!, config.keyFile!!)
-        ServerConfig.TlsMode.SELF_SIGNED -> TlsMaterial.selfSigned(File(config.dataDir, "keys"), config.tlsHosts)
-    }
+    val tls = tlsMaterial(config)
+    // Devices pin only a self-signed certificate; a CA-issued one renews every few months and is checked the normal way.
+    val pin = tls?.fingerprint?.takeIf { config.tls == ServerConfig.TlsMode.SELF_SIGNED }
+    val app = ServerApp(config, instance, SyncServer(File(config.dataDir, "workspaces")), VERSION, pin)
     if (!config.secure && !ServerConfig.isLoopback(config.bind)) {
         log.warn("Plain HTTP on {} (allow_insecure_http): only safe behind a TLS reverse proxy on a private network", config.bind)
     }
@@ -87,12 +85,110 @@ fun main(args: Array<String>) {
     }
 }
 
+private fun tlsMaterial(config: ServerConfig): TlsMaterial? = when (config.tls) {
+    ServerConfig.TlsMode.OFF -> null
+    ServerConfig.TlsMode.FILES -> TlsMaterial.fromPem(config.certFile!!, config.keyFile!!)
+    ServerConfig.TlsMode.SELF_SIGNED -> TlsMaterial.selfSigned(File(config.dataDir, "keys"), config.tlsHosts)
+}
+
 private const val USAGE = """Usage: openbill-server [serve]                 run the server (settings: OPENBILL_DATA_DIR, <data-dir>/server.toml)
        openbill-server admin create <username> create an admin (password from OPENBILL_ADMIN_PASSWORD or typed twice)
+       openbill-server workspace create <name> --user <owner>   a workspace owned by that account (prints its id)
+       openbill-server workspace list
+       openbill-server pair create --workspace <id> [--url <server url>] [--series <A>] [--user <owner>]
+                                               a one-time pairing code (10 minutes) and its openbill://pair link
+       openbill-server device list [--workspace <id>]
+       openbill-server device revoke <device id> [--workspace <id>]
+       openbill-server token revoke <username>  end every session and device token of an account
        openbill-server audit verify            check the server audit log's hash chain
        openbill-server version"""
 
-private fun run(args: List<String>): Int = when (args) {
+private fun run(args: List<String>): Int = when (args.firstOrNull()) {
+    "pair", "device", "token", "workspace" -> withInstance { instance -> adminCommand(instance, args) }
+    else -> runBasic(args)
+}
+
+/** `--name value` options after the first [positional] words; an unknown or valueless option is an error. */
+private fun options(args: List<String>, positional: Int, allowed: Set<String>): Map<String, String> {
+    val rest = args.drop(positional)
+    require(rest.size % 2 == 0 && rest.chunked(2).all { it[0] in allowed }) { "Options: ${allowed.joinToString(" ")}\n$USAGE" }
+    return rest.chunked(2).associate { it[0] to it[1] }
+}
+
+private fun adminCommand(instance: Instance, args: List<String>): Int {
+    val config = ServerConfig.load()
+    return when (args.take(2)) {
+        listOf("pair", "create") -> {
+            val o = options(args, 2, setOf("--workspace", "--url", "--series", "--user"))
+            val ws = instance.workspace(o["--workspace"] ?: throw IllegalArgumentException("--workspace is required")) ?: throw IllegalArgumentException("No such workspace")
+            val owner = o["--user"]?.let { name -> instance.findUser(name)?.first ?: throw IllegalArgumentException("No user $name") }
+                ?: instance.findUserById(ws.createdBy) ?: throw IllegalStateException("The workspace owner's account is disabled; pass --user")
+            require(instance.isMember(ws.id, owner)) { "${owner.username} is not a member of the workspace" }
+            val (code, expires) = instance.createPairing(ws.id, owner, o["--series"]?.uppercase())
+            instance.audit(null, "pairing.create", ws.id, "cli")
+            val url = o["--url"] ?: config.publicUrl ?: defaultUrl(config)
+            val fingerprint = tlsMaterial(config)?.fingerprint?.takeIf { config.tls == ServerConfig.TlsMode.SELF_SIGNED }
+            println("Pairing code for ${ws.name}: $code (one use, until ${java.time.Instant.ofEpochMilli(expires)})")
+            println("Server: $url")
+            fingerprint?.let { println("Certificate SHA-256: $it") }
+            println("Link: ${app.openbill.core.sync.PairingLink(url, code, ws.id, fingerprint).toLink()}")
+            0
+        }
+        listOf("workspace", "create") -> {
+            val name = args.getOrNull(2) ?: throw IllegalArgumentException(USAGE)
+            val o = options(args, 3, setOf("--user"))
+            val owner = instance.findUser(o["--user"] ?: throw IllegalArgumentException("--user is required"))?.first ?: throw IllegalArgumentException("No such user")
+            val ws = instance.createWorkspace(name, owner)
+            instance.audit(null, "workspace.create", ws.id, "cli")
+            println("Workspace ${ws.name}: ${ws.id}")
+            0
+        }
+        listOf("workspace", "list") -> {
+            instance.allWorkspaces().forEach { println("${it.id}  ${it.name}") }
+            0
+        }
+        listOf("device", "list") -> {
+            val o = options(args, 2, setOf("--workspace"))
+            val devices = instance.devices(o["--workspace"])
+            if (devices.isEmpty()) println("No devices")
+            devices.forEach { d ->
+                val state = d.revokedAt?.let { "revoked ${java.time.Instant.ofEpochMilli(it)}" } ?: "active, last seen ${java.time.Instant.ofEpochMilli(d.lastSeenAt)}"
+                println("${d.id}  ${d.workspaceId}  series ${d.series}  ${d.name} (${d.platform})  $state")
+            }
+            0
+        }
+        listOf("device", "revoke") -> {
+            val id = args.getOrNull(2) ?: throw IllegalArgumentException(USAGE)
+            val o = options(args, 3, setOf("--workspace"))
+            val matches = instance.devices(o["--workspace"]).filter { it.id == id }
+            require(matches.isNotEmpty()) { "No device $id" }
+            matches.forEach { d ->
+                if (instance.revokeDevice(d.workspaceId, d.id)) instance.audit(null, "device.revoke", "${d.workspaceId}/${d.id}", "cli")
+                println("Device ${d.name} (${d.id}) revoked in ${d.workspaceId}")
+            }
+            0
+        }
+        listOf("token", "revoke") -> {
+            val name = args.getOrNull(2)?.takeIf { args.size == 3 } ?: throw IllegalArgumentException(USAGE)
+            val n = instance.revokeTokens(name)
+            instance.audit(null, "token.revoke", name, "cli", "$n tokens")
+            println("Ended $n tokens of $name; its devices must be paired again")
+            0
+        }
+        else -> 2.also { System.err.println(USAGE) }
+    }
+}
+
+/** This machine's first LAN address, for a pairing link when no public_url is set. */
+private fun defaultUrl(config: ServerConfig): String {
+    val host = runCatching {
+        java.net.NetworkInterface.networkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }.firstOrNull { it is java.net.Inet4Address && !it.isLinkLocalAddress }?.hostAddress
+    }.getOrNull() ?: "localhost"
+    return (if (config.secure) "https" else "http") + "://" + (if (config.bind == "0.0.0.0" || config.bind == "::") host else config.bind) + ":" + config.port
+}
+
+private fun runBasic(args: List<String>): Int = when (args) {
     emptyList<String>(), listOf("serve") -> {
         val server = startServer(ServerConfig.load())
         Runtime.getRuntime().addShutdownHook(Thread { log.info("Stopping"); server.close() })

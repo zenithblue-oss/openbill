@@ -2,6 +2,7 @@ package app.openbill.server
 
 import androidx.sqlite.SQLiteException
 import app.openbill.core.database.OPENBILL_DATABASE_VERSION
+import app.openbill.core.sync.HttpSyncTransport
 import app.openbill.core.sync.SyncRefusedException
 import app.openbill.core.sync.SyncServer
 import app.openbill.core.sync.SyncWire
@@ -17,7 +18,9 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -33,8 +36,8 @@ import kotlinx.serialization.json.jsonObject
 import org.slf4j.LoggerFactory
 
 /** Everything a request needs: settings, accounts, the sync core. */
-class ServerApp(val config: ServerConfig, val instance: Instance, val sync: SyncServer, val version: String) {
-    val limiter = LoginLimiter(config.loginAttemptsPerMinute)
+class ServerApp(val config: ServerConfig, val instance: Instance, val sync: SyncServer, val version: String, val fingerprint: String? = null) {
+    val limiter = LoginLimiter(instance, config.loginAttemptsPerMinute)
 }
 
 /** An error with a stable code for clients (RFC 9457 problem body). */
@@ -120,12 +123,80 @@ fun Application.openBillApi(app: ServerApp) {
             call.guard {
                 val ip = call.address(config)
                 throttle(app, "ip:$ip")
-                val access = app.instance.renew(call.jsonBody(config).str("refreshToken"), config.accessTokenMinutes)
-                if (access == null) {
-                    app.limiter.failed("ip:$ip")
-                    throw ApiError(401, "invalid_token", "Sign in again")
+                when (val r = app.instance.renew(call.jsonBody(config).str("refreshToken"), config.accessTokenMinutes, config.refreshTokenDays)) {
+                    is Instance.Renewal.Ok -> call.json(
+                        obj("accessToken" to r.access, "refreshToken" to r.refresh, "tokenType" to "Bearer", "expiresIn" to config.accessTokenMinutes * 60),
+                    )
+                    Instance.Renewal.Revoked -> throw ApiError(401, "device_revoked", "This device was removed from the server; pair it again to resume sync")
+                    Instance.Renewal.Invalid -> {
+                        app.limiter.failed("ip:$ip")
+                        throw ApiError(401, "invalid_token", "Sign in again")
+                    }
                 }
-                call.json(obj("accessToken" to access, "tokenType" to "Bearer", "expiresIn" to config.accessTokenMinutes * 60))
+            }
+        }
+
+        // Device pairing (section 7.2): the owner creates a short-lived one-time code; a new device redeems it.
+        post("/api/v1/workspaces/{w}/pairing-invitations") {
+            call.guard {
+                val user = call.user(app)
+                val w = call.ownedWorkspace(app, user)
+                val series = (call.jsonBody(config)["series"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.uppercase()?.ifEmpty { null }
+                val (code, expires) = app.instance.createPairing(w, user, series)
+                app.instance.audit(user.id, "pairing.create", w, call.address(config), series?.let { "series $it" })
+                val body = mutableListOf<Pair<String, Any>>("code" to code, "workspaceId" to w, "expiresAt" to expires)
+                app.fingerprint?.let { body += "fingerprint" to it }
+                call.json(obj(*body.toTypedArray()), HttpStatusCode.Created)
+            }
+        }
+
+        post("/api/v1/pairing/redeem") {
+            call.guard {
+                val ip = call.address(config)
+                throttle(app, "ip:$ip")
+                val body = call.jsonBody(config)
+                val deviceId = body.str("deviceId")
+                val r = app.instance.redeem(body.str("code"), deviceId, body.str("name"), body.str("platform"), config.accessTokenMinutes, config.refreshTokenDays)
+                if (r == null) {
+                    app.limiter.failed("ip:$ip")
+                    app.instance.audit(null, "pairing.failed", null, ip)
+                    throw ApiError(403, "bad_code", "The pairing code is wrong, used or expired; create a new one")
+                }
+                app.instance.audit(r.device.userId, "device.pair", "${r.workspace.id}/${r.device.id}", ip, "${r.device.name} (${r.device.platform}), series ${r.device.series}")
+                call.json(
+                    obj(
+                        "workspaceId" to r.workspace.id, "workspaceName" to r.workspace.name, "seeded" to app.sync.exists(r.workspace.id),
+                        "series" to r.device.series, "accessToken" to r.access, "refreshToken" to r.refresh, "schemaVersion" to OPENBILL_DATABASE_VERSION,
+                    ),
+                    HttpStatusCode.Created,
+                )
+            }
+        }
+
+        get("/api/v1/workspaces/{w}/devices") {
+            call.guard {
+                val w = call.ownedWorkspace(app, call.user(app))
+                val list = app.instance.devices(w).map { d ->
+                    val fields = mutableListOf<Pair<String, Any>>(
+                        "id" to d.id, "name" to d.name, "platform" to d.platform, "series" to d.series, "createdAt" to d.createdAt, "lastSeenAt" to d.lastSeenAt,
+                    )
+                    d.revokedAt?.let { fields += "revokedAt" to it }
+                    obj(*fields.toTypedArray())
+                }
+                call.json(JsonObject(mapOf("devices" to JsonArray(list))))
+            }
+        }
+
+        // Revocation: the owner removes any device; a device may remove itself (unpairing).
+        delete("/api/v1/workspaces/{w}/devices/{id}") {
+            call.guard {
+                val user = call.user(app)
+                val w = call.workspace(app, user)
+                val id = call.parameters["id"].orEmpty()
+                if (user.deviceId != id && !app.instance.isOwner(w, user)) throw ApiError(403, "forbidden", "Only the workspace owner removes other devices")
+                if (app.instance.device(w, id) == null) throw ApiError(404, "no_device", "No such device")
+                if (app.instance.revokeDevice(w, id)) app.instance.audit(user.id, "device.revoke", "$w/$id", call.address(config))
+                call.respondText("", status = HttpStatusCode.NoContent)
             }
         }
 
@@ -148,7 +219,7 @@ fun Application.openBillApi(app: ServerApp) {
         get("/api/v1/workspaces") {
             call.guard {
                 val user = call.user(app)
-                val list = app.instance.workspaces(user).map { obj("id" to it.id, "name" to it.name, "createdAt" to it.createdAt, "seeded" to app.sync.exists(it.id)) }
+                val list = app.instance.workspaces(user).filter { user.deviceWorkspace == null || it.id == user.deviceWorkspace }.map { obj("id" to it.id, "name" to it.name, "createdAt" to it.createdAt, "seeded" to app.sync.exists(it.id)) }
                 call.json(JsonObject(mapOf("workspaces" to JsonArray(list))))
             }
         }
@@ -156,7 +227,7 @@ fun Application.openBillApi(app: ServerApp) {
         post("/api/v1/workspaces") {
             call.guard {
                 val user = call.user(app)
-                if (!user.admin) throw ApiError(403, "forbidden", "Only an admin creates workspaces")
+                if (!user.admin || user.deviceWorkspace != null) throw ApiError(403, "forbidden", "Only an admin signed in with a password creates workspaces")
                 val ws = app.instance.createWorkspace(call.jsonBody(config).str("name"), user)
                 app.instance.audit(user.id, "workspace.create", ws.id, call.address(config))
                 call.json(obj("id" to ws.id, "name" to ws.name, "createdAt" to ws.createdAt, "seeded" to false), HttpStatusCode.Created)
@@ -198,10 +269,17 @@ fun Application.openBillApi(app: ServerApp) {
             }
         }
 
+        // A joining device starts from the server's database at a known seq (section 6.6).
+        // ponytail: the whole copy is held in memory; stream it when workspaces outgrow a few hundred MB.
         get("/api/v1/sync/workspaces/{w}/snapshot") {
             call.guard {
-                call.seededWorkspace(app, call.user(app))
-                throw ApiError(501, "not_implemented", "Snapshot download arrives in milestone S1c")
+                val user = call.user(app)
+                val w = call.seededWorkspace(app, user)
+                val snapshot = app.sync.snapshot(w)
+                app.instance.audit(user.id, "workspace.snapshot", w, call.address(config), "seq ${snapshot.seq}, ${snapshot.database.size} bytes")
+                call.response.header(HttpSyncTransport.SEQ_HEADER, snapshot.seq.toString())
+                call.response.header(HttpSyncTransport.EPOCH_HEADER, snapshot.epoch)
+                call.respondBytes(snapshot.database, ContentType.Application.OctetStream)
             }
         }
     }
@@ -242,9 +320,15 @@ private fun ApplicationCall.user(app: ServerApp): Instance.User =
 
 private fun ApplicationCall.workspace(app: ServerApp, user: Instance.User): String {
     val w = parameters["w"].orEmpty()
-    if (!SyncServer.ID.matches(w) || !app.instance.isMember(w, user)) throw ApiError(404, "no_workspace", "No such workspace")
+    // A device's token reaches only the workspace it was paired with.
+    if (!SyncServer.ID.matches(w) || !app.instance.isMember(w, user) || (user.deviceWorkspace != null && user.deviceWorkspace != w)) {
+        throw ApiError(404, "no_workspace", "No such workspace")
+    }
     return w
 }
+
+private fun ApplicationCall.ownedWorkspace(app: ServerApp, user: Instance.User): String =
+    workspace(app, user).also { if (!app.instance.isOwner(it, user)) throw ApiError(403, "forbidden", "Only the workspace owner pairs and removes devices") }
 
 private fun ApplicationCall.seededWorkspace(app: ServerApp, user: Instance.User): String =
     workspace(app, user).also { if (!app.sync.exists(it)) throw ApiError(409, "not_seeded", "The workspace has no data yet; seed it from the first device") }

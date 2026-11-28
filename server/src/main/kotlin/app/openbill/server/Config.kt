@@ -28,6 +28,8 @@ data class ServerConfig(
     val maxSeedBytes: Long = 512L shl 20,
     val accessTokenMinutes: Long = 15,
     val refreshTokenDays: Long = 90,
+    /** The address devices reach this server at, for `openbill-server pair create` links (default: this machine's LAN address). */
+    val publicUrl: String? = null,
 ) {
     enum class TlsMode { OFF, FILES, SELF_SIGNED }
 
@@ -83,11 +85,12 @@ data class ServerConfig(
                 maxSeedBytes = long("limits.max_seed_mb", d.maxSeedBytes shr 20) shl 20,
                 accessTokenMinutes = long("limits.access_token_minutes", d.accessTokenMinutes),
                 refreshTokenDays = long("limits.refresh_token_days", d.refreshTokenDays),
+                publicUrl = values["server.public_url"]?.trim()?.trimEnd('/')?.ifEmpty { null },
             )
         }
 
         private val KEYS = setOf(
-            "server.bind", "server.port", "server.allow_insecure_http", "server.trust_forwarded_for",
+            "server.bind", "server.port", "server.allow_insecure_http", "server.trust_forwarded_for", "server.public_url",
             "tls.mode", "tls.cert_file", "tls.key_file", "tls.hosts",
             "limits.login_attempts_per_minute", "limits.max_push_ops", "limits.max_request_mb", "limits.max_seed_mb",
             "limits.access_token_minutes", "limits.refresh_token_days",

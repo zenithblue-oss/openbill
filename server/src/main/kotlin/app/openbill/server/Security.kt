@@ -69,46 +69,35 @@ object Tokens {
 }
 
 /**
- * Sign-in throttle (section 11): more than [perMinute] failures within a minute for one key (an
- * account or an address) locks it for 1, 2, 4 ... up to 64 minutes. In memory: a restart clears it.
+ * Sign-in and pairing throttle (section 11), kept in `instance.sqlite` so a restart does not reset
+ * it. [perMinute] failures within a minute for one key lock it with a growing wait:
+ * - an address (`ip:`): 1, 2, 4 ... 64 minutes, the brute-force brake;
+ * - an account (`user:`): 15, 30, 60, 120 seconds at most, so anyone who knows a username can
+ *   slow its owner down but never lock them out for long (no trivial denial of service), while
+ *   a guesser spread over many addresses still gets about two tries a minute.
  */
-class LoginLimiter(private val perMinute: Int, private val now: () -> Long = System::currentTimeMillis) {
-    private class State {
-        val failures = ArrayDeque<Long>()
-        var lockouts = 0
-        var until = 0L
-    }
-
-    private val states = HashMap<String, State>()
-
+class LoginLimiter(private val instance: Instance, private val perMinute: Int) {
     /** Seconds until [key] may try again; 0 when allowed. */
-    @Synchronized
-    fun blockedFor(key: String): Long {
-        val until = states[key]?.until ?: return 0
-        return ((until - now() + 999) / 1000).coerceAtLeast(0)
-    }
+    fun blockedFor(key: String): Long = instance.throttleWait(key)
 
-    @Synchronized
     fun failed(key: String) {
-        val t = now()
-        if (states.size > MAX_KEYS) states.entries.removeIf { (_, s) -> s.until < t && (s.failures.lastOrNull() ?: 0) < t - MINUTE }
-        val s = states.getOrPut(key) { State() }
-        s.failures.addLast(t)
-        while (s.failures.first() < t - MINUTE) s.failures.removeFirst()
-        if (s.failures.size >= perMinute) {
-            s.until = t + (MINUTE shl s.lockouts.coerceAtMost(6))
-            s.lockouts++
-            s.failures.clear()
-        }
+        val account = key.startsWith("user:")
+        instance.throttleFail(key, perMinute, if (account) 15_000L else 60_000L, if (account) 120_000L else 64 * 60_000L)
     }
 
-    @Synchronized
-    fun succeeded(key: String) {
-        states.remove(key)
-    }
+    fun succeeded(key: String) = instance.throttleClear(key)
+}
 
-    private companion object {
-        const val MINUTE = 60_000L
-        const val MAX_KEYS = 10_000
-    }
+/**
+ * One-time pairing codes (section 7.2): 12 characters of Crockford base32 (60 random bits),
+ * shown as `XXXX-XXXX-XXXX`. Typing slips are forgiven: case, spaces, dashes, O for 0, I and L for 1.
+ */
+object PairingCodes {
+    private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    private val random = SecureRandom()
+
+    fun new(): String = (1..12).map { ALPHABET[random.nextInt(32)] }.chunked(4).joinToString("-") { it.joinToString("") }
+
+    fun normalize(code: String): String =
+        code.uppercase().filterNot { it == '-' || it.isWhitespace() }.map { c -> when (c) { 'O' -> '0'; 'I', 'L' -> '1'; else -> c } }.joinToString("")
 }

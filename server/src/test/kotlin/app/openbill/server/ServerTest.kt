@@ -102,18 +102,164 @@ class ServerTest {
         assertFalse(Passwords.verify("correct horse batterz", hash))
         assertFalse(Passwords.verify("x", "garbage"))
         assertFailsWith<IllegalArgumentException> { Passwords.requireStrong("short") }
-        var now = 0L
-        val limiter = LoginLimiter(5) { now }
-        repeat(4) { limiter.failed("k") }
-        assertEquals(0, limiter.blockedFor("k"))
-        limiter.failed("k")
-        assertEquals(60, limiter.blockedFor("k"))
+        var now = 1_000_000L
+        val file = File(root, "throttle.sqlite")
+        var instance = Instance(file) { now }
+        var limiter = LoginLimiter(instance, 5)
+        repeat(4) { limiter.failed("ip:1.2.3.4") }
+        assertEquals(0, limiter.blockedFor("ip:1.2.3.4"))
+        limiter.failed("ip:1.2.3.4")
+        assertEquals(60, limiter.blockedFor("ip:1.2.3.4"))
+
+        // A restart does not clear it (section 11).
+        instance.close()
+        instance = Instance(file) { now }
+        limiter = LoginLimiter(instance, 5)
+        assertEquals(60, limiter.blockedFor("ip:1.2.3.4"), "survives a restart")
         now += 61_000
-        assertEquals(0, limiter.blockedFor("k"))
-        repeat(5) { limiter.failed("k") }
-        assertEquals(120, limiter.blockedFor("k"), "lockouts double")
-        limiter.succeeded("k")
-        assertEquals(0, limiter.blockedFor("k"))
+        assertEquals(0, limiter.blockedFor("ip:1.2.3.4"))
+        repeat(5) { limiter.failed("ip:1.2.3.4") }
+        assertEquals(120, limiter.blockedFor("ip:1.2.3.4"), "address lockouts double")
+        limiter.succeeded("ip:1.2.3.4")
+        assertEquals(0, limiter.blockedFor("ip:1.2.3.4"))
+
+        // An account waits at most two minutes however often it is attacked: no lasting denial of service.
+        repeat(12) {
+            repeat(5) { limiter.failed("user:owner") }
+            now += limiter.blockedFor("user:owner") * 1000 + 1
+        }
+        repeat(5) { limiter.failed("user:owner") }
+        assertEquals(120, limiter.blockedFor("user:owner"))
+        instance.close()
+    }
+
+    private data class Paired(val access: String, val workspace: String, val owner: String)
+
+    /** Admin signed in with a password, owning a workspace. */
+    private fun adminWithWorkspace(s: RunningServer): Paired {
+        setupAdmin(s)
+        val access = login(s).str("accessToken")
+        val ws = call(s, "POST", "/api/v1/workspaces", """{"name":"Sharma Traders"}""", access).str("id")
+        return Paired(access, ws, access)
+    }
+
+    private fun invite(s: RunningServer, p: Paired, token: String = p.owner, series: String? = null): Reply =
+        call(s, "POST", "/api/v1/workspaces/${p.workspace}/pairing-invitations", series?.let { """{"series":"$it"}""" } ?: "{}", token)
+
+    private fun redeem(s: RunningServer, code: String, deviceId: String, name: String = "Counter tablet") =
+        call(s, "POST", "/api/v1/pairing/redeem", """{"code":"$code","deviceId":"$deviceId","name":"$name","platform":"android"}""")
+
+    @Test
+    fun pairingRotationRevocationAndDuplicateDevices() {
+        val s = start(ServerConfig(File(root, "data"), port = 0, loginAttemptsPerMinute = 100))
+        val p = adminWithWorkspace(s)
+        val inv = invite(s, p)
+        assertEquals(201, inv.status)
+        val code = inv.str("code")
+        assertTrue(Regex("[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}").matches(code))
+        assertEquals(p.workspace, inv.str("workspaceId"))
+
+        // Typing slips are forgiven; a wrong code is refused.
+        assertEquals(403, redeem(s, "AAAA-AAAA-AAAA", "deviceaaaa1111").status)
+        val device = redeem(s, code.lowercase().replace("-", " "), "deviceaaaa1111")
+        assertEquals(201, device.status, device.body)
+        assertEquals("A", device.str("series"))
+        assertEquals("Sharma Traders", device.str("workspaceName"))
+        assertEquals("false", device.str("seeded"))
+        assertEquals(403, redeem(s, code, "devicebbbb2222").status, "a code works once")
+
+        // The device's token reaches its workspace only and cannot make new ones.
+        val refresh0 = device.str("refreshToken")
+        val access0 = device.str("accessToken")
+        assertEquals(200, call(s, "GET", "/api/v1/workspaces/${p.workspace}/devices", token = access0).status)
+        assertEquals(403, call(s, "POST", "/api/v1/workspaces", """{"name":"Other"}""", access0).status)
+        val other = call(s, "POST", "/api/v1/workspaces", """{"name":"Second"}""", p.access).str("id")
+        assertEquals(404, call(s, "GET", "/api/v1/workspaces/$other/devices", token = access0).status)
+        assertEquals(listOf(p.workspace), call(s, "GET", "/api/v1/workspaces", token = access0).json.getValue("workspaces").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content })
+
+        // The paired device may itself add another one; a second install gets the next series.
+        val second = redeem(s, invite(s, p, access0).str("code"), "devicebbbb2222", "Phone")
+        assertEquals("B", second.str("series"))
+        // A device id already active here is refused (copied data folder, docs 6.2.2 e), and the code is kept for the right device.
+        val dupCode = invite(s, p).str("code")
+        val dup = redeem(s, dupCode, "deviceaaaa1111")
+        assertEquals(409, dup.status)
+        assertEquals("device_exists", dup.str("code"))
+        assertEquals(201, redeem(s, dupCode, "devicecccc3333", "Laptop").status)
+        // A chosen series must be free.
+        assertEquals(400, invite(s, p, series = "A").status)
+        assertEquals(201, invite(s, p, series = "Q").status)
+
+        // Rotation: each renewal returns a new refresh token; the old one still renews once when the answer was lost.
+        val r1 = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$refresh0"}""")
+        assertEquals(200, r1.status)
+        val refresh1 = r1.str("refreshToken")
+        assertTrue(refresh1 != refresh0 && refresh1.startsWith("obrt_"))
+        assertEquals(200, call(s, "GET", "/api/v1/workspaces/${p.workspace}/devices", token = r1.str("accessToken")).status)
+        val r2 = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$refresh1"}""")
+        assertEquals(200, r2.status)
+        val lost = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$refresh1"}""")
+        assertEquals(200, lost.status, "lost response: the replaced token renews once more")
+        assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"${r2.str("refreshToken")}"}""").status, "its unused successor is dropped")
+        val refresh2 = lost.str("refreshToken")
+        assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$refresh0"}""").status, "two generations back is dead")
+        assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"obrt_nonsense"}""").status)
+
+        // Only the owner lists and removes other devices; the owner revokes at once, tokens included.
+        val list = call(s, "GET", "/api/v1/workspaces/${p.workspace}/devices", token = p.access).json.getValue("devices").jsonArray
+        assertEquals(listOf("A", "B", "C"), list.map { it.jsonObject.getValue("series").jsonPrimitive.content })
+        val live = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$refresh2"}""")
+        assertEquals(204, call(s, "DELETE", "/api/v1/workspaces/${p.workspace}/devices/deviceaaaa1111", token = p.access).status)
+        assertEquals(401, call(s, "GET", "/api/v1/workspaces/${p.workspace}/devices", token = live.str("accessToken")).status, "access token dies with the device")
+        val gone = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"${live.str("refreshToken")}"}""")
+        assertEquals(401, gone.status)
+        assertEquals("device_revoked", gone.str("code"), "the device is told why")
+        val after = call(s, "GET", "/api/v1/workspaces/${p.workspace}/devices", token = p.access).json.getValue("devices").jsonArray
+        assertNotNull(after.first { it.jsonObject.getValue("id").jsonPrimitive.content == "deviceaaaa1111" }.jsonObject["revokedAt"])
+
+        // Re-pairing the same install keeps its series; the revoked token stays dead.
+        val back = redeem(s, invite(s, p).str("code"), "deviceaaaa1111")
+        assertEquals(201, back.status)
+        assertEquals("A", back.str("series"))
+        assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"${live.str("refreshToken")}"}""").status)
+
+        // Devices belong to the owner's account, so any of them may remove another (the app shows the list to owners only) or unpair itself.
+        assertEquals(204, call(s, "DELETE", "/api/v1/workspaces/${p.workspace}/devices/devicebbbb2222", token = back.str("accessToken")).status)
+        assertEquals(404, call(s, "DELETE", "/api/v1/workspaces/${p.workspace}/devices/nosuchdevice", token = back.str("accessToken")).status)
+        assertEquals(204, call(s, "DELETE", "/api/v1/workspaces/${p.workspace}/devices/deviceaaaa1111", token = back.str("accessToken")).status)
+
+        val actions = s.app.instance.auditTail(60).map { it[2] }
+        assertTrue(listOf("pairing.create", "device.pair", "pairing.failed", "device.revoke").all { it in actions }, actions.toString())
+        assertNull(s.app.instance.verifyAudit())
+    }
+
+    @Test
+    fun pairingCodesExpireAndAreStoredHashed() {
+        var now = 5_000_000L
+        val instance = Instance(File(root, "inst.sqlite")) { now }
+        val admin = instance.createUser("owner", Passwords.hash("correct horse battery"), admin = true)
+        val ws = instance.createWorkspace("W", admin)
+        val (code, expires) = instance.createPairing(ws.id, admin, null)
+        assertEquals(now + 600_000, expires)
+        assertFalse(File(root, "inst.sqlite").readBytes().decodeToString().contains(code.replace("-", "")), "the code is never stored in clear")
+        now += 601_000
+        assertNull(instance.redeem(code, "deviceexpire11", "x", "linux", 15, 90), "expired")
+        val (fresh, _) = instance.createPairing(ws.id, admin, null)
+        assertNotNull(instance.redeem(fresh, "deviceexpire11", "x", "linux", 15, 90))
+        // Ending an account's tokens leaves its devices without a session.
+        val deviceRefresh = instance.redeem(instance.createPairing(ws.id, admin, null).first, "deviceexpire22", "y", "linux", 15, 90)!!.refresh
+        assertTrue(instance.revokeTokens("owner") >= 1)
+        assertEquals(Instance.Renewal.Invalid, instance.renew(deviceRefresh, 15, 90))
+        instance.close()
+    }
+
+    @Test
+    fun repeatedBadPairingCodesAreThrottledPerAddress() {
+        val s = start()
+        val p = adminWithWorkspace(s)
+        repeat(5) { assertEquals(403, redeem(s, "ZZZZ-ZZZZ-ZZ$it", "devicethrottle1").status) }
+        val blocked = redeem(s, invite(s, p).str("code"), "devicethrottle1")
+        assertEquals(429, blocked.status, "the address waits, even with a good code")
     }
 
     @Test

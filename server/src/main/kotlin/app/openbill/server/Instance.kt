@@ -14,9 +14,24 @@ import java.security.MessageDigest
  * lock: every call is a few rows. ponytail: global lock, a connection pool if sign-ins ever queue.
  */
 class Instance(file: File, private val now: () -> Long = System::currentTimeMillis) : AutoCloseable {
-    class User(val id: String, val username: String, val admin: Boolean)
+    /** A signed-in account; [deviceWorkspace] and [deviceId] are set when the token belongs to a paired device. */
+    class User(val id: String, val username: String, val admin: Boolean, val deviceWorkspace: String? = null, val deviceId: String? = null)
 
-    class Workspace(val id: String, val name: String, val createdAt: Long)
+    class Workspace(val id: String, val name: String, val createdAt: Long, val createdBy: String = "")
+
+    /** A paired device (section 7.2); [id] is the install's own sync device id (S0a). */
+    class Device(
+        val workspaceId: String, val id: String, val userId: String, val name: String, val platform: String, val series: String,
+        val createdAt: Long, val lastSeenAt: Long, val revokedAt: Long?,
+    )
+
+    class Redeemed(val workspace: Workspace, val device: Device, val access: String, val refresh: String)
+
+    sealed interface Renewal {
+        class Ok(val access: String, val refresh: String) : Renewal
+        data object Invalid : Renewal
+        data object Revoked : Renewal
+    }
 
     private val c: SQLiteConnection = BundledSQLiteDriver().open(file.path)
 
@@ -26,30 +41,50 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
         c.execSQL("PRAGMA foreign_keys = ON")
         val version = c.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) }
         check(version <= SCHEMA) { "instance.sqlite is from a newer server (schema $version); downgrade refused" }
-        if (version < 1) {
+        if (version < 2) {
             tx {
-                c.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+                if (version < 1) createV1()
+                // v2 (S1b): device-bound, rotating refresh tokens; devices; pairing codes; persistent throttle.
+                c.execSQL("ALTER TABLE tokens ADD COLUMN deviceWs TEXT")
+                c.execSQL("ALTER TABLE tokens ADD COLUMN deviceId TEXT")
+                c.execSQL("ALTER TABLE tokens ADD COLUMN prev TEXT")
+                c.execSQL("CREATE INDEX tokens_prev ON tokens (prev)")
+                c.execSQL("CREATE INDEX tokens_device ON tokens (deviceWs, deviceId)")
                 c.execSQL(
-                    "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, passwordHash TEXT NOT NULL, " +
-                        "admin INTEGER NOT NULL, disabled INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL)",
+                    "CREATE TABLE devices (workspaceId TEXT NOT NULL REFERENCES workspaces (id), id TEXT NOT NULL, userId TEXT NOT NULL REFERENCES users (id), " +
+                        "name TEXT NOT NULL, platform TEXT NOT NULL, series TEXT NOT NULL, createdAt INTEGER NOT NULL, lastSeenAt INTEGER NOT NULL, revokedAt INTEGER, " +
+                        "PRIMARY KEY (workspaceId, id), UNIQUE (workspaceId, series))",
                 )
                 c.execSQL(
-                    "CREATE TABLE tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, userId TEXT NOT NULL REFERENCES users (id), " +
-                        "parent TEXT, expiresAt INTEGER NOT NULL, createdAt INTEGER NOT NULL)",
+                    "CREATE TABLE pairings (hash TEXT PRIMARY KEY, workspaceId TEXT NOT NULL REFERENCES workspaces (id), userId TEXT NOT NULL REFERENCES users (id), " +
+                        "series TEXT, expiresAt INTEGER NOT NULL, createdAt INTEGER NOT NULL)",
                 )
-                c.execSQL("CREATE INDEX tokens_parent ON tokens (parent)")
-                c.execSQL("CREATE TABLE workspaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, createdBy TEXT NOT NULL REFERENCES users (id), createdAt INTEGER NOT NULL)")
-                c.execSQL(
-                    "CREATE TABLE members (workspaceId TEXT NOT NULL REFERENCES workspaces (id), userId TEXT NOT NULL REFERENCES users (id), " +
-                        "PRIMARY KEY (workspaceId, userId))",
-                )
-                c.execSQL(
-                    "CREATE TABLE audit (n INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT, action TEXT NOT NULL, target TEXT, " +
-                        "address TEXT, detail TEXT, prevHash TEXT NOT NULL, hash TEXT NOT NULL)",
-                )
+                c.execSQL("CREATE TABLE throttle (key TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, failures INTEGER NOT NULL, lockouts INTEGER NOT NULL, until INTEGER NOT NULL)")
                 c.execSQL("PRAGMA user_version = $SCHEMA")
             }
         }
+    }
+
+    private fun createV1() {
+        c.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        c.execSQL(
+            "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, passwordHash TEXT NOT NULL, " +
+                "admin INTEGER NOT NULL, disabled INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL)",
+        )
+        c.execSQL(
+            "CREATE TABLE tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, userId TEXT NOT NULL REFERENCES users (id), " +
+                "parent TEXT, expiresAt INTEGER NOT NULL, createdAt INTEGER NOT NULL)",
+        )
+        c.execSQL("CREATE INDEX tokens_parent ON tokens (parent)")
+        c.execSQL("CREATE TABLE workspaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, createdBy TEXT NOT NULL REFERENCES users (id), createdAt INTEGER NOT NULL)")
+        c.execSQL(
+            "CREATE TABLE members (workspaceId TEXT NOT NULL REFERENCES workspaces (id), userId TEXT NOT NULL REFERENCES users (id), " +
+                "PRIMARY KEY (workspaceId, userId))",
+        )
+        c.execSQL(
+            "CREATE TABLE audit (n INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT, action TEXT NOT NULL, target TEXT, " +
+                "address TEXT, detail TEXT, prevHash TEXT NOT NULL, hash TEXT NOT NULL)",
+        )
     }
 
     @Synchronized
@@ -95,6 +130,12 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
             if (s.step()) User(s.getText(0), s.getText(1), s.getLong(2) == 1L) to s.getText(3) else null
         }
 
+    @Synchronized
+    fun findUserById(id: String): User? = c.prepare("SELECT id, username, admin FROM users WHERE id = ? AND disabled = 0").use { s ->
+        s.bindText(1, id)
+        if (s.step()) User(s.getText(0), s.getText(1), s.getLong(2) == 1L) else null
+    }
+
     /** A refresh token (a session) and its first access token. */
     @Synchronized
     fun signIn(user: User, accessMinutes: Long, refreshDays: Long): Pair<String, String> = tx {
@@ -103,32 +144,221 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
         issueAccess(user.id, Tokens.hash(refresh), accessMinutes) to refresh
     }
 
-    /** A fresh access token for a live refresh token; null when it is unknown, expired or revoked. */
+    /**
+     * Rotation (section 7.1): every renewal replaces the refresh token and returns the new one with
+     * a fresh access token; the old one stops working. A response lost on the way is not a lock-out:
+     * the token it replaced still renews once more as long as its successor was never used (the
+     * successor is then dropped). A token of a revoked device is [Renewal.Revoked].
+     * ponytail: no theft alarm on reuse of an older token; per-device revocation covers a stolen device.
+     */
     @Synchronized
-    fun renew(refresh: String, accessMinutes: Long): String? = tx {
-        val hash = Tokens.hash(refresh)
-        val userId = c.prepare("SELECT t.userId FROM tokens t JOIN users u ON u.id = t.userId WHERE t.hash = ? AND t.kind = 'refresh' AND t.expiresAt > ? AND u.disabled = 0").use { s ->
-            s.bindText(1, hash)
-            s.bindLong(2, now())
-            if (s.step()) s.getText(0) else null
-        } ?: return@tx null
+    fun renew(refresh: String, accessMinutes: Long, refreshDays: Long): Renewal = tx {
+        val presented = Tokens.hash(refresh)
         run("DELETE FROM tokens WHERE expiresAt <= ?", now())
-        issueAccess(userId, hash, accessMinutes)
+        fun find(column: String) = c.prepare(
+            "SELECT t.hash, t.userId, t.deviceWs, t.deviceId FROM tokens t JOIN users u ON u.id = t.userId WHERE t.$column = ? AND t.kind = 'refresh' AND u.disabled = 0",
+        ).use { s ->
+            s.bindText(1, presented)
+            if (s.step()) listOf(s.getText(0), s.getText(1), if (s.isNull(2)) null else s.getText(2), if (s.isNull(3)) null else s.getText(3)) else null
+        }
+        // The current token, or the one whose replacement never arrived.
+        val (hash, userId, ws, deviceId) = find("hash") ?: find("prev") ?: return@tx Renewal.Invalid
+        if (ws != null && deviceId != null) {
+            val device = device(ws, deviceId)
+            if (device == null || device.revokedAt != null) return@tx Renewal.Revoked
+            run("UPDATE devices SET lastSeenAt = ? WHERE workspaceId = ? AND id = ?", now(), ws, deviceId)
+        }
+        val next = Tokens.new(Tokens.REFRESH)
+        val nextHash = Tokens.hash(next)
+        run(
+            "INSERT INTO tokens (hash, kind, userId, expiresAt, createdAt, deviceWs, deviceId, prev) VALUES (?, 'refresh', ?, ?, ?, ?, ?, ?)",
+            nextHash, userId, now() + refreshDays * DAY, now(), ws, deviceId, presented,
+        )
+        // Access tokens already handed out keep working until they expire, now under the new session token.
+        run("UPDATE tokens SET parent = ? WHERE parent = ?", nextHash, hash)
+        run("DELETE FROM tokens WHERE hash = ?", hash)
+        Renewal.Ok(issueAccess(userId!!, nextHash, accessMinutes, ws, deviceId), next)
     }
 
-    private fun issueAccess(userId: String, parent: String, minutes: Long): String {
+    private fun issueAccess(userId: String, parent: String, minutes: Long, deviceWs: String? = null, deviceId: String? = null): String {
         val access = Tokens.new(Tokens.ACCESS)
-        run("INSERT INTO tokens (hash, kind, userId, parent, expiresAt, createdAt) VALUES (?, 'access', ?, ?, ?, ?)", Tokens.hash(access), userId, parent, now() + minutes * 60_000, now())
+        run(
+            "INSERT INTO tokens (hash, kind, userId, parent, expiresAt, createdAt, deviceWs, deviceId) VALUES (?, 'access', ?, ?, ?, ?, ?, ?)",
+            Tokens.hash(access), userId, parent, now() + minutes * 60_000, now(), deviceWs, deviceId,
+        )
         return access
     }
 
     @Synchronized
-    fun userForAccess(access: String): User? =
-        c.prepare("SELECT u.id, u.username, u.admin FROM tokens t JOIN users u ON u.id = t.userId WHERE t.hash = ? AND t.kind = 'access' AND t.expiresAt > ? AND u.disabled = 0").use { s ->
-            s.bindText(1, Tokens.hash(access))
-            s.bindLong(2, now())
-            if (s.step()) User(s.getText(0), s.getText(1), s.getLong(2) == 1L) else null
+    fun userForAccess(access: String): User? = c.prepare(
+        "SELECT u.id, u.username, u.admin, t.deviceWs, t.deviceId FROM tokens t JOIN users u ON u.id = t.userId WHERE t.hash = ? AND t.kind = 'access' AND t.expiresAt > ? AND u.disabled = 0",
+    ).use { s ->
+        s.bindText(1, Tokens.hash(access))
+        s.bindLong(2, now())
+        if (s.step()) User(s.getText(0), s.getText(1), s.getLong(2) == 1L, if (s.isNull(3)) null else s.getText(3), if (s.isNull(4)) null else s.getText(4)) else null
+    }
+
+    /** Ends every session and device token of [username] (`openbill-server token revoke`); the number of tokens removed. */
+    @Synchronized
+    fun revokeTokens(username: String): Int = tx {
+        val user = findUser(username)?.first ?: throw IllegalArgumentException("No user $username")
+        val n = c.prepare("SELECT COUNT(*) FROM tokens WHERE userId = ?").use { it.bindText(1, user.id); it.step(); it.getLong(0).toInt() }
+        run("DELETE FROM tokens WHERE userId = ?", user.id)
+        n
+    }
+
+    @Synchronized
+    fun workspace(id: String): Workspace? = c.prepare("SELECT id, name, createdAt, createdBy FROM workspaces WHERE id = ?").use { s ->
+        s.bindText(1, id)
+        if (s.step()) Workspace(s.getText(0), s.getText(1), s.getLong(2), s.getText(3)) else null
+    }
+
+    /** The owner of a workspace is the account that created it; instance admins count as owners too. */
+    @Synchronized
+    fun isOwner(workspaceId: String, user: User): Boolean = user.admin || workspace(workspaceId)?.createdBy == user.id
+
+    /**
+     * A one-time pairing code (section 7.2) for [workspaceId], redeemed as [user], valid for
+     * [minutes]. [series] is the number series the new device will use; null picks the next free one.
+     * Returns the code (stored only as a hash) and its expiry.
+     */
+    @Synchronized
+    fun createPairing(workspaceId: String, user: User, series: String?, minutes: Long = 10): Pair<String, Long> = tx {
+        if (series != null) {
+            require(series.matches(SERIES)) { "A number series is 1-3 capital letters or digits" }
+            require(devices(workspaceId).none { it.series == series }) { "Series $series belongs to another device" }
         }
+        run("DELETE FROM pairings WHERE expiresAt <= ?", now())
+        val code = PairingCodes.new()
+        val expires = now() + minutes * 60_000
+        run(
+            "INSERT INTO pairings (hash, workspaceId, userId, series, expiresAt, createdAt) VALUES (?, ?, ?, ?, ?, ?)",
+            Tokens.hash(PairingCodes.normalize(code)), workspaceId, user.id, series, expires, now(),
+        )
+        code to expires
+    }
+
+    /**
+     * Redeems a pairing code once (section 7.2): registers device [deviceId] (or re-admits it after a
+     * revocation, keeping its number series) and gives it a device-bound session. Null when the code
+     * is unknown, used or expired. A device id that is already active in the workspace is refused:
+     * two installs would share one identity (a copied data folder, docs/10-server.md 6.2.2 e).
+     */
+    @Synchronized
+    fun redeem(code: String, deviceId: String, name: String, platform: String, accessMinutes: Long, refreshDays: Long): Redeemed? = tx {
+        require(deviceId.matches(DEVICE_ID)) { "Bad device id" }
+        val label = name.trim().take(64).ifEmpty { "Device" }
+        val kind = platform.trim().take(32).ifEmpty { "unknown" }
+        val hash = Tokens.hash(PairingCodes.normalize(code))
+        val (ws, userId, series) = c.prepare("SELECT workspaceId, userId, series FROM pairings WHERE hash = ? AND expiresAt > ?").use { s ->
+            s.bindText(1, hash)
+            s.bindLong(2, now())
+            if (s.step()) Triple(s.getText(0), s.getText(1), if (s.isNull(2)) null else s.getText(2)) else null
+        } ?: return@tx null
+        val existing = device(ws, deviceId)
+        if (existing != null && existing.revokedAt == null) {
+            throw ApiError(
+                409, "device_exists",
+                "This device is already connected to the workspace. If it is the same device, remove it from the device list first; " +
+                    "if its data folder was copied from another device, disconnect it and connect again",
+            )
+        }
+        val user = c.prepare("SELECT u.id, u.username, u.admin FROM users u JOIN members m ON m.userId = u.id WHERE u.id = ? AND m.workspaceId = ? AND u.disabled = 0").use { s ->
+            s.bindText(1, userId)
+            s.bindText(2, ws)
+            if (s.step()) User(s.getText(0), s.getText(1), s.getLong(2) == 1L) else null
+        } ?: return@tx null
+        run("DELETE FROM pairings WHERE hash = ?", hash)
+        if (existing != null) {
+            run("DELETE FROM tokens WHERE deviceWs = ? AND deviceId = ?", ws, deviceId)
+            run("UPDATE devices SET revokedAt = NULL, userId = ?, name = ?, platform = ?, lastSeenAt = ? WHERE workspaceId = ? AND id = ?", user.id, label, kind, now(), ws, deviceId)
+        } else {
+            val taken = devices(ws).map { it.series }.toSet()
+            val pick = series?.takeIf { it !in taken } ?: SERIES_ORDER.first { it !in taken }
+            run(
+                "INSERT INTO devices (workspaceId, id, userId, name, platform, series, createdAt, lastSeenAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ws, deviceId, user.id, label, kind, pick, now(), now(),
+            )
+        }
+        val refresh = Tokens.new(Tokens.REFRESH)
+        run(
+            "INSERT INTO tokens (hash, kind, userId, expiresAt, createdAt, deviceWs, deviceId) VALUES (?, 'refresh', ?, ?, ?, ?, ?)",
+            Tokens.hash(refresh), user.id, now() + refreshDays * DAY, now(), ws, deviceId,
+        )
+        val access = issueAccess(user.id, Tokens.hash(refresh), accessMinutes, ws, deviceId)
+        Redeemed(workspace(ws)!!, device(ws, deviceId)!!, access, refresh)
+    }
+
+    @Synchronized
+    fun device(workspaceId: String, id: String): Device? = devicesWhere("workspaceId = ? AND id = ?", workspaceId, id).firstOrNull()
+
+    /** [workspaceId]'s devices, or every device on the instance when null. */
+    @Synchronized
+    fun devices(workspaceId: String?): List<Device> =
+        if (workspaceId == null) devicesWhere("1 = 1") else devicesWhere("workspaceId = ?", workspaceId)
+
+    private fun devicesWhere(condition: String, vararg args: String): List<Device> = c.prepare(
+        "SELECT workspaceId, id, userId, name, platform, series, createdAt, lastSeenAt, revokedAt FROM devices WHERE $condition ORDER BY createdAt",
+    ).use { s ->
+        args.forEachIndexed { i, a -> s.bindText(i + 1, a) }
+        buildList {
+            while (s.step()) {
+                add(Device(s.getText(0), s.getText(1), s.getText(2), s.getText(3), s.getText(4), s.getText(5), s.getLong(6), s.getLong(7), if (s.isNull(8)) null else s.getLong(8)))
+            }
+        }
+    }
+
+    /** Revokes a device at once: its tokens go, its record stays (series reserved, re-pairing re-admits it). False if it was not active. */
+    @Synchronized
+    fun revokeDevice(workspaceId: String, id: String): Boolean = tx {
+        val active = device(workspaceId, id)?.let { it.revokedAt == null } == true
+        run("UPDATE devices SET revokedAt = ? WHERE workspaceId = ? AND id = ? AND revokedAt IS NULL", now(), workspaceId, id)
+        // Access tokens end now; the refresh token stays only to tell the device why it was refused (renew checks the device, and re-admitting deletes it).
+        run("DELETE FROM tokens WHERE deviceWs = ? AND deviceId = ? AND kind = 'access'", workspaceId, id)
+        active
+    }
+
+    /** Seconds until [key] may try again; 0 when allowed. */
+    @Synchronized
+    fun throttleWait(key: String): Long = c.prepare("SELECT until FROM throttle WHERE key = ?").use { s ->
+        s.bindText(1, key)
+        if (s.step()) ((s.getLong(0) - now() + 999) / 1000).coerceAtLeast(0) else 0
+    }
+
+    /** One failure for [key]: [perMinute] failures within a minute lock it for [baseMs], doubling per lockout up to [capMs]. */
+    @Synchronized
+    fun throttleFail(key: String, perMinute: Int, baseMs: Long, capMs: Long) = tx {
+        val t = now()
+        var (start, failures, lockouts) = c.prepare("SELECT windowStart, failures, lockouts FROM throttle WHERE key = ?").use { s ->
+            s.bindText(1, key)
+            if (s.step()) Triple(s.getLong(0), s.getLong(1), s.getLong(2)) else Triple(t, 0L, 0L)
+        }
+        if (t - start >= 60_000) {
+            start = t
+            failures = 0
+        }
+        failures++
+        var until = 0L
+        if (failures >= perMinute) {
+            until = t + minOf(baseMs shl lockouts.coerceAtMost(20).toInt(), capMs)
+            lockouts++
+            failures = 0
+            start = t
+        }
+        run(
+            "INSERT INTO throttle (key, windowStart, failures, lockouts, until) VALUES (?, ?, ?, ?, ?) " +
+                "ON CONFLICT (key) DO UPDATE SET windowStart = excluded.windowStart, failures = excluded.failures, lockouts = excluded.lockouts, " +
+                "until = MAX(until, excluded.until)",
+            key, start, failures, lockouts, until,
+        )
+        // Keys quiet for a day start over.
+        run("DELETE FROM throttle WHERE until < ? AND windowStart < ?", t - DAY, t - DAY)
+    }
+
+    @Synchronized
+    fun throttleClear(key: String) {
+        run("DELETE FROM throttle WHERE key = ?", key)
+    }
 
     /** Signs out the session [access] belongs to: its refresh token and every access token from it. */
     @Synchronized
@@ -147,7 +377,7 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
     @Synchronized
     fun createWorkspace(name: String, owner: User, id: String = Ulid.create(now()).toString()): Workspace = tx {
         require(name.isNotBlank() && name.length <= 100) { "A workspace name is 1-100 characters" }
-        val ws = Workspace(id, name.trim(), now())
+        val ws = Workspace(id, name.trim(), now(), owner.id)
         run("INSERT INTO workspaces (id, name, createdBy, createdAt) VALUES (?, ?, ?, ?)", ws.id, ws.name, owner.id, ws.createdAt)
         run("INSERT INTO members (workspaceId, userId) VALUES (?, ?)", ws.id, owner.id)
         ws
@@ -159,6 +389,11 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
             s.bindText(1, user.id)
             buildList { while (s.step()) add(Workspace(s.getText(0), s.getText(1), s.getLong(2))) }
         }
+
+    @Synchronized
+    fun allWorkspaces(): List<Workspace> = c.prepare("SELECT id, name, createdAt, createdBy FROM workspaces ORDER BY createdAt").use { s ->
+        buildList { while (s.step()) add(Workspace(s.getText(0), s.getText(1), s.getLong(2), s.getText(3))) }
+    }
 
     @Synchronized
     fun isMember(workspaceId: String, user: User): Boolean =
@@ -235,9 +470,18 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
     }
 
     private companion object {
-        const val SCHEMA = 1L
+        const val SCHEMA = 2L
         const val DAY = 86_400_000L
         const val GENESIS = "0"
         val USERNAME = Regex("[A-Za-z0-9._-]{3,64}")
+        val SERIES = Regex("[A-Z0-9]{1,3}")
+        val DEVICE_ID = Regex("[A-Za-z0-9]{8,64}")
+
+        /** Number series handed out in order (section 6.5): A-Z, then AA, AB ... ZZ. Never reused within a workspace. */
+        val SERIES_ORDER: Sequence<String> = sequence {
+            val letters = ('A'..'Z').map(Char::toString)
+            yieldAll(letters)
+            for (a in letters) for (b in letters) yield(a + b)
+        }
     }
 }
