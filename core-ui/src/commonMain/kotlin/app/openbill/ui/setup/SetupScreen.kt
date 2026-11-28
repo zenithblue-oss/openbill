@@ -145,7 +145,7 @@ fun SetupScreen(container: AppContainer, onCancel: (() -> Unit)? = null) {
             FormColumn(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = pageGutter)) {
                 Image(rememberVectorPainter(BrandLogo.Mark), contentDescription = "OpenBill logo", modifier = Modifier.size(56.dp))
                 Text(
-                    "Your data stays on this computer or phone; no account or internet connection is needed. Check these details carefully: they are printed on every invoice.",
+                    "Your data stays on this computer or phone; no account or internet connection is needed (a sync server is optional). Check these details carefully: they are printed on every invoice.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -160,8 +160,10 @@ fun SetupScreen(container: AppContainer, onCancel: (() -> Unit)? = null) {
                 val sync = container.sync
                 if (onCancel == null && sync != null) {
                     var connecting by remember { mutableStateOf(container.pendingPairing.value != null) }
+                    var joined by remember { mutableStateOf<String?>(null) }
+                    joined?.let { app.openbill.ui.sync.JoinedDialog(sync, it) }
                     TextButton(onClick = { connecting = !connecting }) { Text("Already use a sync server? Connect this device instead") }
-                    if (connecting) app.openbill.ui.sync.ConnectForm(container, sync)
+                    if (connecting) app.openbill.ui.sync.ConnectForm(container, sync) { joined = it }
                 }
                 Spacer(Modifier.height(Spacing.xl))
             }

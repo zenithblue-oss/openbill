@@ -55,6 +55,15 @@ class SyncManagerTest {
         lateinit var manager: SyncManager
         private val platform = JvmSyncPlatform(name, "linux", file, File(dir, "kept"), { db.close() }, { restarts++ })
 
+        /** Looks at the manager at the moment the database is swapped. */
+        var duringJoin: (() -> Unit)? = null
+        private val probed = object : SyncPlatform by platform {
+            override suspend fun joinWithSnapshot(snapshot: ByteArray, deviceId: String, series: String, cursor: Long, epoch: String, deviceSeq: Long): String {
+                duringJoin?.invoke()
+                return platform.joinWithSnapshot(snapshot, deviceId, series, cursor, epoch, deviceSeq)
+            }
+        }
+
         init {
             devices += this
         }
@@ -64,7 +73,7 @@ class SyncManagerTest {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             db = openBillDatabase(Room.databaseBuilder<OpenBillDatabase>(name = file.path))
             repos = db.roomRepositories()
-            manager = SyncManager(db, FileSyncStore(File(dir, "sync.json")), platform, scope, pollMs = pollMs, idleMs = pollMs * 3)
+            manager = SyncManager(db, FileSyncStore(File(dir, "sync.json")), probed, scope, pollMs = pollMs, idleMs = pollMs * 3)
         }
 
         fun close() {
@@ -156,7 +165,18 @@ class SyncManagerTest {
         val deviceB = b.db.syncDao().state()!!.deviceId
         val invite = a.manager.invite()
         assertEquals(s.tls!!.fingerprint.replace(":", "").lowercase(), invite.fingerprint, "the invite carries the certificate to pin")
+        // The connection is on disk before the swap (the restarted app finds it) but not yet shown: the connect form must
+        // stay on screen until the join is done, or the screen that asked for it would be gone halfway.
+        var savedBeforeSwap = false
+        var shownBeforeSwap = true
+        b.duringJoin = {
+            savedBeforeSwap = "\"workspaceId\"" in b.dir.resolve("sync.json").readText()
+            shownBeforeSwap = b.manager.status.value.connection != null
+        }
         assertEquals(ConnectResult.JOINED, b.manager.connect(PairingLink.parse(invite.toLink())!!))
+        assertTrue(savedBeforeSwap, "connection saved before the database is swapped")
+        assertEquals(false, shownBeforeSwap, "connection shown only once the join is done")
+        assertEquals(WS, b.manager.status.value.connection?.workspaceId)
         b.close()
         b.open()
         assertEquals(deviceB, b.db.syncDao().state()!!.deviceId, "the server knows this install by its own id")

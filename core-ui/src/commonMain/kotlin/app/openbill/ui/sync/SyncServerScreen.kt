@@ -90,13 +90,16 @@ fun SyncServerScreen(container: AppContainer, onBack: () -> Unit) {
                     Text("Sync is not available in this build.", style = MaterialTheme.typography.bodyMedium)
                 } else {
                     val status by sync.status.collectAsState()
+                    // Held here, not in the form: the form goes away as soon as the connection is shown.
+                    var joined by remember { mutableStateOf<String?>(null) }
+                    joined?.let { JoinedDialog(sync, it) }
                     if (status.connection == null) {
                         Text(
                             "Keep this business in step across your devices through a server you run: your own computer, a small box, or a hosted one. " +
                                 "Every device keeps a full copy and works offline; changes are exchanged when they can reach the server.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        ConnectForm(container, sync)
+                        ConnectForm(container, sync) { joined = it }
                     } else {
                         ConnectedSection(container, sync, status)
                     }
@@ -112,7 +115,7 @@ fun SyncServerScreen(container: AppContainer, onBack: () -> Unit) {
  * arriving as a deep link. Used on this screen and on first run, before a business exists.
  */
 @Composable
-fun ConnectForm(container: AppContainer, sync: SyncManager) {
+fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
     var link by remember { mutableStateOf("") }
@@ -123,7 +126,6 @@ fun ConnectForm(container: AppContainer, sync: SyncManager) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmReplace by remember { mutableStateOf(false) }
-    var joined by remember { mutableStateOf<String?>(null) }
 
     fun apply(text: String): Boolean {
         val parsed = PairingLink.parse(text)
@@ -158,7 +160,7 @@ fun ConnectForm(container: AppContainer, sync: SyncManager) {
                 val result = sync.connect(PairingLink(url.trim(), code.trim(), null, fingerprint.trim().ifEmpty { null }), plain, replace)
                 when (result) {
                     ConnectResult.SEEDED -> messages?.show("Connected. This device's data is now on the server.")
-                    ConnectResult.JOINED -> joined = sync.status.value.connection?.workspaceName ?: "the server"
+                    ConnectResult.JOINED -> onJoined(sync.status.value.connection?.workspaceName ?: "the server")
                 }
             } catch (e: ReplaceNeededException) {
                 confirmReplace = true
@@ -249,14 +251,17 @@ fun ConnectForm(container: AppContainer, sync: SyncManager) {
             dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text("Cancel") } },
         )
     }
-    joined?.let { name ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Connected to $name") },
-            text = { Text("This device now has the server's data. OpenBill restarts to open it (on a computer it closes: start it again).") },
-            confirmButton = { TextButton(onClick = { sync.restartApp() }) { Text("Restart now") } },
-        )
-    }
+}
+
+/** After joining a workspace that held data: the database was replaced, so the app must start again on it. */
+@Composable
+fun JoinedDialog(sync: SyncManager, name: String) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Connected to $name") },
+        text = { Text("This device now has the server's data. OpenBill restarts to open it (on a computer it closes: start it again).") },
+        confirmButton = { TextButton(onClick = { sync.restartApp() }) { Text("Restart now") } },
+    )
 }
 
 @Composable
@@ -281,8 +286,8 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
             Text(connection.workspaceName, style = MaterialTheme.typography.titleMedium)
             Text(connection.url, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "This device: ${sync.deviceName}, numbers in series ${connection.series} (for example INV-${connection.series}-0001)" +
-                    if (connection.fingerprint != null) ". Certificate pinned." else "",
+                "This device: ${sync.deviceName}, series ${connection.series}. Every device numbers in its own series, so numbers never repeat" +
+                    if (connection.fingerprint != null) ". Certificate pinned." else ".",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -389,8 +394,8 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
             title = { Text("Disconnect this device?") },
             text = {
                 Text(
-                    "All data stays on this device and it works on its own again. Numbering carries on in series ${connection.series}, so no number is repeated." +
-                        if (status.pending > 0) " ${status.pending} changes that were not sent yet stay only here." else "",
+                    "All data stays on this device and it works on its own again. Numbering carries on from where it stands, so no number is repeated." +
+                        if (status.pending > 0) " ${status.pending} unsent ${if (status.pending == 1L) "change stays" else "changes stay"} only here." else "",
                 )
             },
             confirmButton = {

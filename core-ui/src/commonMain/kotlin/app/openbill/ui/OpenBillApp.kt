@@ -290,7 +290,8 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
                 else -> l
             }
         }.getOrNull()
-        if (target != null) nav.push(target) else messages.show("That link is not for anything in ${firm.name}")
+        // Already showing it (a pairing link sent while the sync screen is open): two entries would share one saved-state key and crash.
+        if (target != null) { if (nav.current != target) nav.push(target) } else messages.show("That link is not for anything in ${firm.name}")
         }
     }
     val route = nav.current

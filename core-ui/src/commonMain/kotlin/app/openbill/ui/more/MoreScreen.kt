@@ -394,7 +394,7 @@ fun MoreScreen(
                 ListItem(
                     headlineContent = { Text("OpenBill ${container.platform.appVersion}") },
                     supportingContent = {
-                        Text("Open-source, offline-first billing. Your business data is stored on this computer or phone and never leaves it; no internet connection is needed.")
+                        Text("Open-source, offline-first billing. Your business data is stored on this computer or phone and works without internet. It leaves this device only if you connect a sync server you run (Sync server).")
                     },
                     leadingContent = { Image(rememberVectorPainter(BrandLogo.Mark), contentDescription = null, modifier = Modifier.size(40.dp)) },
                     colors = listColors,

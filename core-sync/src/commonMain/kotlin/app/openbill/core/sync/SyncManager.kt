@@ -7,6 +7,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -210,15 +212,23 @@ class SyncManager(
                 ConnectResult.SEEDED
             } else {
                 val snapshot = t.snapshot(c.workspaceId)
-                // Saved before the swap: the restarted app finds its connection and carries on.
-                adopt(c, client, t)
-                try {
-                    platform.joinWithSnapshot(snapshot.database, deviceId, redeemed.series, snapshot.seq, snapshot.epoch, redeemed.deviceSeq)
-                } catch (e: Throwable) {
-                    unlink()
-                    throw e
+                // The swap runs to its end even when the screen that asked for it goes away: half a join would leave
+                // the new data without its connection. The connection is saved before the swap (the restarted app
+                // finds it and carries on) but shown only after it, so the screen does not change under the user.
+                withContext(NonCancellable) {
+                    http = client
+                    transport = t
+                    this@SyncManager.client = null
+                    save(c)
+                    try {
+                        platform.joinWithSnapshot(snapshot.database, deviceId, redeemed.series, snapshot.seq, snapshot.epoch, redeemed.deviceSeq)
+                    } catch (e: Throwable) {
+                        unlink()
+                        throw e
+                    }
+                    stop() // the database handle is closed: nothing to sync until the app restarts
+                    state.update { it.copy(connection = c, phase = SyncStatus.Phase.IDLE, message = null, lastSyncAt = null, pending = 0) }
                 }
-                stop() // the database handle is closed: nothing to sync until the app restarts
                 ConnectResult.JOINED
             }
         } catch (e: Throwable) {
@@ -348,9 +358,9 @@ class SyncManager(
         return transport ?: transportFor(http ?: platform.httpClient(c.fingerprint).also { http = it }, c).also { transport = it }
     }
 
-    private fun save() {
+    private fun save(connection: SyncConnection? = state.value.connection) {
         val s = state.value
-        store.write(if (s.connection == null && s.rejected.isEmpty() && !s.skipMetered) null else Saved(s.connection, s.lastSyncAt, s.rejected, s.skipMetered).toJson())
+        store.write(if (connection == null && s.rejected.isEmpty() && !s.skipMetered) null else Saved(connection, s.lastSyncAt, s.rejected, s.skipMetered).toJson())
     }
 
     private class Saved(val connection: SyncConnection?, val lastSyncAt: Long?, val rejected: List<RejectedOp>, val skipMetered: Boolean) {
