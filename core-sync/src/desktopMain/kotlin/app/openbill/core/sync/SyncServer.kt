@@ -63,6 +63,9 @@ class SyncServer(
 
     suspend fun head(id: String): Long = ws(id).let { w -> w.mutex.withLock { w.log.head() } }
 
+    /** The highest op number [deviceId] sent in workspace [id] (0 if none). */
+    suspend fun lastDeviceSeq(id: String, deviceId: String): Long = ws(id).let { w -> w.mutex.withLock { w.log.lastDeviceSeq(deviceId) } }
+
     /** Backs the workspace up: ops up to now survive a [restore], so devices may drop their copies. */
     suspend fun backup(id: String) = ws(id).let { w -> w.mutex.withLock { w.backup() } }
 
@@ -315,37 +318,6 @@ class SyncServer(
             is SyncRules.Rejected, is SyncRules.AllocationsRejected, is IllegalArgumentException -> true
             is SQLiteException -> Regex("Error code: (\\d+)").find(e.message.orEmpty())?.groupValues?.get(1)?.toInt() in setOf(1, 19, 20, 25)
             else -> false
-        }
-    }
-}
-
-/** Snapshot files (section 6.6): the server's copy of a seeding device, and a joining device's copy of the server. */
-object SyncSnapshots {
-    /**
-     * Makes [file] a fresh replica: no device identity (a new one is seeded on open), no unsent or
-     * retained ops, no number counters (each device numbers in its own series, section 6.5).
-     * Refuses a damaged file or another schema version.
-     */
-    fun prepare(file: File) {
-        val c = BundledSQLiteDriver().open(file.path)
-        try {
-            val integrity = c.prepare("PRAGMA integrity_check").use { it.step(); it.getText(0) }
-            require(integrity == "ok") { "Snapshot is damaged: $integrity" }
-            val version = c.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) }
-            require(version == OPENBILL_DATABASE_VERSION.toLong()) { "Snapshot is schema $version, expected $OPENBILL_DATABASE_VERSION" }
-            listOf("sync_state", "sync_outbox", "sync_inbox", "voucher_number_sequences").forEach { c.execSQL("DELETE FROM `$it`") }
-        } finally {
-            c.close()
-        }
-    }
-
-    /** A consistent copy of a live database file. */
-    fun vacuumInto(source: File, out: File) {
-        val c = BundledSQLiteDriver().open(source.path)
-        try {
-            c.prepare("VACUUM INTO ?").use { it.bindText(1, out.path); it.step() }
-        } finally {
-            c.close()
         }
     }
 }

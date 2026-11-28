@@ -27,15 +27,22 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             // HttpSyncTransport; the engine is per platform (OkHttp on Android and the JVM).
             api(libs.ktor.client.core)
+            // Snapshot files (join, series counters) are plain SQLite files opened with the app's own driver.
+            implementation(libs.androidx.sqlite.bundled)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
-        androidMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
+        // JVM code shared by Android and the desktop (certificate pinning, snapshot files, the device's sync store).
+        androidMain {
+            kotlin.srcDir("src/jvmShared/kotlin")
+            dependencies {
+                implementation(libs.ktor.client.okhttp)
+            }
         }
         // The server core and snapshot files are JVM (the server runs on the JVM).
         val desktopMain by getting {
+            kotlin.srcDir("src/jvmShared/kotlin")
             dependencies {
                 implementation(libs.androidx.sqlite.bundled)
                 implementation(libs.ktor.client.okhttp)

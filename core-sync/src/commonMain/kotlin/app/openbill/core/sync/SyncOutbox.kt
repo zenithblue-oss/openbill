@@ -24,18 +24,16 @@ class SyncOutbox(private val database: OpenBillDatabase) {
      * server's [epoch] (null: adopt the server's on first contact).
      */
     suspend fun enable(series: String, cursor: Long = 0, epoch: String? = null) {
-        require(SERIES.matches(series)) { "A number series is 1-3 capital letters or digits, got '$series'" }
-        // GST: numbers stay within 16 characters with the series added (other document prefixes are 3 letters at most).
         val prefixes = database.useReaderConnection { c ->
             c.usePrepared("SELECT invoicePrefix FROM firm_settings") { s -> buildList { while (s.step()) add(s.getText(0)) } }
         }
-        prefixes.forEach { prefix ->
-            val sample = VoucherNumbering.seriesPrefix(prefix, series)
-            require(runCatching { VoucherNumbering.format(sample, 1, 4) }.isSuccess) {
-                "With series $series invoice numbers would start ${sample}-0001, over GST's ${VoucherNumbering.MAX_LENGTH} characters: use a shorter series or invoice prefix"
-            }
-        }
+        requireSeriesFits(prefixes, series)
         DatabaseTransactionRunner(database).write("sync.enable") { dao.pair(series, cursor, epoch) }
+    }
+
+    /** True when this database holds a business: joining a workspace from a snapshot would replace it. */
+    suspend fun hasBusinessData(): Boolean = database.useReaderConnection { c ->
+        c.usePrepared("SELECT EXISTS (SELECT 1 FROM firms)") { s -> s.step() && s.getLong(0) == 1L }
     }
 
     /** Unpairing: stop recording and drop unsent and retained ops; re-pairing starts from a fresh snapshot (section 6.6). */
@@ -55,7 +53,18 @@ class SyncOutbox(private val database: OpenBillDatabase) {
         dao.acknowledge(seq)
     }
 
-    private companion object {
-        val SERIES = Regex("[A-Z0-9]{1,3}")
+    companion object {
+        private val SERIES = Regex("[A-Z0-9]{1,3}")
+
+        /** Refuses a bad [series], or one that would push an invoice number past GST's 16 characters (other document prefixes are 3 letters at most). */
+        fun requireSeriesFits(invoicePrefixes: List<String>, series: String) {
+            require(SERIES.matches(series)) { "A number series is 1-3 capital letters or digits, got '$series'" }
+            invoicePrefixes.forEach { prefix ->
+                val sample = VoucherNumbering.seriesPrefix(prefix, series)
+                require(runCatching { VoucherNumbering.format(sample, 1, 4) }.isSuccess) {
+                    "With series $series invoice numbers would start ${sample}-0001, over GST's ${VoucherNumbering.MAX_LENGTH} characters: use a shorter series or invoice prefix"
+                }
+            }
+        }
     }
 }

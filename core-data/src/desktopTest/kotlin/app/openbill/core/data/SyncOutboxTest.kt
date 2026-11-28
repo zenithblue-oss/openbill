@@ -115,6 +115,21 @@ class SyncOutboxTest {
         assertFalse(outbox.isEnabled())
     }
 
+    /** Disconnecting keeps the device series: numbers carry on (INV-A-0002), never back to a bare INV-0001 another device may have issued. */
+    @Test
+    fun numberingAfterDisconnectContinuesTheDeviceSeries(): Unit = runBlocking {
+        val (db, repos, outbox) = open()
+        outbox.enable("A")
+        seed(repos)
+        repos.vouchers.saveDraft(sale("sale-1"))
+        assertEquals("INV-A-0001", repos.vouchers.post("sale-1", POSTED_AT).number)
+        outbox.disable()
+        assertEquals("A", db.syncDao().state()?.series)
+        repos.vouchers.saveDraft(sale("sale-2"))
+        assertEquals("INV-A-0002", repos.vouchers.post("sale-2", POSTED_AT).number, "carries on in the series")
+        assertEquals(0L, outbox.size(), "nothing recorded after disconnecting")
+    }
+
     @Test
     fun invoiceLifecycleAndPaymentRecordDomainActions(): Unit = runBlocking {
         val (_, repos, outbox) = open()

@@ -28,8 +28,11 @@ interface SyncDao {
     @Query("UPDATE sync_state SET enabled = 1, series = :series, cursor = :cursor, epoch = :epoch WHERE id = 1")
     suspend fun pair(series: String, cursor: Long, epoch: String?)
 
-    /** Unpairing: recording off, no series, no cursor. */
-    @Query("UPDATE sync_state SET enabled = 0, series = NULL, cursor = 0, epoch = NULL WHERE id = 1")
+    /**
+     * Unpairing: recording off, no cursor. The number series stays, so numbers carry on in it
+     * (never back to a bare INV-0001 that another device may have issued); pairing again sets it anew.
+     */
+    @Query("UPDATE sync_state SET enabled = 0, cursor = 0, epoch = NULL WHERE id = 1")
     suspend fun unpair()
 
     @Query("UPDATE sync_state SET cursor = :cursor, hlc = MAX(hlc, :hlc) WHERE id = 1")

@@ -32,7 +32,7 @@ data class PairingInvite(val code: String, val expiresAt: Long, val fingerprint:
 data class ServerDevice(val id: String, val name: String, val platform: String, val series: String, val lastSeenAt: Long, val revokedAt: Long?)
 
 /** A redeemed pairing code: the workspace joined, whether it holds data, this device's number series and session. */
-data class Redeemed(val workspaceId: String, val workspaceName: String, val seeded: Boolean, val series: String, val refreshToken: String)
+data class Redeemed(val workspaceId: String, val workspaceName: String, val seeded: Boolean, val series: String, val refreshToken: String, val deviceSeq: Long = 0)
 
 /**
  * [SyncTransport] over the server's HTTP API (docs/10-server.md 6.3, 8). Signs in with a
@@ -175,7 +175,7 @@ class HttpSyncTransport(
             if (server != schemaVersion) {
                 throw SyncRefusedException("The server stores data schema $server and this app schema $schemaVersion: update ${if (server > schemaVersion) "this app" else "the server"} first")
             }
-            return Redeemed(o.str("workspaceId")!!, o.str("workspaceName")!!, o.getValue("seeded").jsonPrimitive.boolean, o.str("series")!!, o.str("refreshToken")!!)
+            return Redeemed(o.str("workspaceId")!!, o.str("workspaceName")!!, o.getValue("seeded").jsonPrimitive.boolean, o.str("series")!!, o.str("refreshToken")!!, o["deviceSeq"]?.jsonPrimitive?.longOrNull ?: 0)
         }
 
         /** Signs in with a password; returns the refresh token to keep (never the password). */

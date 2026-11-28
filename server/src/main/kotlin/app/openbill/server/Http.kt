@@ -163,9 +163,12 @@ fun Application.openBillApi(app: ServerApp) {
                     throw ApiError(403, "bad_code", "The pairing code is wrong, used or expired; create a new one")
                 }
                 app.instance.audit(r.device.userId, "device.pair", "${r.workspace.id}/${r.device.id}", ip, "${r.device.name} (${r.device.platform}), series ${r.device.series}")
+                val seeded = app.sync.exists(r.workspace.id)
                 call.json(
                     obj(
-                        "workspaceId" to r.workspace.id, "workspaceName" to r.workspace.name, "seeded" to app.sync.exists(r.workspace.id),
+                        "workspaceId" to r.workspace.id, "workspaceName" to r.workspace.name, "seeded" to seeded,
+                        // A device that was here before numbers its new ops after the ones the server already holds (a fresh snapshot resets its counter).
+                        "deviceSeq" to if (seeded) app.sync.lastDeviceSeq(r.workspace.id, r.device.id) else 0L,
                         "series" to r.device.series, "accessToken" to r.access, "refreshToken" to r.refresh, "schemaVersion" to OPENBILL_DATABASE_VERSION,
                     ),
                     HttpStatusCode.Created,

@@ -3,6 +3,7 @@ package app.openbill.core.sync
 import app.openbill.core.database.DatabaseTransactionRunner
 import app.openbill.core.database.OpenBillDatabase
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -32,6 +33,9 @@ interface BlobRefs {
 
 data class SyncReport(val pushed: Int, val rejected: Int, val pulled: Int, val cursor: Long)
 
+/** An op of this device the server refused (its rows come back as corrections); kept for the user to review. */
+data class RejectedOp(val opId: String, val entity: String, val entityId: String, val action: String?, val kind: String, val reason: String?, val at: Long)
+
 /**
  * One device's side of sync (docs/10-server.md 6.3, 6.4). Push sends the outbox in authoring
  * order, whole groups at a time; pull applies the server's ops in server order in one
@@ -60,6 +64,9 @@ class SyncClient(
     /** Set when the server refused this device; it must be paired again (section 6.6). */
     var refused: String? = null
         private set
+
+    /** Called once the rejected ops of a push are removed from the outbox, so the app can show them instead of dropping them silently. */
+    var onRejected: (List<RejectedOp>) -> Unit = {}
 
     /** Pull, then push and pull until the outbox is empty; transport failures retry with backoff. */
     suspend fun sync(): SyncReport {
@@ -115,6 +122,8 @@ class SyncClient(
                 dao.remove(rejected)
                 correctLocked(c, response.corrections)
             }
+            val reasons = response.results.filter { it.status == OpResult.Status.REJECTED }.associate { it.opId to it.reason }
+            onRejected(batch.filter { it.opId in reasons }.map { RejectedOp(it.opId, it.entity, it.entityId, it.action, it.kind.code, reasons[it.opId], Clock.System.now().toEpochMilliseconds()) })
         }
         return (response.results.size - rejected.size) to rejected.size
     }

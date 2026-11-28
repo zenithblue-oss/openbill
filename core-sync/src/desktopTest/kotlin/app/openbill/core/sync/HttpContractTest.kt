@@ -35,9 +35,11 @@ class HttpContractTest {
                 val result = Simulation(seed.toLong(), root, steps, faults = 0.12, server = server.app.sync, link = http, seedWith = { http.seed(WS, it) }).run()
                 println("http simulation seed $seed: ${result.serverOps} server ops, ${result.rejectedGroups} rejected groups")
                 assertEquals(emptyList(), result.failures.take(10), "seed $seed")
-                // Seeding twice, snapshots before S1c and unknown workspaces are refusals, not retries.
+                // Seeding twice and unknown workspaces are refusals, not retries; the snapshot is the server's database at its head.
                 assertFailsWith<SyncRefusedException> { http.seed(WS, ByteArray(1)) }
-                assertFailsWith<SyncRefusedException> { http.snapshot(WS) }.let { assertEquals(true, it.message?.contains("S1c")) }
+                val snapshot = http.snapshot(WS)
+                assertEquals(server.app.sync.head(WS), snapshot.seq)
+                assertEquals(true, snapshot.database.size > 1000 && snapshot.epoch.isNotEmpty())
                 assertFailsWith<SyncRefusedException> { http.pull("nope", 0, 10) }
                 assertFailsWith<SyncRefusedException> { HttpSyncTransport(server.baseUrl, "obrt_forged", client).pull(WS, 0, 10) }
             } finally {

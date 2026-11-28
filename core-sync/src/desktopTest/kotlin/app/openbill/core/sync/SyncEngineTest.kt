@@ -72,8 +72,13 @@ class SyncEngineTest {
         a.repos.vouchers.cancel("s-1", "Wrong rate", a.now())
         b.repos.vouchers.cancel("s-1", "Duplicate", b.now())
         a.sync()
+        val refused = mutableListOf<RejectedOp>()
+        b.client.onRejected = { refused += it }
         val report = b.sync()!!
         assertTrue(report.rejected > 0, "the second cancel is refused")
+        // The refused ops reach the user's review list with the server's reason, never silently dropped.
+        assertEquals(report.rejected, refused.size)
+        assertTrue(refused.all { !it.reason.isNullOrBlank() && it.entityId.isNotEmpty() }, refused.toString())
         syncAll(listOf(a, b))
         assertConverged(listOf(a, b))
         val db = server.database(WS)

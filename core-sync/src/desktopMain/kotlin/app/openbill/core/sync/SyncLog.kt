@@ -19,6 +19,9 @@ interface SyncLog : AutoCloseable {
     /** The op id a device sent under its own op number [deviceSeq], to catch copied data folders. */
     fun opIdAt(deviceId: String, deviceSeq: Long): String?
 
+    /** The highest op number [deviceId] sent (0 if none): a device re-joining from a snapshot numbers its ops after it. */
+    fun lastDeviceSeq(deviceId: String): Long
+
     /** Appends [ops] atomically and durably with consecutive seqs; server-authored ops carry their seq. */
     fun append(ops: List<SyncOperation>): List<Pulled>
 
@@ -50,6 +53,12 @@ class SqliteSyncLog(file: File) : SyncLog {
     override fun seqOf(opId: String): Long? = c.prepare("SELECT seq FROM ops WHERE opId = ?").use { s ->
         s.bindText(1, opId)
         if (s.step()) s.getLong(0) else null
+    }
+
+    override fun lastDeviceSeq(deviceId: String): Long = c.prepare("SELECT COALESCE(MAX(deviceSeq), 0) FROM ops WHERE deviceId = ?").use { s ->
+        s.bindText(1, deviceId)
+        s.step()
+        s.getLong(0)
     }
 
     override fun opIdAt(deviceId: String, deviceSeq: Long): String? =
