@@ -22,7 +22,7 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
     /** A paired device (section 7.2); [id] is the install's own sync device id (S0a). */
     class Device(
         val workspaceId: String, val id: String, val userId: String, val name: String, val platform: String, val series: String,
-        val createdAt: Long, val lastSeenAt: Long, val revokedAt: Long?,
+        val createdAt: Long, val lastSeenAt: Long, val revokedAt: Long?, val revokedReason: String? = null,
     )
 
     class Redeemed(val workspace: Workspace, val device: Device, val access: String, val refresh: String)
@@ -30,7 +30,15 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
     sealed interface Renewal {
         class Ok(val access: String, val refresh: String) : Renewal
         data object Invalid : Renewal
-        data object Revoked : Renewal
+
+        /** The device was removed; [reused] when the removal was the theft alarm of [Reused]. */
+        class Revoked(val reused: Boolean = false) : Renewal
+
+        /**
+         * A refresh token that was already rotated away came back: it was copied or leaked. The device
+         * it belonged to ([workspaceId], [deviceId]; null for a password session) is signed out for good.
+         */
+        class Reused(val userId: String, val workspaceId: String?, val deviceId: String?) : Renewal
     }
 
     private val c: SQLiteConnection = BundledSQLiteDriver().open(file.path)
@@ -60,6 +68,15 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
                         "series TEXT, expiresAt INTEGER NOT NULL, createdAt INTEGER NOT NULL)",
                 )
                 c.execSQL("CREATE TABLE throttle (key TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, failures INTEGER NOT NULL, lockouts INTEGER NOT NULL, until INTEGER NOT NULL)")
+                c.execSQL("PRAGMA user_version = 2")
+            }
+        }
+        if (version < 3) {
+            // v3 (S1c): refresh tokens that were rotated away are remembered until they would have expired, so a replay is caught.
+            tx {
+                c.execSQL("CREATE TABLE spent_tokens (hash TEXT PRIMARY KEY, userId TEXT NOT NULL, deviceWs TEXT, deviceId TEXT, expiresAt INTEGER NOT NULL)")
+                c.execSQL("CREATE INDEX spent_tokens_expires ON spent_tokens (expiresAt)")
+                c.execSQL("ALTER TABLE devices ADD COLUMN revokedReason TEXT")
                 c.execSQL("PRAGMA user_version = $SCHEMA")
             }
         }
@@ -149,24 +166,52 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
      * a fresh access token; the old one stops working. A response lost on the way is not a lock-out:
      * the token it replaced still renews once more as long as its successor was never used (the
      * successor is then dropped). A token of a revoked device is [Renewal.Revoked].
-     * ponytail: no theft alarm on reuse of an older token; per-device revocation covers a stolen device.
+     *
+     * Reuse detection (S1c): once the successor has itself been used, the token before it is spent
+     * and remembered until it would have expired. Presenting a spent token means two parties hold
+     * the same sign-in: the device (or, for a password session, every session of the account) is
+     * removed at once and [Renewal.Reused] says so, so the caller can write the audit entry.
+     * ponytail: a thief who renews first while the owner's response is still in flight is not
+     * told apart from a lost response; the owner's next renewal then moves the chain on and the
+     * thief's copy is the one that fails. Per-device revocation covers the rest.
      */
     @Synchronized
     fun renew(refresh: String, accessMinutes: Long, refreshDays: Long): Renewal = tx {
         val presented = Tokens.hash(refresh)
         run("DELETE FROM tokens WHERE expiresAt <= ?", now())
+        class Found(val hash: String, val userId: String, val ws: String?, val deviceId: String?, val prev: String?, val expiresAt: Long)
         fun find(column: String) = c.prepare(
-            "SELECT t.hash, t.userId, t.deviceWs, t.deviceId FROM tokens t JOIN users u ON u.id = t.userId WHERE t.$column = ? AND t.kind = 'refresh' AND u.disabled = 0",
+            "SELECT t.hash, t.userId, t.deviceWs, t.deviceId, t.prev, t.expiresAt FROM tokens t JOIN users u ON u.id = t.userId WHERE t.$column = ? AND t.kind = 'refresh' AND u.disabled = 0",
         ).use { s ->
             s.bindText(1, presented)
-            if (s.step()) listOf(s.getText(0), s.getText(1), if (s.isNull(2)) null else s.getText(2), if (s.isNull(3)) null else s.getText(3)) else null
+            if (s.step()) Found(s.getText(0), s.getText(1), if (s.isNull(2)) null else s.getText(2), if (s.isNull(3)) null else s.getText(3), if (s.isNull(4)) null else s.getText(4), s.getLong(5)) else null
         }
         // The current token, or the one whose replacement never arrived.
-        val (hash, userId, ws, deviceId) = find("hash") ?: find("prev") ?: return@tx Renewal.Invalid
+        val current = find("hash")
+        val found = current ?: find("prev")
+        if (found == null) {
+            val spent = c.prepare("SELECT userId, deviceWs, deviceId FROM spent_tokens WHERE hash = ? AND expiresAt > ?").use { s ->
+                s.bindText(1, presented)
+                s.bindLong(2, now())
+                if (s.step()) Triple(s.getText(0), if (s.isNull(1)) null else s.getText(1), if (s.isNull(2)) null else s.getText(2)) else null
+            } ?: return@tx Renewal.Invalid
+            val (spentUser, spentWs, spentDevice) = spent
+            if (spentWs != null && spentDevice != null) {
+                removeDevice(spentWs, spentDevice, "token reused")
+            } else {
+                run("DELETE FROM tokens WHERE userId = ? AND deviceWs IS NULL", spentUser)
+            }
+            return@tx Renewal.Reused(spentUser, spentWs, spentDevice)
+        }
+        val (hash, userId, ws, deviceId) = listOf(found.hash, found.userId, found.ws, found.deviceId)
         if (ws != null && deviceId != null) {
             val device = device(ws, deviceId)
-            if (device == null || device.revokedAt != null) return@tx Renewal.Revoked
+            if (device == null || device.revokedAt != null) return@tx Renewal.Revoked(device?.revokedReason == "token reused")
             run("UPDATE devices SET lastSeenAt = ? WHERE workspaceId = ? AND id = ?", now(), ws, deviceId)
+        }
+        // The successor is in use: the token it replaced can never be presented again.
+        if (current != null && current.prev != null) {
+            run("INSERT OR REPLACE INTO spent_tokens (hash, userId, deviceWs, deviceId, expiresAt) VALUES (?, ?, ?, ?, ?)", current.prev, found.userId, ws, deviceId, current.expiresAt)
         }
         val next = Tokens.new(Tokens.REFRESH)
         val nextHash = Tokens.hash(next)
@@ -271,7 +316,8 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
         run("DELETE FROM pairings WHERE hash = ?", hash)
         if (existing != null) {
             run("DELETE FROM tokens WHERE deviceWs = ? AND deviceId = ?", ws, deviceId)
-            run("UPDATE devices SET revokedAt = NULL, userId = ?, name = ?, platform = ?, lastSeenAt = ? WHERE workspaceId = ? AND id = ?", user.id, label, kind, now(), ws, deviceId)
+            run("DELETE FROM spent_tokens WHERE deviceWs = ? AND deviceId = ?", ws, deviceId)
+            run("UPDATE devices SET revokedAt = NULL, revokedReason = NULL, userId = ?, name = ?, platform = ?, lastSeenAt = ? WHERE workspaceId = ? AND id = ?", user.id, label, kind, now(), ws, deviceId)
         } else {
             val taken = devices(ws).map { it.series }.toSet()
             val pick = series?.takeIf { it !in taken } ?: SERIES_ORDER.first { it !in taken }
@@ -298,24 +344,32 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
         if (workspaceId == null) devicesWhere("1 = 1") else devicesWhere("workspaceId = ?", workspaceId)
 
     private fun devicesWhere(condition: String, vararg args: String): List<Device> = c.prepare(
-        "SELECT workspaceId, id, userId, name, platform, series, createdAt, lastSeenAt, revokedAt FROM devices WHERE $condition ORDER BY createdAt",
+        "SELECT workspaceId, id, userId, name, platform, series, createdAt, lastSeenAt, revokedAt, revokedReason FROM devices WHERE $condition ORDER BY createdAt",
     ).use { s ->
         args.forEachIndexed { i, a -> s.bindText(i + 1, a) }
         buildList {
             while (s.step()) {
-                add(Device(s.getText(0), s.getText(1), s.getText(2), s.getText(3), s.getText(4), s.getText(5), s.getLong(6), s.getLong(7), if (s.isNull(8)) null else s.getLong(8)))
+                add(
+                    Device(
+                        s.getText(0), s.getText(1), s.getText(2), s.getText(3), s.getText(4), s.getText(5), s.getLong(6), s.getLong(7),
+                        if (s.isNull(8)) null else s.getLong(8), if (s.isNull(9)) null else s.getText(9),
+                    ),
+                )
             }
         }
     }
 
     /** Revokes a device at once: its tokens go, its record stays (series reserved, re-pairing re-admits it). False if it was not active. */
     @Synchronized
-    fun revokeDevice(workspaceId: String, id: String): Boolean = tx {
+    fun revokeDevice(workspaceId: String, id: String): Boolean = tx { removeDevice(workspaceId, id, null) }
+
+    /** Inside a transaction. [reason] is told to the device when it next tries to sign in. */
+    private fun removeDevice(workspaceId: String, id: String, reason: String?): Boolean {
         val active = device(workspaceId, id)?.let { it.revokedAt == null } == true
-        run("UPDATE devices SET revokedAt = ? WHERE workspaceId = ? AND id = ? AND revokedAt IS NULL", now(), workspaceId, id)
+        run("UPDATE devices SET revokedAt = ?, revokedReason = ? WHERE workspaceId = ? AND id = ? AND revokedAt IS NULL", now(), reason, workspaceId, id)
         // Access tokens end now; the refresh token stays only to tell the device why it was refused (renew checks the device, and re-admitting deletes it).
         run("DELETE FROM tokens WHERE deviceWs = ? AND deviceId = ? AND kind = 'access'", workspaceId, id)
-        active
+        return active
     }
 
     /** Seconds until [key] may try again; 0 when allowed. */
@@ -358,6 +412,32 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
     @Synchronized
     fun throttleClear(key: String) {
         run("DELETE FROM throttle WHERE key = ?", key)
+    }
+
+    /**
+     * Housekeeping (S1c), run at start and once a day: drops expired tokens, pairing codes and
+     * spent-token records, and throttle rows whose lock and window ended more than a day ago (a
+     * key that has been quiet that long starts over anyway). Returns how many rows went.
+     * Never touches users, devices, workspaces or the audit chain.
+     */
+    @Synchronized
+    fun sweep(): Int = tx {
+        val t = now()
+        listOf(
+            "DELETE FROM tokens WHERE expiresAt <= $t",
+            "DELETE FROM pairings WHERE expiresAt <= $t",
+            "DELETE FROM spent_tokens WHERE expiresAt <= $t",
+            "DELETE FROM throttle WHERE until < ${t - DAY} AND windowStart < ${t - DAY}",
+        ).sumOf { sql ->
+            run(sql)
+            c.prepare("SELECT changes()").use { it.step(); it.getLong(0).toInt() }
+        }
+    }
+
+    /** Row counts of the housekeeping tables, for tests and the `status` line. */
+    @Synchronized
+    fun counts(): Map<String, Long> = listOf("tokens", "pairings", "spent_tokens", "throttle").associateWith { table ->
+        c.prepare("SELECT COUNT(*) FROM $table").use { it.step(); it.getLong(0) }
     }
 
     /** Signs out the session [access] belongs to: its refresh token and every access token from it. */
@@ -470,7 +550,7 @@ class Instance(file: File, private val now: () -> Long = System::currentTimeMill
     }
 
     private companion object {
-        const val SCHEMA = 2L
+        const val SCHEMA = 3L
         const val DAY = 86_400_000L
         const val GENESIS = "0"
         val USERNAME = Regex("[A-Za-z0-9._-]{3,64}")

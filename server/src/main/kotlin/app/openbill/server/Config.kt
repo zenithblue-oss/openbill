@@ -26,6 +26,9 @@ data class ServerConfig(
     val maxPushOps: Int = 500,
     val maxRequestBytes: Long = 10L shl 20,
     val maxSeedBytes: Long = 512L shl 20,
+    /** One attachment (docs/10-server.md section 11: 25 MB) and all of one workspace's attachments. */
+    val maxBlobBytes: Long = 25L shl 20,
+    val maxWorkspaceBlobBytes: Long = 2048L shl 20,
     val accessTokenMinutes: Long = 15,
     val refreshTokenDays: Long = 90,
     /** The address devices reach this server at, for `openbill-server pair create` links (default: this machine's LAN address). */
@@ -39,6 +42,7 @@ data class ServerConfig(
     fun validate() {
         require(port in 0..65535) { "server.port must be 0-65535" }
         require(loginAttemptsPerMinute in 1..1000 && maxPushOps in 1..5000 && accessTokenMinutes in 1..1440 && refreshTokenDays in 1..3650) { "A [limits] value is out of range" }
+        require(maxBlobBytes in (1L shl 20)..(1024L shl 20) && maxWorkspaceBlobBytes >= maxBlobBytes) { "limits.max_blob_mb is 1-1024 and limits.max_workspace_blob_mb at least that" }
         if (tls == TlsMode.FILES) {
             require(certFile?.isFile == true && keyFile?.isFile == true) { "tls.mode = \"files\" needs readable tls.cert_file and tls.key_file" }
         }
@@ -83,6 +87,8 @@ data class ServerConfig(
                 maxPushOps = long("limits.max_push_ops", d.maxPushOps.toLong()).toInt(),
                 maxRequestBytes = long("limits.max_request_mb", d.maxRequestBytes shr 20) shl 20,
                 maxSeedBytes = long("limits.max_seed_mb", d.maxSeedBytes shr 20) shl 20,
+                maxBlobBytes = long("limits.max_blob_mb", d.maxBlobBytes shr 20) shl 20,
+                maxWorkspaceBlobBytes = long("limits.max_workspace_blob_mb", d.maxWorkspaceBlobBytes shr 20) shl 20,
                 accessTokenMinutes = long("limits.access_token_minutes", d.accessTokenMinutes),
                 refreshTokenDays = long("limits.refresh_token_days", d.refreshTokenDays),
                 publicUrl = values["server.public_url"]?.trim()?.trimEnd('/')?.ifEmpty { null },
@@ -93,7 +99,7 @@ data class ServerConfig(
             "server.bind", "server.port", "server.allow_insecure_http", "server.trust_forwarded_for", "server.public_url",
             "tls.mode", "tls.cert_file", "tls.key_file", "tls.hosts",
             "limits.login_attempts_per_minute", "limits.max_push_ops", "limits.max_request_mb", "limits.max_seed_mb",
-            "limits.access_token_minutes", "limits.refresh_token_days",
+            "limits.max_blob_mb", "limits.max_workspace_blob_mb", "limits.access_token_minutes", "limits.refresh_token_days",
         )
     }
 }

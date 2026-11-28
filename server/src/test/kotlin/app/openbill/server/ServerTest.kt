@@ -202,7 +202,6 @@ class ServerTest {
         assertEquals(200, lost.status, "lost response: the replaced token renews once more")
         assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"${r2.str("refreshToken")}"}""").status, "its unused successor is dropped")
         val refresh2 = lost.str("refreshToken")
-        assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$refresh0"}""").status, "two generations back is dead")
         assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"obrt_nonsense"}""").status)
 
         // Only the owner lists and removes other devices; the owner revokes at once, tokens included.
@@ -388,6 +387,151 @@ class ServerTest {
         val fromFiles = start(ServerConfig(File(root, "files"), port = 0, tls = ServerConfig.TlsMode.FILES, certFile = certPem, keyFile = keyPem))
         assertEquals(fingerprint, fromFiles.tls!!.fingerprint)
         assertEquals("ok", call(fromFiles, "GET", "/healthz", client = trusting).body)
+    }
+
+    @Test
+    fun replayedRefreshTokenSignsTheDeviceOutAndIsAudited() {
+        val s = start(ServerConfig(File(root, "data"), port = 0, loginAttemptsPerMinute = 100))
+        val p = adminWithWorkspace(s)
+        val device = redeem(s, invite(s, p).str("code"), "devicereuse0001")
+        val other = redeem(s, invite(s, p).str("code"), "devicereuse0002", "Phone")
+        val t0 = device.str("refreshToken")
+        val t1 = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$t0"}""").str("refreshToken")
+        // A lost answer is not an attack: the replaced token still works once while its successor is unused.
+        val retry = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$t0"}""")
+        assertEquals(200, retry.status)
+        val t2 = retry.str("refreshToken")
+        val t3 = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$t2"}""")
+        assertEquals(200, t3.status)
+
+        // t0 is two renewals old now: showing it again means someone copied it.
+        val replay = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$t0"}""")
+        assertEquals(401, replay.status)
+        assertEquals("token_reused", replay.str("code"))
+        val devices = call(s, "GET", "/api/v1/workspaces/${p.workspace}/devices", token = p.access).json.getValue("devices").jsonArray.associateBy { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertNotNull(devices.getValue("devicereuse0001").jsonObject["revokedAt"], "the device is signed out")
+        assertNull(devices.getValue("devicereuse0002").jsonObject["revokedAt"], "other devices are not touched")
+        assertEquals(200, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"${other.str("refreshToken")}"}""").status)
+
+        // The real device is told why when it comes back with its current token; so is the access token's end.
+        val owner = call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"${t3.str("refreshToken")}"}""")
+        assertEquals(401, owner.status)
+        assertEquals("token_reused", owner.str("code"))
+        assertEquals(401, call(s, "GET", "/api/v1/workspaces/${p.workspace}/devices", token = t3.str("accessToken")).status)
+        assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$t1"}""").status)
+
+        val audit = s.app.instance.auditTail(10).firstOrNull { it[2] == "token.reuse" }
+        assertNotNull(audit, "an audit entry names the device")
+        assertEquals("${p.workspace}/devicereuse0001", audit[3])
+        assertNull(s.app.instance.verifyAudit())
+
+        // Pairing again re-admits the install with a clean slate.
+        val back = redeem(s, invite(s, p).str("code"), "devicereuse0001")
+        assertEquals(201, back.status)
+        assertEquals(200, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"${back.str("refreshToken")}"}""").status)
+        assertEquals(401, call(s, "POST", "/api/v1/auth/token", """{"refreshToken":"$t0"}""").status)
+    }
+
+    @Test
+    fun housekeepingRemovesOnlyExpiredRowsAtStartAndOnDemand() {
+        var now = 10_000_000_000L
+        val file = File(root, "sweep.sqlite")
+        val instance = Instance(file) { now }
+        val user = instance.createUser("sweeper", Passwords.hash("correct horse battery"), admin = true)
+        val ws = instance.createWorkspace("W", user)
+        val (access, refresh) = instance.signIn(user, 15, 90)
+        instance.createPairing(ws.id, user, null, minutes = 10)
+        val limiter = LoginLimiter(instance, 5)
+        repeat(5) { limiter.failed("ip:9.9.9.9") }
+        assertEquals(0, instance.sweep(), "nothing has expired yet")
+        val before = instance.counts()
+        assertTrue(before.getValue("tokens") >= 2 && before.getValue("pairings") == 1L && before.getValue("throttle") == 1L, before.toString())
+
+        now += 20 * 60_000L // pairing code and access token are over; the throttle row too is only swept after a quiet day
+        assertEquals(2, instance.sweep())
+        assertNull(instance.userForAccess(access), "the expired access token is gone")
+        assertEquals(1L, instance.counts().getValue("throttle"))
+        now += 2 * 86_400_000L
+        assertEquals(1, instance.sweep(), "a throttle row quiet for a day starts over")
+        assertEquals(0L, instance.counts().getValue("throttle"))
+        assertTrue(instance.workspace(ws.id) != null && instance.findUser("sweeper") != null, "accounts and workspaces are never swept")
+        now += 100 * 86_400_000L
+        assertEquals(1, instance.sweep(), "the refresh token goes when it expires")
+        assertEquals(0, instance.sweep())
+        assertEquals(Instance.Renewal.Invalid, instance.renew(refresh, 15, 90))
+        assertNull(instance.verifyAudit())
+        instance.close()
+
+        // A server start sweeps too.
+        val data = File(root, "data-sweep")
+        start(ServerConfig(data, port = 0)).close()
+        val raw = Instance(File(data, "instance.sqlite"))
+        val u = raw.createUser("owner", Passwords.hash("correct horse battery"), admin = true)
+        val w = raw.createWorkspace("W", u)
+        raw.createPairing(w.id, u, null, minutes = -5)
+        assertEquals(1L, raw.counts().getValue("pairings"))
+        raw.close()
+        start(ServerConfig(data, port = 0)).use { running -> assertEquals(0L, running.app.instance.counts().getValue("pairings")) }
+    }
+
+    private fun send(s: RunningServer, method: String, path: String, body: ByteArray?, token: String?): Reply {
+        val b = HttpRequest.newBuilder(URI(s.baseUrl + path)).method(method, body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody())
+        token?.let { b.header("Authorization", "Bearer $it") }
+        val r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray())
+        return Reply(r.statusCode(), String(r.body(), Charsets.ISO_8859_1), r.headers().map())
+    }
+
+    private fun sha(bytes: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun blobsAreStoredByTheirHashPerWorkspaceWithLimitsAndAuth() {
+        val s = start(ServerConfig(File(root, "data"), port = 0, maxBlobBytes = 1L shl 20, maxWorkspaceBlobBytes = 3L shl 20, loginAttemptsPerMinute = 100))
+        val p = adminWithWorkspace(s)
+        val device = redeem(s, invite(s, p).str("code"), "deviceblob00001")
+        val access = device.str("accessToken")
+        val png = ByteArray(5000) { (it * 7).toByte() }
+        val hash = sha(png)
+        val path = "/api/v1/sync/workspaces/${p.workspace}/blobs/$hash"
+
+        assertEquals(401, send(s, "PUT", path, png, null).status, "sign in first")
+        assertEquals(404, send(s, "GET", path, null, access).status)
+        assertEquals(listOf(hash), call(s, "POST", "/api/v1/sync/workspaces/${p.workspace}/blobs/missing", """{"shas":["$hash"]}""", access).json.getValue("missing").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(201, send(s, "PUT", path, png, access).status)
+        assertEquals(200, send(s, "PUT", path, png, access).status, "uploading again is harmless")
+        val got = http.send(HttpRequest.newBuilder(URI(s.baseUrl + path)).header("Authorization", "Bearer $access").build(), HttpResponse.BodyHandlers.ofByteArray())
+        assertTrue(got.body().contentEquals(png), "the same bytes come back")
+        assertEquals(0, call(s, "POST", "/api/v1/sync/workspaces/${p.workspace}/blobs/missing", """{"shas":["$hash"]}""", access).json.getValue("missing").jsonArray.size)
+
+        // Bytes that do not hash to the name are refused and leave nothing behind.
+        val wrong = sha("other".toByteArray())
+        assertEquals("hash_mismatch", send(s, "PUT", "/api/v1/sync/workspaces/${p.workspace}/blobs/$wrong", png, access).str("code"))
+        assertEquals(404, send(s, "GET", "/api/v1/sync/workspaces/${p.workspace}/blobs/$wrong", null, access).status)
+        assertEquals(emptyList(), File(s.app.config.dataDir, "workspaces/${p.workspace}/attachments").listFiles()!!.filter { it.name.endsWith(".tmp") })
+
+        // Names are hashes only: nothing that walks out of the folder, and capital letters are not hashes.
+        assertEquals(400, send(s, "PUT", "/api/v1/sync/workspaces/${p.workspace}/blobs/..%2F..%2Finstance.sqlite", png, access).status)
+        assertEquals(400, send(s, "GET", "/api/v1/sync/workspaces/${p.workspace}/blobs/${hash.uppercase()}", null, access).status)
+        assertEquals(400, call(s, "POST", "/api/v1/sync/workspaces/${p.workspace}/blobs/missing", """{"shas":["../x"]}""", access).status)
+
+        // Size limit per file and per workspace.
+        val big = ByteArray((1 shl 20) + 1) { 3 }
+        assertEquals(413, send(s, "PUT", "/api/v1/sync/workspaces/${p.workspace}/blobs/${sha(big)}", big, access).status)
+        val chunk = ByteArray(1 shl 20) { 9 }
+        val full = (0 until 3).map { i -> chunk.copyOf().also { it[0] = i.toByte() } }
+        assertEquals(201, send(s, "PUT", "/api/v1/sync/workspaces/${p.workspace}/blobs/${sha(full[0])}", full[0], access).status)
+        assertEquals(201, send(s, "PUT", "/api/v1/sync/workspaces/${p.workspace}/blobs/${sha(full[1])}", full[1], access).status)
+        val quota = send(s, "PUT", "/api/v1/sync/workspaces/${p.workspace}/blobs/${sha(full[2])}", full[2], access)
+        assertEquals(413, quota.status)
+        assertEquals("quota_exceeded", quota.str("code"))
+
+        // Another workspace and another account see nothing of it.
+        val second = call(s, "POST", "/api/v1/workspaces", """{"name":"Second"}""", p.access).str("id")
+        assertEquals(404, send(s, "GET", "/api/v1/sync/workspaces/$second/blobs/$hash", null, access).status, "a device reaches only its own workspace")
+        assertEquals(404, send(s, "GET", "/api/v1/sync/workspaces/$second/blobs/$hash", null, p.access).status, "no copy leaks across workspaces")
+        s.app.instance.createUser("clerk", Passwords.hash("clerk password 1"), admin = false)
+        val clerk = login(s, "clerk", "clerk password 1").str("accessToken")
+        assertEquals(404, send(s, "GET", path, null, clerk).status)
+        assertEquals(404, send(s, "PUT", path, png, clerk).status)
     }
 
     private fun clientTrusting(material: TlsMaterial): HttpClient {

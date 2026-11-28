@@ -13,16 +13,19 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
+import io.ktor.server.http.content.LocalFileContent
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
+import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +41,7 @@ import org.slf4j.LoggerFactory
 /** Everything a request needs: settings, accounts, the sync core. */
 class ServerApp(val config: ServerConfig, val instance: Instance, val sync: SyncServer, val version: String, val fingerprint: String? = null) {
     val limiter = LoginLimiter(instance, config.loginAttemptsPerMinute)
+    val blobs = BlobStore(java.io.File(config.dataDir, "workspaces"))
 }
 
 /** An error with a stable code for clients (RFC 9457 problem body). */
@@ -127,7 +131,17 @@ fun Application.openBillApi(app: ServerApp) {
                     is Instance.Renewal.Ok -> call.json(
                         obj("accessToken" to r.access, "refreshToken" to r.refresh, "tokenType" to "Bearer", "expiresIn" to config.accessTokenMinutes * 60),
                     )
-                    Instance.Renewal.Revoked -> throw ApiError(401, "device_revoked", "This device was removed from the server; pair it again to resume sync")
+                    is Instance.Renewal.Revoked -> throw if (r.reused) {
+                        ApiError(401, "token_reused", "This device was signed out for safety: its sign-in was used twice. Pair it again to resume sync")
+                    } else {
+                        ApiError(401, "device_revoked", "This device was removed from the server; pair it again to resume sync")
+                    }
+                    is Instance.Renewal.Reused -> {
+                        // Two parties hold the same sign-in. The device is already removed; the owner can read why in the audit log.
+                        val who = if (r.workspaceId != null) "${r.workspaceId}/${r.deviceId}" else "session"
+                        app.instance.audit(r.userId, "token.reuse", who, ip, "a refresh token that was already replaced was presented; sign-in ended")
+                        throw ApiError(401, "token_reused", "This device was signed out for safety: its sign-in was used twice. Pair it again to resume sync")
+                    }
                     Instance.Renewal.Invalid -> {
                         app.limiter.failed("ip:$ip")
                         throw ApiError(401, "invalid_token", "Sign in again")
@@ -285,8 +299,53 @@ fun Application.openBillApi(app: ServerApp) {
                 call.respondBytes(snapshot.database, ContentType.Application.OctetStream)
             }
         }
+
+        // Attachments (S1c): images and other files rows refer to as blob:sha256:<hex>, stored by their hash per workspace.
+        // Same sign-in and membership as the rest of sync; a blob is stored only under the hash of its own bytes.
+        post("/api/v1/sync/workspaces/{w}/blobs/missing") {
+            call.guard {
+                val w = call.workspace(app, call.user(app))
+                val shas = (call.jsonBody(config)["shas"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content.orEmpty() }
+                    ?: throw ApiError(400, "bad_request", "Missing shas")
+                if (shas.size > MAX_BLOB_QUERY || shas.any { !BlobStore.SHA.matches(it) }) throw ApiError(400, "bad_request", "Up to $MAX_BLOB_QUERY lowercase SHA-256 values")
+                call.json(JsonObject(mapOf("missing" to JsonArray(app.blobs.missing(w, shas).map(::JsonPrimitive)))))
+            }
+        }
+
+        put("/api/v1/sync/workspaces/{w}/blobs/{sha}") {
+            call.guard {
+                val user = call.user(app)
+                val w = call.workspace(app, user)
+                val sha = call.parameters["sha"].orEmpty()
+                if (!BlobStore.SHA.matches(sha)) throw ApiError(400, "bad_request", "A blob is named by its lowercase SHA-256")
+                val max = config.maxBlobBytes
+                call.request.contentLength()?.let { if (it > max) throw ApiError(413, "too_large", "A file is limited to ${max shr 20} MB") }
+                val created = try {
+                    app.blobs.put(w, sha, call.receiveChannel(), max, config.maxWorkspaceBlobBytes)
+                } catch (e: BlobStore.TooLarge) {
+                    throw ApiError(413, "too_large", "A file is limited to ${max shr 20} MB")
+                } catch (e: BlobStore.OverQuota) {
+                    throw ApiError(413, "quota_exceeded", "This workspace has used its ${config.maxWorkspaceBlobBytes shr 20} MB of attachment space")
+                } catch (e: BlobStore.HashMismatch) {
+                    throw ApiError(400, "hash_mismatch", "The file does not match its SHA-256")
+                }
+                call.respondText("", status = if (created) HttpStatusCode.Created else HttpStatusCode.OK)
+            }
+        }
+
+        get("/api/v1/sync/workspaces/{w}/blobs/{sha}") {
+            call.guard {
+                val w = call.workspace(app, call.user(app))
+                val sha = call.parameters["sha"].orEmpty()
+                if (!BlobStore.SHA.matches(sha)) throw ApiError(400, "bad_request", "A blob is named by its lowercase SHA-256")
+                val file = app.blobs.file(w, sha).takeIf { it.isFile } ?: throw ApiError(404, "no_blob", "No such file")
+                call.respond(LocalFileContent(file, ContentType.Application.OctetStream))
+            }
+        }
     }
 }
+
+private const val MAX_BLOB_QUERY = 500
 
 private const val PAGE = 500
 

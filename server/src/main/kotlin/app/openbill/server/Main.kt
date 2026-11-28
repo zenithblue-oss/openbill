@@ -7,19 +7,24 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.engine.sslConnector
 import io.ktor.server.netty.Netty
 import java.io.File
+import java.util.Timer
+import kotlin.concurrent.timerTask
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("openbill.server")
 
-val VERSION: String = ServerApp::class.java.`package`?.implementationVersion ?: "dev"
+private const val SWEEP_MS = 24 * 60 * 60 * 1000L
+
+val VERSION: String =ServerApp::class.java.`package`?.implementationVersion ?: "dev"
 
 /** A started server: [port] is the bound one (useful with port 0). */
-class RunningServer(val engine: EmbeddedServer<*, *>, val port: Int, val app: ServerApp, val tls: TlsMaterial?) : AutoCloseable {
+class RunningServer(val engine: EmbeddedServer<*, *>, val port: Int, val app: ServerApp, val tls: TlsMaterial?, private val housekeeping: Timer? = null) : AutoCloseable {
     val baseUrl get() = (if (tls != null) "https" else "http") + "://" + (if (app.config.bind == "0.0.0.0" || app.config.bind == "::") "localhost" else app.config.bind) + ":" + port
 
     override fun close() {
+        housekeeping?.cancel()
         engine.stop(500, 3_000)
         runBlocking { app.sync.close() }
         app.instance.close()
@@ -36,6 +41,10 @@ fun startServer(config: ServerConfig): RunningServer {
     // Devices pin only a self-signed certificate; a CA-issued one renews every few months and is checked the normal way.
     val pin = tls?.fingerprint?.takeIf { config.tls == ServerConfig.TlsMode.SELF_SIGNED }
     val app = ServerApp(config, instance, SyncServer(File(config.dataDir, "workspaces")), VERSION, pin)
+    // Housekeeping (S1c): expired tokens, pairing codes, spent-token records and old throttle rows go at start and once a day.
+    fun sweep() = runCatching { instance.sweep() }.onSuccess { if (it > 0) log.info("Housekeeping removed {} expired rows", it) }.onFailure { log.warn("Housekeeping failed: {}", it.toString()) }
+    sweep()
+    val housekeeping = Timer("openbill-housekeeping", true).apply { schedule(timerTask { sweep() }, SWEEP_MS, SWEEP_MS) }
     if (!config.secure && !ServerConfig.isLoopback(config.bind)) {
         log.warn("Plain HTTP on {} (allow_insecure_http): only safe behind a TLS reverse proxy on a private network", config.bind)
     }
@@ -58,7 +67,7 @@ fun startServer(config: ServerConfig): RunningServer {
     }) { openBillApi(app) }
     engine.start(wait = false)
     val port = runBlocking { engine.engine.resolvedConnectors().first().port }
-    val running = RunningServer(engine, port, app, tls)
+    val running = RunningServer(engine, port, app, tls, housekeeping)
     log.info("OpenBill Server {} on {} (data in {})", VERSION, running.baseUrl, config.dataDir)
     tls?.let { log.info("TLS certificate SHA-256 fingerprint: {}", it.fingerprint) }
     if (!instance.hasUsers()) {
