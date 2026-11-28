@@ -164,6 +164,8 @@ login_attempts_per_minute = 5
 max_push_ops = 500
 max_request_mb = 10
 max_seed_mb = 512
+max_blob_mb = 25              # one picture; 1-1024
+max_workspace_blob_mb = 2048  # all pictures of a workspace
 access_token_minutes = 15
 refresh_token_days = 90
 ```
@@ -182,6 +184,12 @@ mode 0600). Commands: `openbill-server serve | version | admin create <name> | a
 - A pairing code is 12 characters, valid 10 minutes, one use, stored only as a hash. Treat the
   link or QR code like a password until it has been used.
 - Device refresh tokens are bound to one device and replaced on every use; revoking a device
-  ends its tokens at once.
+  ends its tokens at once. If an old token is presented again (a copied sign-in), the server
+  revokes that device, writes `token.reuse` to the audit log, and the app shows "Signed out":
+  pair it again with a new code (its unsent changes are kept and sent then).
+- Pictures are stored by their SHA-256 under `workspaces/<id>/attachments/`, verified on upload
+  and limited by `max_blob_mb` and `max_workspace_blob_mb`; they are not yet cleaned up when a
+  picture is removed everywhere.
+- Expired throttle rows, pairing codes and spent tokens are removed at start and then daily.
 - Plain HTTP is refused except on localhost or with `allow_insecure_http`; there is no CORS.
 - Keep the data directory private (the server creates it with mode 0700) and back it up.

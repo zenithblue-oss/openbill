@@ -288,7 +288,8 @@ p95 0.11 s). A tablet on the same Wi-Fi reached the LAN listener.
 | Pull | `GET /api/v1/sync/workspaces/{w}/ops?after={cursor}&limit={n}` | Ops after the device's cursor, pages of up to 500, including the device's own ops. |
 | Ack | Implicit | The cursor is the last `seq` the device has applied. The server tracks it per device for diagnostics and retention only. |
 | Seed | `POST /api/v1/sync/workspaces/{w}/seed` | The first device's database (section 6.6), once per workspace. |
-| Snapshot | `GET /api/v1/sync/workspaces/{w}/snapshot` | Backup-format archive at a known `seq` for first sync, long-offline devices, and op-log compaction (S1c; 501 until then). |
+| Snapshot | `GET /api/v1/sync/workspaces/{w}/snapshot` | Backup-format archive at a known `seq` for first sync and long-offline devices (S1b; op-log compaction is later). |
+| Blobs | `POST .../blobs/missing`, `PUT/GET .../blobs/{sha256}` | Picture bytes by content hash, verified on upload, size-limited (S1c, section 6.6). |
 
 The log is per workspace (one order across its firms), as implemented in S0b; the paths
 say so since S1a.
@@ -378,6 +379,41 @@ a minute while the app is open; it never runs in a foreground service and never 
 Failures back off and show in Settings > Sync server; an op the server refuses is listed with
 its reason and pauses automatic sync until the owner has seen it. Android can skip metered
 networks ("Wait for Wi-Fi").
+
+As built (S1c):
+
+- **Reconnect to the same workspace.** Disconnect has a "keep my changes" choice (on by default).
+  Kept, the device stays in a "disconnected" state: recording continues, its device id, series and
+  counters are unchanged, and the unsent changes wait. A new pairing code for the same workspace
+  resumes it: no snapshot, no restart, the kept changes are pushed after the first pull. Ops the
+  server refuses stay in the refused-changes list. A code for another workspace is still a join
+  from its snapshot with a safety copy (and drops the kept changes); "Forget" does the same on
+  purpose. If the server revoke failed at disconnect, reconnecting returns `409 device_exists`
+  until the owner removes the old device entry.
+- **Pictures.** Item photos, firm logos and signatures sync as `attachments` rows
+  (`id = img:...`, `blob:sha256:<hex>`). The bytes live in a content-addressed store on the server
+  (`workspaces/<w>/attachments/<sha256>`): `POST .../blobs/missing` (which hashes does the server
+  lack), `PUT .../blobs/{sha}` (body hashed while streaming, refused on a mismatch or above
+  `limits.max_blob_mb`, and above `limits.max_workspace_blob_mb` for the workspace) and
+  `GET .../blobs/{sha}`, all behind the device's token and workspace membership. A device compares
+  what is on disk, what the row says and what the two last agreed on (a manifest kept outside the
+  picture folder), so a local change, a remote change and a deletion are told apart. A picture that
+  has not arrived yet shows its placeholder; a damaged or oversized one is never used and never
+  blocks sync. Voucher attachments (AttachmentStore folders) do not sync yet.
+- **Restore and delete while synced.** Restoring a backup or deleting a business would fork the
+  device from the workspace, so the apps warn first and then leave sync completely (device removed
+  from the server list, unsent changes dropped, picture manifest cleared). Afterwards the device
+  has a fresh id and series if it connects again, and joins from the server's data. The database
+  layer refuses both operations while sync is active, so the CLI and any other caller cannot skip
+  the warning.
+- **Refresh-token reuse.** The server keeps the previous token of a device for one generation (a
+  lost response is not an attack). A token older than that is a replay: the device is revoked,
+  its token family ends, and `token.reuse` goes to the audit log. The app shows "Signed out" with
+  the way back: disconnect (keeping changes) and pair again with a new code.
+- **Housekeeping.** Expired throttle rows, pairing codes and spent tokens are removed at server
+  start and then daily.
+- Not done: streaming snapshots (the snapshot is built in memory; `ponytail:` note in `Http.kt`),
+  blob garbage collection (a picture removed everywhere stays in the store), field-level merge.
 
 ### 6.7 Server-side validation
 
@@ -642,7 +678,7 @@ A thin web client is a later milestone, not part of the first server releases.
 | Milestone | Deliverable | Depends on |
 | --- | --- | --- |
 | S0 | Done. Sync protocol spec, `core-sync` with outbox and in-memory server, simulation suite green. S0a: local operation log, device identity, schema 19 (section 6.2.1). S0b: engine, server validation, per-device series, schema 20 (section 6.2.2) | 1.0 |
-| S1 | Single-user multi-device sync: Ktor server, SQLite, local accounts, QR pairing, push/pull, snapshots, per-device series, scheduled backups. S1a done: server process, SQLite op log per workspace, accounts and tokens, HTTP sync and seeding, TLS (files or self-signed), JAR, runtime tarball, image, Compose, systemd, install script (section 6.2.3). S1b done: one-time pairing codes, QR, link and manual pairing, device-bound rotating refresh tokens, certificate pinning, device list and revoke, persistent throttling, admin CLI (`pair`, `device`, `token`), Settings > Sync server in the apps, background sync, join by snapshot, disconnect. Next: S1c snapshots and backups | S0 |
+| S1 | Single-user multi-device sync: Ktor server, SQLite, local accounts, QR pairing, push/pull, snapshots, per-device series, scheduled backups. S1a done: server process, SQLite op log per workspace, accounts and tokens, HTTP sync and seeding, TLS (files or self-signed), JAR, runtime tarball, image, Compose, systemd, install script (section 6.2.3). S1b done: one-time pairing codes, QR, link and manual pairing, device-bound rotating refresh tokens, certificate pinning, device list and revoke, persistent throttling, admin CLI (`pair`, `device`, `token`), Settings > Sync server in the apps, background sync, join by snapshot, disconnect. S1c done: reconnect to the same workspace resumes the series and sends kept changes, picture sync by content hash with size limits, restore and delete guarded while synced, refresh-token reuse detection with audit and a signed-out state in the app, daily sweep of expired rows. Next: S1d scheduled server backups and restore into a standalone app | S0 |
 | S2 | Multi-user: memberships, roles, CA seat, device management, review tasks, hash-chained audit | S1 |
 | S3 | REST API v1 with OpenAPI, API tokens, CLI remote mode ([11-cli.md](11-cli.md)) | S2 |
 | S4 | PostgreSQL adapter, E2EE workspaces, metrics and OpenTelemetry, OCI image | S3 |
