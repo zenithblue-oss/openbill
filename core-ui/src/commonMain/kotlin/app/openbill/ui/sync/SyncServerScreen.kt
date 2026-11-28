@@ -312,7 +312,7 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
                 Text(
                     when (status.signedOut) {
                         SyncStatus.SignedOut.REUSED ->
-                            "Signed out for safety: this device's sign-in was used twice, which means a copy of it may exist somewhere else. " +
+                            "The server signed this device out for safety: its sign-in was used twice, so a copy of it may exist somewhere else. " +
                                 "Nothing was lost: its data and unsent changes are still here. Disconnect it (keeping the changes), then connect again with a new code from the owner; the changes are sent then."
                         SyncStatus.SignedOut.REMOVED ->
                             "Signed out: the owner removed this device from the server. Its data and unsent changes are still here. " +
@@ -325,13 +325,15 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
             }
             if (status.mediaWaiting > 0) {
                 Text(
-                    "${status.mediaWaiting} picture(s) (logos, signatures, item photos) are still being sent or fetched; a placeholder shows until they arrive.",
+                    (if (status.mediaWaiting == 1) "1 picture is" else "${status.mediaWaiting} pictures are") +
+                        " still being sent or fetched (logos, signatures, item photos); a placeholder shows until " + (if (status.mediaWaiting == 1) "it arrives." else "they arrive."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             status.mediaProblem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // Signed out: nothing below works until the device is disconnected and connected again.
+            if (status.signedOut == null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FilledTonalButton(onClick = { scope.launch { sync.syncNow() } }, enabled = status.phase != SyncStatus.Phase.SYNCING) {
                     Text(if (status.phase == SyncStatus.Phase.SYNCING) "Syncing…" else "Sync now")
                 }
@@ -366,6 +368,7 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
         TextButton(onClick = { reload++ }) { Text("Refresh") }
     }
     when {
+        devicesError != null && status.signedOut != null -> Text("The device list is not available while this device is signed out.", style = MaterialTheme.typography.bodyMedium)
         devicesError != null -> Text(devicesError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         devices == null -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -459,7 +462,7 @@ private fun LeftCard(sync: SyncManager, left: LeftWorkspace, pending: Long) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text("Disconnected from ${left.workspaceName}", style = MaterialTheme.typography.titleMedium)
             Text(
-                (if (pending > 0) "$pending change(s) are kept and will be sent when you connect to ${left.workspaceName} again. " else "") +
+                (if (pending > 0) "${changes(pending)} kept, to be sent when you connect to ${left.workspaceName} again. " else "") +
                     "This device keeps numbering in series ${left.series}. Ask the owner for a new code to connect again.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -482,6 +485,8 @@ private fun LeftCard(sync: SyncManager, left: LeftWorkspace, pending: Long) {
     }
 }
 
+private fun changes(n: Long) = if (n == 1L) "1 change" else "$n changes"
+
 /** One line of state: always an icon and words, never colour alone. */
 @Composable
 private fun StatusLine(status: SyncStatus, zone: TimeZone) {
@@ -489,7 +494,7 @@ private fun StatusLine(status: SyncStatus, zone: TimeZone) {
         SyncStatus.Phase.SYNCING -> null to "Syncing…"
         SyncStatus.Phase.IDLE -> Icons.Filled.Check to if (status.pending == 0L) "Up to date" else "Connected"
         SyncStatus.Phase.OFFLINE -> Icons.Filled.Warning to "Offline: changes wait on this device"
-        SyncStatus.Phase.ATTENTION -> Icons.Filled.Warning to "Needs attention"
+        SyncStatus.Phase.ATTENTION -> Icons.Filled.Warning to if (status.signedOut != null) "Signed out" else "Needs attention"
         SyncStatus.Phase.OFF -> Icons.Filled.Info to "Not connected"
     }
     val bad = status.phase == SyncStatus.Phase.OFFLINE || status.phase == SyncStatus.Phase.ATTENTION
@@ -499,11 +504,12 @@ private fun StatusLine(status: SyncStatus, zone: TimeZone) {
     }
     Text(
         (status.lastSyncAt?.let { "Last sync ${fmt(it, zone)}" } ?: "Not synced yet") +
-            if (status.pending > 0) " · ${status.pending} change(s) waiting to be sent" else "",
+            if (status.pending > 0) " · ${changes(status.pending)} waiting to be sent" else "",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    status.message?.let { Text(it, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium) }
+    // A sign-out is explained in full below the status; do not say it twice.
+    status.message?.takeIf { status.signedOut == null }?.let { Text(it, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable

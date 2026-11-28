@@ -260,6 +260,7 @@ class SyncManager(
             } else if (!redeemed.seeded) {
                 if (outbox.isEnabled()) outbox.disable() // changes kept from an earlier connection are in the data about to be uploaded
                 outbox.enable(redeemed.series)
+                resetMedia()
                 try {
                     t.seed(c.workspaceId, platform.liveCopy(database))
                 } catch (e: Throwable) {
@@ -278,6 +279,7 @@ class SyncManager(
                     transport = t
                     this@SyncManager.client = null
                     state.update { it.copy(left = null, signedOut = null) } // the joined data starts a new history: nothing is kept for the old one
+                    resetMedia()
                     save(c)
                     try {
                         platform.joinWithSnapshot(snapshot.database, deviceId, redeemed.series, snapshot.seq, snapshot.epoch, redeemed.deviceSeq)
@@ -436,7 +438,18 @@ class SyncManager(
     /** Unlinks; [left] is the workspace whose unsent changes the device keeps, or null when it forgets everything. */
     private fun forget(left: LeftWorkspace? = null) {
         http?.close()
+        if (left == null) resetMedia()
         unlink(left)
+    }
+
+    /**
+     * Forgets what the picture sync last agreed on. It belongs to one history of one data set: after a restore, a
+     * delete or a join the files and rows may be other ones, and a stale agreement would read a missing file as
+     * "deleted here" and delete the picture for every device.
+     */
+    private fun resetMedia() {
+        mediaSync = null
+        runCatching { platform.media?.saveManifest("{}") }
     }
 
     private fun unlink(left: LeftWorkspace? = null) {

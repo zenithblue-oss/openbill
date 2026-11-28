@@ -483,6 +483,31 @@ class SyncManagerTest {
     }
 
     @Test
+    fun aDeviceWhoseDataWasReplacedDoesNotDeleteThePicturesForEveryone(): Unit = runBlocking {
+        val (a, b, server) = pair()
+        val s = server.first
+        val logo = png(3, 400)
+        File(a.dir, "logos").mkdirs()
+        File(a.dir, "logos/$FIRM.png").writeBytes(logo)
+        a.manager.syncNow()
+        b.manager.syncNow()
+        assertContentEquals(logo, File(b.dir, "logos/$FIRM.png").readBytes())
+
+        // B restores a backup (it must leave sync first); the backup has no pictures, so the folder is empty.
+        b.manager.leave()
+        File(b.dir, "logos").deleteRecursively()
+        assertEquals(ConnectResult.JOINED, b.manager.connect(a.manager.invite(), replaceLocal = true))
+        b.close()
+        b.open()
+        b.manager.syncNow()
+        a.manager.syncNow()
+
+        assertEquals(listOf("img:$FIRM"), s.app.sync.database(WS).ids("SELECT id FROM attachments WHERE id LIKE 'img:%'"), "the row is still there")
+        assertContentEquals(logo, File(a.dir, "logos/$FIRM.png").readBytes(), "A keeps its picture")
+        assertContentEquals(logo, File(b.dir, "logos/$FIRM.png").readBytes(), "B gets it back from the workspace")
+    }
+
+    @Test
     fun aDamagedOrOversizedPictureIsNeverUsedAndNeverBlocksSync(): Unit = runBlocking {
         val (a, b, server) = pair()
         val s = server.first

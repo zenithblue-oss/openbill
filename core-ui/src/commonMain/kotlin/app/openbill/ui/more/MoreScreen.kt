@@ -370,11 +370,12 @@ fun MoreScreen(
                         supportingContent = {
                             Text(
                                 when {
-                                    sync.connection == null && sync.left != null -> "Disconnected from ${sync.left?.workspaceName}" + if (sync.pending > 0) ", ${sync.pending} changes kept" else ""
+                                    sync.connection == null && sync.left != null -> "Disconnected from ${sync.left?.workspaceName}" + if (sync.pending > 0) ", ${sync.pending} kept" else ""
                                     sync.connection == null -> "Keep several devices in step through your own server"
                                     sync.phase == app.openbill.core.sync.SyncStatus.Phase.OFFLINE -> "Offline: changes wait on this device"
+                                    sync.signedOut != null -> "Signed out: connect again with a new code"
                                     sync.phase == app.openbill.core.sync.SyncStatus.Phase.ATTENTION -> "Needs attention"
-                                    sync.pending > 0 -> "Connected, ${sync.pending} changes waiting"
+                                    sync.pending > 0 -> "Connected, ${sync.pending} waiting"
                                     else -> "Connected to ${sync.connection?.workspaceName}"
                                 },
                             )
