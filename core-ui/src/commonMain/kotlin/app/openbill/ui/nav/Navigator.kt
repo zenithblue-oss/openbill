@@ -57,6 +57,9 @@ sealed interface Route {
     data object Users : Route
     data object Inbox : Route
 
+    /** Settings > Sync server: connect this device to a server, add devices, review refused changes (owner only). */
+    data object SyncServer : Route
+
     /** The introduction, replayed from More. */
     data object Introduction : Route
 
@@ -72,6 +75,7 @@ sealed interface Route {
             AuditLog -> Permission.VIEW_ACTIVITY
             BusinessEdit, InvoiceTemplates, BooksLock -> Permission.SETTINGS
             Users -> Permission.MANAGE_USERS
+            SyncServer -> Permission.OWNER_CONTROLS
             else -> null
         }
 
@@ -108,6 +112,7 @@ sealed interface Route {
             Recurring -> "recurring:"
             Users -> "users:"
             Inbox -> "inbox:"
+            SyncServer -> "sync:"
         }
 
     companion object {
@@ -124,6 +129,8 @@ sealed interface Route {
                 "party" -> id?.let { PartyLedger(it) }
                 "item" -> id?.let { ItemStock(it) }
                 "inbox" -> Inbox
+                // openbill://pair?...: the link itself goes to the sync screen through AppContainer.pendingPairing.
+                "pair" -> SyncServer
                 else -> null
             }
         }
@@ -171,6 +178,7 @@ sealed interface Route {
                 "recurring" -> Recurring
                 "users" -> Users
                 "inbox" -> Inbox
+                "sync" -> SyncServer
                 else -> null
             }
         }

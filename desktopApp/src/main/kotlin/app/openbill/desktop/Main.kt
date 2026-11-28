@@ -15,7 +15,12 @@ import app.openbill.core.model.STARTUP_BACKUP_STAGE
 import app.openbill.core.model.STARTUP_MIGRATE_STAGE
 import app.openbill.ui.components.ProgressOverlay
 import app.openbill.ui.theme.OpenBillTheme
+import app.openbill.core.sync.FileSyncStore
+import app.openbill.core.sync.JvmSyncPlatform
+import app.openbill.core.sync.SyncManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -144,6 +149,14 @@ fun main() {
                 }
             }
             androidx.compose.runtime.LaunchedEffect(windowState.isMinimized) { if (windowState.isMinimized) lock.onMinimised() }
+            // Back in front: send what waited and fetch what others did.
+            androidx.compose.runtime.DisposableEffect(window, container) {
+                val listener = object : java.awt.event.WindowAdapter() {
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) = container.sync?.kick() ?: Unit
+                }
+                window.addWindowFocusListener(listener)
+                onDispose { window.removeWindowFocusListener(listener) }
+            }
             CompositionLocalProvider(LocalBackupService provides backupService) {
                 OpenBillApp(container)
             }
@@ -167,5 +180,27 @@ private fun startUp(dataDir: File, platform: DesktopPlatformServices, onProgress
         runCatching { OpenBillBackup.autoBackup(desktopDataLocation(dataDir), File(dataDir, "backups"), platform.appVersion) }
             .onFailure { System.err.println("Automatic backup failed: ${it.message}") }
     }.apply { isDaemon = true }.start()
-    return AppContainer(repositories, platform) to DesktopBackupService(dataDir, platform.appVersion) { database.close() }
+    // Sync with a server (docs/10-server.md): background loop while the app runs; the token lives in a private file in the data directory.
+    val os = System.getProperty("os.name").lowercase()
+    val sync = SyncManager(
+        database,
+        FileSyncStore(File(dataDir, "sync.json")),
+        JvmSyncPlatform(
+            deviceName = runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()?.take(64)?.ifBlank { null } ?: "Desktop",
+            platformName = when {
+                "win" in os -> "windows"
+                "mac" in os -> "macos"
+                else -> "linux"
+            },
+            databaseFile = File(dataDir, "openbill.db"),
+            keepDir = File(dataDir, "backups"),
+            closeDatabase = { database.close() },
+            // The screen has already told the user to start OpenBill again.
+            restartApp = { exitProcess(0) },
+        ),
+        CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    )
+    sync.start()
+    sync.kick()
+    return AppContainer(repositories, platform, sync = sync) to DesktopBackupService(dataDir, platform.appVersion) { database.close() }
 }

@@ -14,6 +14,9 @@ interface SyncPlatform {
     /** `android`, `linux`, `windows` or `macos`. */
     val platformName: String
 
+    /** True where [isMetered] is known (Android): the screen then offers "skip background sync on mobile data". */
+    val knowsMeteredNetworks: Boolean get() = false
+
     /** True on a metered connection (mobile data): background sync may be told to wait. */
     fun isMetered(): Boolean = false
 

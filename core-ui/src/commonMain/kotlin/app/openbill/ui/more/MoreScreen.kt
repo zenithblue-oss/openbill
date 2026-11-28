@@ -84,6 +84,7 @@ fun MoreScreen(
     onAudit: () -> Unit = {},
     onPos: () -> Unit = {},
     onUsers: () -> Unit = {},
+    onSync: () -> Unit = {},
 ) {
     val can = { p: Permission -> Access.can(p) }
     val scope = rememberCoroutineScope()
@@ -362,6 +363,26 @@ fun MoreScreen(
                     colors = listColors,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onUsers),
                 )
+                if (can(Permission.OWNER_CONTROLS) && container.sync != null) {
+                    val sync by container.sync.status.collectAsState()
+                    ListItem(
+                        headlineContent = { Text("Sync server") },
+                        supportingContent = {
+                            Text(
+                                when {
+                                    sync.connection == null -> "Keep several devices in step through your own server"
+                                    sync.phase == app.openbill.core.sync.SyncStatus.Phase.OFFLINE -> "Offline: changes wait on this device"
+                                    sync.phase == app.openbill.core.sync.SyncStatus.Phase.ATTENTION -> "Needs attention"
+                                    sync.pending > 0 -> "Connected, ${sync.pending} changes waiting"
+                                    else -> "Connected to ${sync.connection?.workspaceName}"
+                                },
+                            )
+                        },
+                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                        colors = listColors,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onSync),
+                    )
+                }
                 if (can(Permission.BACKUP_RESTORE)) BackupSection(listColors, container)
                 if (can(Permission.OWNER_CONTROLS)) DeleteFirmItem(firm.name, listColors) {
                     // Files go only after the erase transaction commits, so a rollback never loses them.

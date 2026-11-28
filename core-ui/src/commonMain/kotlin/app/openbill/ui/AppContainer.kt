@@ -175,7 +175,12 @@ class AppContainer(
     val platform: PlatformServices,
     val clock: Clock = Clock.System,
     val timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    /** The link to a sync server (docs/10-server.md); null where the shell has none (previews, tests). */
+    val sync: app.openbill.core.sync.SyncManager? = null,
 ) {
+    /** A pairing link (`openbill://pair?...` opened or scanned) waiting for the sync screen to take it. */
+    val pendingPairing = kotlinx.coroutines.flow.MutableStateFlow<app.openbill.core.sync.PairingLink?>(null)
+
     val postVoucher = PostVoucher(repositories.vouchers)
     val cancelVoucher = CancelVoucher(repositories.vouchers)
     val restoreVoucher = RestoreVoucher(repositories.vouchers)

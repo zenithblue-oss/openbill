@@ -22,6 +22,10 @@ class InboxTest {
         assertNull(Route.fromLink("openbill://invoice/a%2Fb"))
         assertNull(Route.fromLink("openbill://settings/x"))
         assertEquals(Route.Inbox, Route.fromKey(Route.Inbox.key))
+        // A pairing link opens the owner-only sync screen; the link itself travels through AppContainer.pendingPairing.
+        assertEquals(Route.SyncServer, Route.fromLink("openbill://pair?u=https%3A%2F%2Fnas.local%3A8090&c=ABCD-EFGH-JKMN"))
+        assertEquals(Route.SyncServer, Route.fromKey(Route.SyncServer.key))
+        assertEquals(app.openbill.core.domain.model.Permission.OWNER_CONTROLS, Route.SyncServer.permission)
     }
 
     @Test

@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":core-ui"))
     implementation(project(":core-data"))
     implementation(project(":core-backup"))
+    implementation(project(":core-sync"))
     implementation(compose.desktop.currentOs)
     implementation(libs.pdfbox)
     testImplementation(kotlin("test"))

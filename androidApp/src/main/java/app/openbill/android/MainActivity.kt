@@ -200,8 +200,12 @@ class MainActivity : FragmentActivity() {
     /** `openbill://` deep links; anything else (the launcher intent) is ignored. */
     private fun openLink(intent: android.content.Intent?) {
         if (intent?.action != android.content.Intent.ACTION_VIEW) return
-        val route = intent.dataString?.let { app.openbill.ui.nav.Route.fromLink(it) } ?: return
-        (application as OpenBillApplication).container.pendingLink.value = route
+        val text = intent.dataString ?: return
+        val route = app.openbill.ui.nav.Route.fromLink(text) ?: return
+        val container = (application as OpenBillApplication).container
+        // A pairing link also carries its server and code to the sync screen.
+        app.openbill.core.sync.PairingLink.parse(text)?.let { container.pendingPairing.value = it }
+        container.pendingLink.value = route
     }
 
     // Null while the database is still starting up (the lock cannot be engaged yet).
@@ -211,6 +215,8 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         appLock()?.onForeground(System.currentTimeMillis())
+        // Back in the foreground: send what waited and fetch what others did.
+        (application as OpenBillApplication).takeIf { it.startUp.isCompleted }?.container?.sync?.kick()
     }
 
     override fun onStop() {

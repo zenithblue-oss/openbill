@@ -21,9 +21,11 @@ open class JvmSyncPlatform(
     private val keepDir: File,
     private val closeDatabase: () -> Unit,
     private val restartApp: () -> Unit,
-    private val metered: () -> Boolean = { false },
+    private val metered: (() -> Boolean)? = null,
 ) : SyncPlatform {
-    override fun isMetered(): Boolean = metered()
+    override val knowsMeteredNetworks: Boolean get() = metered != null
+
+    override fun isMetered(): Boolean = metered?.invoke() == true
 
     override suspend fun liveCopy(database: OpenBillDatabase): ByteArray = withContext(Dispatchers.IO) {
         val copy = File.createTempFile("openbill-seed", ".db", databaseFile.absoluteFile.parentFile)

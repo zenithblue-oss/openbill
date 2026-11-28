@@ -151,6 +151,18 @@ class SyncManager(
         }
     }
 
+    /** Whether the screen offers "skip background sync on mobile data". */
+    val canSkipMetered: Boolean get() = platform.knowsMeteredNetworks
+
+    /** This device's name as the server lists it. */
+    val deviceName: String get() = platform.deviceName
+
+    /** True when this device holds a business: connecting may replace it with the server's data. */
+    suspend fun hasLocalData(): Boolean = outbox.hasBusinessData()
+
+    /** After [ConnectResult.JOINED]: restarts the app (the desktop closes it) on the server's data. */
+    fun restartApp() = platform.restart()
+
     /** Sync at the next poll: the app came to the foreground or opened. */
     fun kick() {
         kicked = true

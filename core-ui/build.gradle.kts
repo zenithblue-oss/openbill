@@ -48,6 +48,8 @@ kotlin {
             api(project(":core-model"))
             api(project(":core-domain"))
             api(project(":core-printing"))
+            // The sync manager and pairing links behind Settings > Sync server.
+            api(project(":core-sync"))
             implementation(libs.kotlinx.datetime)
             implementation(compose.runtime)
             implementation(compose.foundation)

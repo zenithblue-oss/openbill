@@ -2,6 +2,12 @@ package app.openbill.android
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.os.Build
+import app.openbill.core.sync.FileSyncStore
+import app.openbill.core.sync.JvmSyncPlatform
+import app.openbill.core.sync.SyncManager
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -56,8 +62,29 @@ class OpenBillApplication : Application() {
             }
             startUpProgress.value = Progress(STARTUP_MIGRATE_STAGE)
             container.repositories.firms.findFirm("")
+            // Background sync (only while the app runs: no foreground service, section 6.3); sleeps until a server is connected.
+            container.sync?.start()
+            container.sync?.kick()
             Unit
         }
+    }
+
+    /** Sync with a server (docs/10-server.md): the connection and its token live in one private file next to the databases. */
+    private val syncManager: SyncManager by lazy {
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val platform = JvmSyncPlatform(
+            deviceName = listOf(Build.MANUFACTURER, Build.MODEL).filter { it.isNotBlank() }.joinToString(" ").take(64).ifBlank { "Android device" },
+            platformName = "android",
+            databaseFile = getDatabasePath(DATABASE_NAME),
+            keepDir = File(filesDir, "backups"),
+            closeDatabase = { database.close() },
+            restartApp = {
+                packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(Intent.makeRestartActivityTask(it.component)) }
+                Runtime.getRuntime().exit(0)
+            },
+            metered = { connectivity.isActiveNetworkMetered },
+        )
+        SyncManager(database, FileSyncStore(File(filesDir, "sync.json")), platform, CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }
 
     override fun onCreate() {
@@ -71,7 +98,7 @@ class OpenBillApplication : Application() {
     }
 
     val container: AppContainer by lazy {
-        AppContainer(repositories = database.roomRepositories(), platform = platformServices)
+        AppContainer(repositories = database.roomRepositories(), platform = platformServices, sync = syncManager)
     }
 
     internal companion object {

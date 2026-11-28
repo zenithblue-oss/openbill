@@ -156,6 +156,13 @@ fun SetupScreen(container: AppContainer, onCancel: (() -> Unit)? = null) {
                 form.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(Spacing.sm))
                 PrimaryButton("Start billing", model::save, Modifier.fillMaxWidth(), busy = form.saving, busyText = "Setting up…")
+                // First run only: a new device of a business that already syncs through a server joins it instead of starting empty.
+                val sync = container.sync
+                if (onCancel == null && sync != null) {
+                    var connecting by remember { mutableStateOf(container.pendingPairing.value != null) }
+                    TextButton(onClick = { connecting = !connecting }) { Text("Already use a sync server? Connect this device instead") }
+                    if (connecting) app.openbill.ui.sync.ConnectForm(container, sync)
+                }
                 Spacer(Modifier.height(Spacing.xl))
             }
         }

@@ -597,6 +597,7 @@ private fun RouteContent(
                 onAudit = { nav.push(Route.AuditLog) },
                 onPos = { nav.push(Route.Pos()) },
                 onUsers = { nav.push(Route.Users) },
+                onSync = { nav.push(Route.SyncServer) },
             )
         }
         is Route.PartyEdit -> PartyEditScreen(
@@ -704,6 +705,7 @@ private fun RouteContent(
         Route.Recurring -> app.openbill.ui.recurring.RecurringListScreen(container, s, onBack = nav::pop, onOpenInvoice = { id -> nav.push(Route.InvoiceDetail(id)) })
         Route.BooksLock -> BooksLockScreen(container, s, onBack = nav::pop)
         Route.Users -> app.openbill.ui.settings.UsersScreen(container, s, onBack = nav::pop)
+        Route.SyncServer -> app.openbill.ui.sync.SyncServerScreen(container, onBack = nav::pop)
         Route.Inbox -> app.openbill.ui.notify.InboxScreen(container, s, onBack = nav::pop) { r ->
             if (r is Route.Home) nav.selectTab(r.tab) else nav.push(r)
         }

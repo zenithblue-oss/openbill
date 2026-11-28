@@ -108,10 +108,18 @@ kotlin {
     }
 }
 
+// Ktor's OkHttp engine pulls OkHttp 5.5, which needs compileSdk 37 (AGP 8.13 supports 36): stay on 5.3, which builds against 36.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "com.squareup.okhttp3" && requested.name.startsWith("okhttp")) useVersion("5.3.2")
+    }
+}
+
 dependencies {
     implementation(project(":core-ui"))
     implementation(project(":core-data"))
     implementation(project(":core-backup"))
+    implementation(project(":core-sync"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.biometric) // app lock; AOSP, no Play Services
