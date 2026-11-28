@@ -1,9 +1,9 @@
 # OpenBill Server setup
 
 The server is optional: every app works without it. It keeps your devices in sync and holds
-a copy of the books. Design: [10-server.md](10-server.md). Status: milestone S1b (server,
-accounts, HTTP sync, pairing devices from the apps). Snapshots and scheduled server backups
-arrive in S1c.
+a copy of the books. Design: [10-server.md](10-server.md). Status: milestone S1d (server,
+accounts, HTTP sync, pairing devices from the apps, pictures, scheduled server backups and
+restore).
 
 Pick one:
 
@@ -15,7 +15,8 @@ Pick one:
 
 Requirements: Linux, macOS or Windows with Java 17+ for the JAR; the runtime tarball and
 Docker image bring their own Java. Memory: about 200-300 MB (Raspberry Pi 4/5 with 2 GB or a
-1 GB VPS). Data lives in one directory; back it up (server backups arrive in S1c).
+1 GB VPS). Data lives in one directory; the server backs it up by itself (see Backups and
+restore) and keeps those copies in that directory by default, so also copy them somewhere else.
 
 ## First admin
 
@@ -168,11 +169,63 @@ max_blob_mb = 25              # one picture; 1-1024
 max_workspace_blob_mb = 2048  # all pictures of a workspace
 access_token_minutes = 15
 refresh_token_days = 90
+
+[backup]
+interval_hours = 24           # 0 = no scheduled backups (warned at start); 1-8760
+keep = 7                      # newest archives kept; 1-1000
+dir = "/mnt/usb/openbill"     # default: <data-dir>/backups
+passphrase_file = "/etc/openbill/backup.pass"   # optional; first line, 8+ characters; a path, never the secret itself
+blob_grace_hours = 168        # unused pictures are deleted after this long, after a backup run
 ```
 
 Data directory: `instance.sqlite` (accounts, hashed tokens, workspaces, audit),
 `workspaces/<id>/projection.sqlite` and `oplog.sqlite`, `keys/` (self-signed certificate,
-mode 0600). Commands: `openbill-server serve | version | admin create <name> | audit verify`.
+mode 0600), `backups/`. Commands: `openbill-server serve | version | admin create <name> |
+audit verify | backup ...`.
+
+## Backups and restore
+
+The running server writes one archive per interval (first one a minute after start, then
+whenever the newest is older than `interval_hours`). Each holds the accounts and audit log, the
+config, and for every workspace its database, change log and pictures, copied consistently while
+people keep working. Every archive is checked right after it is written (checksums, database
+integrity, exact file list); only then are older ones pruned beyond `keep`. Set
+`passphrase_file` to encrypt them; keep that passphrase safe, an encrypted archive cannot be
+opened without it. TLS keys are not in the archive.
+
+```sh
+openbill-server backup now                 # one more archive, verified
+openbill-server backup list
+openbill-server backup verify              # the newest; or name an archive
+openbill-server backup gc                  # sweep unused pictures now
+```
+
+**Restore (server stopped).** Restoring changes the server's history, so it asks first:
+
+```sh
+openbill-server backup restore openbill-server-20261128-184223.zip --workspace <id>            # only prints the plan
+openbill-server backup restore openbill-server-20261128-184223.zip --workspace <id> --confirm  # does it
+```
+
+Leave out `--workspace` to restore the whole server (accounts and devices too). The current files
+are moved to `restore-safety-<time>/` inside the data directory, never deleted; delete that
+folder yourself when you are sure. After a restore, devices re-send any change the archive lacks
+the next time they sync. If you pick an archive older than the last verified backup, the tool
+refuses (changes would be lost) unless you add `--accept-lost-changes`; a device that already
+discarded those changes then shows "The server was restored from an older backup" and keeps its
+own data: disconnect it (keep changes) and connect it again with a new code. After a whole-server
+restore, devices must be paired again (new tokens). Check the result with `audit verify` and by
+starting the server.
+
+**Use a server copy without the server.** Owner: Settings > Sync server > Download server backup in
+the app, then Settings > Restore from backup on any device that is not connected (the app asks to
+leave the server first). The business comes back unsynced with its pictures, and invoice numbers
+continue where the server left off. From the admin side:
+`openbill-server backup export --workspace <id> --out shop.openbill.zip [--from <archive>]`.
+Staff PINs are per device and are not on the server; set them again after restoring.
+
+Tip for phones on a hotspot: if the hotspot is IPv6-only the phone cannot reach the PC's IPv4
+address; use the PC's IPv6 address in brackets, for example `https://[2409:...]:8090`.
 
 ## Security notes
 

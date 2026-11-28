@@ -412,8 +412,16 @@ As built (S1c):
   the way back: disconnect (keeping changes) and pair again with a new code.
 - **Housekeeping.** Expired throttle rows, pairing codes and spent tokens are removed at server
   start and then daily.
-- Not done: streaming snapshots (the snapshot is built in memory; `ponytail:` note in `Http.kt`),
-  blob garbage collection (a picture removed everywhere stays in the store), field-level merge.
+- **Blob sweep (S1d).** After every scheduled backup (or `backup gc`) the server marks every
+  picture hash that a workspace database still references (attachment rows, firm logo and
+  signature) and deletes the other files in `attachments/` once they are older than
+  `backup.blob_grace_hours` (default 168). Interrupted uploads (`.tmp`) go after a day. A
+  workspace whose database cannot be read is skipped. Edge case: a device offline for longer
+  than the grace period that still holds an unsent picture re-uploads it when it syncs again.
+- Not done: streaming snapshots and exports (both are built in memory; `ponytail:` notes in
+  `Http.kt` and `HttpSyncTransport.kt`), voucher attachments (AttachmentStore folders) do not
+  sync yet (`ponytail:` skipped: they are per-device files, pictures are the only blobs), field-level
+  merge.
 
 ### 6.7 Server-side validation
 
@@ -549,7 +557,7 @@ offline before a role downgrade is quarantined for review rather than rejected.
 | Search | `GET /firms/{f}/search?q=&scope=` |
 | Sync | `/sync/firms/{f}/ops`, `/sync/firms/{f}/snapshot` (section 6.3) |
 | Review tasks | `GET /firms/{f}/review-tasks`, `POST /review-tasks/{id}/resolve` |
-| Backups | `GET/POST /workspaces/{w}/backups`, `GET /backups/{id}/download`, `POST /backups/{id}/verify` |
+| Backups | `GET /workspaces/{w}/export` (S1d: owner downloads the workspace as an app backup file); the rest is the admin CLI (9.1). Planned: `GET/POST /workspaces/{w}/backups`, `GET /backups/{id}/download`, `POST /backups/{id}/verify` |
 | Audit | `GET /workspaces/{w}/audit-events`, `GET /firms/{f}/audit-events` |
 | Integrations | `GET /firms/{f}/integrations`, `PUT /integrations/{provider}`, `POST /vouchers/{id}/e-invoice` |
 | Health | `GET /healthz`, `GET /readyz` (S1a, outside `/api/v1`), `GET /api/v1/version`, `GET /metrics` (optional) |
@@ -567,9 +575,68 @@ large reports) returns `202` with a job resource.
   user's own credentials. Encrypted before upload when a backup passphrase is configured.
 - Every backup is verified (checksums, manifest, `PRAGMA integrity_check` on a restored
   temporary copy) before older copies are pruned.
-- Restore is an offline admin operation (`openbill-server admin restore`) that starts a new
+- Restore is an offline admin operation (`openbill-server backup restore`, see 9.1) that starts a new
   sync epoch (section 6.3).
 - In E2EE mode the server stores encrypted snapshots it cannot verify beyond checksums.
+
+### 9.1 What S1d built
+
+- **Archive.** One zip per run, `openbill-server-<UTC time>.zip`, in `backup.dir` (default
+  `<data>/backups`, mode 0600): `instance/instance.sqlite` (accounts, devices, tokens, audit log),
+  `config/server.toml`, and per workspace `projection.sqlite`, `oplog.sqlite` and
+  `attachments/<sha256>`, plus `server-manifest.json` written last (SHA-256 of every entry, the
+  head of each log). Databases are copied with `VACUUM INTO` while the server runs; inside the
+  server the copy holds the workspace lock, so a backup taken during writes is consistent
+  (projection and log at the same change number). TLS keys are not archived (`ponytail:` they
+  are regenerated or re-supplied; a new fingerprint means devices re-pin).
+- **Settings** (`server.toml` `[backup]`, env `OPENBILL_BACKUP_<KEY>`): `interval_hours`
+  (default 24, 0 turns the schedule off, with a warning), `keep` (default 7, newest kept),
+  `dir`, `passphrase_file` (a file path, first line, at least 8 characters; never inline),
+  `blob_grace_hours`. The schedule checks every 10 minutes and runs when the newest archive is
+  older than the interval. Wrong values stop the server at start, not at the first backup.
+- **Encryption.** With a passphrase file the whole zip is sealed with the app's backup
+  encryption (PBKDF2, AES-GCM). A wrong or missing passphrase fails with a plain message and
+  changes nothing.
+- **Verify before prune.** Each archive is re-opened right after it is written: manifest, every
+  checksum, an exact entry list, `integrity_check` and the schema version of every database,
+  the head matches the manifest. Only then is the archive moved into place and older ones
+  pruned. A failed run prunes nothing and goes to the audit log (`backup.failed`). Damaged pictures
+  are warnings; any other damage fails the archive.
+- **Durable mark.** A verified in-server backup records its change number as the workspace's
+  durable point. Devices keep the changes they pulled until that point passes, so a restore to
+  any archive at or after it loses nothing a device cannot re-send.
+- **Admin CLI** (`openbill-server backup ...`): `now`, `list`, `verify [archive]`,
+  `restore <archive> [--workspace id] [--confirm] [--accept-lost-changes]`, `export
+  --workspace id --out file [--from archive]`, `gc`. Every create, failure, restore, export and
+  sweep is an audit entry. `backup now` from the CLI does not record the durable point (only the
+  running server does).
+- **Restore.** Needs the server stopped (an OS lock on `<data>/.server.lock`). Without `--confirm`
+  it only prints what would happen. With it the current files move to `restore-safety-<time>/`
+  first, then the archive is verified and swapped in (all or nothing, with roll-back), pictures the
+  server holds but the archive lacks are kept, and each restored workspace starts a new epoch at
+  the archive's head. A workspace restore leaves accounts and devices alone; an instance restore
+  also replaces `instance.sqlite`, so refresh tokens issued later are gone and devices pair again
+  (reconnecting to the same workspace resumes the series and re-sends kept changes). Restoring
+  an archive older than the durable point is refused unless `--accept-lost-changes`.
+- **Device ahead of the server.** After a restore the epoch changes. A device re-sends every
+  retained change the server lacks (idempotent by op id). If a device has already dropped
+  changes the archive does not contain (archive older than the durable point, restored anyway),
+  its next sync stops with "The server was restored from an older backup ... Your data on this
+  device is unchanged" and the user disconnects (keeping changes) and connects again. Nothing is
+  deleted or overwritten silently on either side.
+- **Standalone export.** `GET /api/v1/workspaces/{w}/export` (owner only, one at a time, 409 when
+  the workspace has no data yet) and `backup export` return a normal app backup file with
+  pictures. The restored business is unsynced, and `voucher_number_sequences` is rebuilt from the
+  highest number per firm, year and type, so invoice numbers continue and never repeat.
+  The apps offer it at Settings > Sync server > Download server backup; the file is restored with
+  Restore from backup (the app asks to leave the server first).
+- **Practical result (S1d).** Server on the PC with self-signed TLS, desktop sim devices and the
+  Lenovo tablet. Scheduled and manual backups verified; a workspace restore while a tablet change
+  was newer than the archive: the tablet re-sent it and the server then held it; the tablet's
+  downloaded server backup restored as a standalone business with identical sales register,
+  outstanding and profit and loss output and a clean `db check`. Finding: the tablet was on an
+  IPv6-only hotspot (464XLAT) and could not reach the PC's IPv4 address; pairing with the PC's
+  IPv6 address in brackets worked.
 
 ## 10. Audit log
 
@@ -678,7 +745,7 @@ A thin web client is a later milestone, not part of the first server releases.
 | Milestone | Deliverable | Depends on |
 | --- | --- | --- |
 | S0 | Done. Sync protocol spec, `core-sync` with outbox and in-memory server, simulation suite green. S0a: local operation log, device identity, schema 19 (section 6.2.1). S0b: engine, server validation, per-device series, schema 20 (section 6.2.2) | 1.0 |
-| S1 | Single-user multi-device sync: Ktor server, SQLite, local accounts, QR pairing, push/pull, snapshots, per-device series, scheduled backups. S1a done: server process, SQLite op log per workspace, accounts and tokens, HTTP sync and seeding, TLS (files or self-signed), JAR, runtime tarball, image, Compose, systemd, install script (section 6.2.3). S1b done: one-time pairing codes, QR, link and manual pairing, device-bound rotating refresh tokens, certificate pinning, device list and revoke, persistent throttling, admin CLI (`pair`, `device`, `token`), Settings > Sync server in the apps, background sync, join by snapshot, disconnect. S1c done: reconnect to the same workspace resumes the series and sends kept changes, picture sync by content hash with size limits, restore and delete guarded while synced, refresh-token reuse detection with audit and a signed-out state in the app, daily sweep of expired rows. Next: S1d scheduled server backups and restore into a standalone app | S0 |
+| S1 | Single-user multi-device sync: Ktor server, SQLite, local accounts, QR pairing, push/pull, snapshots, per-device series, scheduled backups. S1a done: server process, SQLite op log per workspace, accounts and tokens, HTTP sync and seeding, TLS (files or self-signed), JAR, runtime tarball, image, Compose, systemd, install script (section 6.2.3). S1b done: one-time pairing codes, QR, link and manual pairing, device-bound rotating refresh tokens, certificate pinning, device list and revoke, persistent throttling, admin CLI (`pair`, `device`, `token`), Settings > Sync server in the apps, background sync, join by snapshot, disconnect. S1c done: reconnect to the same workspace resumes the series and sends kept changes, picture sync by content hash with size limits, restore and delete guarded while synced, refresh-token reuse detection with audit and a signed-out state in the app, daily sweep of expired rows. S1d done: scheduled, verified, optionally encrypted server backups with retention and audit entries, offline restore that keeps the old files and starts a new epoch (devices re-send, or are told plainly), standalone export (admin CLI and owner download in the app), picture sweep with a grace period (section 9.1); voucher attachment sync skipped. Next: S2 (drafts, field-level merge, op signing) | S0 |
 | S2 | Multi-user: memberships, roles, CA seat, device management, review tasks, hash-chained audit | S1 |
 | S3 | REST API v1 with OpenAPI, API tokens, CLI remote mode ([11-cli.md](11-cli.md)) | S2 |
 | S4 | PostgreSQL adapter, E2EE workspaces, metrics and OpenTelemetry, OCI image | S3 |

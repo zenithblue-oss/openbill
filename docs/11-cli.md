@@ -137,7 +137,14 @@ Sign-in: when the data has staff users, every command needs `--user NAME` (or
 `OPENBILL_USER`) and that user's PIN. The owner's PIN is the desktop app-lock PIN. The CLI
 reads the PIN from `OPENBILL_PIN`, from the first stdin line with `--pin-stdin`, or from a
 hidden prompt on a terminal. It never accepts the PIN as an argument. The CLI uses the
-app's wrong-PIN back-off and enforces the app's roles:
+app's wrong-PIN back-off and enforces the app's roles.
+
+"App lock PIN not set" means the data has staff users but this machine has no owner PIN
+(the owner's PIN is a per-device preference, so a data directory or backup copied from another
+device, including a server export, has none). That is intended: sign in as a staff user with a
+report role (`--user NAME --pin-stdin` or `OPENBILL_PIN`), or set the app-lock PIN in the desktop
+app first. Data without staff users needs no PIN, which is why `--backup export.zip report run
+...` works on a server export. Roles:
 
 - A cashier gets exit 8 on reports, exports, recurring, users and the activity log.
 - Writes are checked by the same repository rules as the app.
