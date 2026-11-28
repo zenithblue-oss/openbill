@@ -9,6 +9,7 @@ import app.openbill.core.domain.model.Firm
 import app.openbill.core.domain.model.FirmSettings
 import app.openbill.core.domain.model.Permission
 import app.openbill.core.domain.repository.FirmRepository
+import app.openbill.core.domain.repository.SyncActiveException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -59,7 +60,7 @@ class RoomFirmRepository(
      * delete trigger is dropped and recreated inside the same transaction (docs/03 section 5):
      * any failure rolls back both the rows and the trigger change.
      */
-    override suspend fun eraseFirm(id: String): List<String> {
+    override suspend fun eraseFirm(id: String, whileSynced: Boolean): List<String> {
         Access.require(Permission.OWNER_CONTROLS)
         val inVouchers = "voucherId IN (SELECT id FROM vouchers WHERE firmId = ?)"
         val inItems = "itemId IN (SELECT id FROM items WHERE firmId = ?)"
@@ -76,6 +77,11 @@ class RoomFirmRepository(
             // Erasure is local and total: no copy of the firm's rows stays in unsent sync ops.
             "DELETE FROM sync_outbox WHERE firmId = ?"
         return transactions.writeWith("firm.erase") { c ->
+            // Checked inside the transaction, so a connection made a moment ago cannot slip past it.
+            val synced = c.usePrepared("SELECT enabled FROM sync_state WHERE id = 1") { s -> s.step() && s.getLong(0) == 1L }
+            if (synced && !whileSynced) {
+                throw SyncActiveException("This device is synced with a server. Deleting a business here would take it out of step with the other devices: disconnect from the sync server first (Settings > Sync server).")
+            }
             val owners = c.usePrepared("SELECT id FROM vouchers WHERE firmId = ?1 UNION SELECT id FROM parties WHERE firmId = ?1") { s ->
                 s.bindText(1, id)
                 buildList { while (s.step()) add(s.getText(0)) }

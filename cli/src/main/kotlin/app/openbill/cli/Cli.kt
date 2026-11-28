@@ -271,4 +271,5 @@ fun backupExitCode(e: BackupException): Int = when (e.kind) {
     BackupFailure.SCHEMA_TOO_NEW -> Exit.SCHEMA
     BackupFailure.INVALID -> Exit.INTEGRITY
     BackupFailure.NO_SPACE -> Exit.INTERNAL
+    BackupFailure.SYNC_ACTIVE -> Exit.CONFLICT
 }

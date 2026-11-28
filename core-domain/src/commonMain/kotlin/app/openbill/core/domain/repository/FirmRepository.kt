@@ -6,6 +6,9 @@ import app.openbill.core.domain.model.FirmSettings
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 
+/** The action would take this device out of step with its sync server: disconnect first. */
+class SyncActiveException(message: String) : IllegalStateException(message)
+
 interface FirmRepository {
     fun observeFirms(): Flow<List<Firm>>
 
@@ -18,8 +21,13 @@ interface FirmRepository {
     /**
      * Physically deletes the firm and every row that belongs to it, audit log included, atomically.
      * Returns the ids of the erased vouchers and parties, so the caller can delete their attachment files.
+     *
+     * While this device is synced with a server, the erasure would stay local and leave it out of step with
+     * the workspace (later changes to the business would arrive for rows that no longer exist), so it is
+     * refused with [SyncActiveException] unless [whileSynced] says the caller has dealt with that.
+     * Disconnect first (`SyncManager.leave`).
      */
-    suspend fun eraseFirm(id: String): List<String>
+    suspend fun eraseFirm(id: String, whileSynced: Boolean = false): List<String>
 
     fun observeSettings(firmId: String): Flow<FirmSettings?>
 

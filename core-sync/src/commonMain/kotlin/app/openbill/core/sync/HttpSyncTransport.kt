@@ -48,7 +48,7 @@ class HttpSyncTransport(
     refreshToken: String,
     private val client: HttpClient,
     private val onRefreshToken: suspend (String) -> Unit = {},
-) : SyncTransport {
+) : SyncTransport, BlobTransport {
     private val base = baseUrl.trimEnd('/')
     private val lock = Mutex()
     private var access: String? = null
@@ -89,7 +89,23 @@ class HttpSyncTransport(
         call(HttpMethod.Post, "/api/v1/sync/workspaces/$workspaceId/seed", database, ContentType.Application.OctetStream)
     }
 
-    private suspend fun call(method: HttpMethod, path: String, body: Any? = null, type: ContentType = ContentType.Application.Json): HttpResponse {
+    override suspend fun missingBlobs(workspaceId: String, shas: List<String>): Set<String> {
+        val body = JsonObject(mapOf("shas" to kotlinx.serialization.json.JsonArray(shas.map(::JsonPrimitive)))).toString()
+        val o = Json.parseToJsonElement(call(HttpMethod.Post, "/api/v1/sync/workspaces/$workspaceId/blobs/missing", body).bodyAsText()).jsonObject
+        return o.getValue("missing").jsonArray.map { it.jsonPrimitive.content }.toSet()
+    }
+
+    override suspend fun putBlob(workspaceId: String, sha: String, bytes: ByteArray) {
+        call(HttpMethod.Put, "/api/v1/sync/workspaces/$workspaceId/blobs/$sha", bytes, ContentType.Application.OctetStream)
+    }
+
+    override suspend fun getBlob(workspaceId: String, sha: String): ByteArray? {
+        val r = call(HttpMethod.Get, "/api/v1/sync/workspaces/$workspaceId/blobs/$sha", check = false)
+        if (r.status.value == 404) return null
+        return r.checked().bodyAsBytes()
+    }
+
+    private suspend fun call(method: HttpMethod, path: String, body: Any? = null, type: ContentType = ContentType.Application.Json, check: Boolean = true): HttpResponse {
         for (attempt in 0..1) {
             val token = lock.withLock { access ?: renew().also { access = it } }
             val response = send(method, path, token, body, type)
@@ -97,7 +113,7 @@ class HttpSyncTransport(
                 lock.withLock { if (access == token) access = null }
                 continue
             }
-            return response.checked()
+            return if (check) response.checked() else response
         }
         error("unreachable")
     }
@@ -130,11 +146,17 @@ class HttpSyncTransport(
     private suspend fun HttpResponse.checked(): HttpResponse {
         val status = status.value
         if (status in 200..299) return this
-        val detail = SyncWire.parseProblem(bodyAsText())?.second ?: "HTTP $status"
+        val problem = SyncWire.parseProblem(bodyAsText())
+        val detail = problem?.second ?: "HTTP $status"
         throw when (status) {
             501 -> SyncRefusedException(detail)
             408, 429, in 500..599 -> SyncTransportException("Server busy or failing: $detail")
-            401 -> SyncRefusedException("The server refused this device's sign-in: $detail")
+            // The two sign-outs the server explains: removed by the owner, or its sign-in was used twice (docs/10-server.md 7.1).
+            401 -> if (problem?.first == "device_revoked" || problem?.first == "token_reused") {
+                SyncSignedOutException(detail, reused = problem.first == "token_reused")
+            } else {
+                SyncRefusedException("The server refused this device's sign-in: $detail")
+            }
             else -> SyncRefusedException(detail)
         }
     }

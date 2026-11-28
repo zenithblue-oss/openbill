@@ -9,6 +9,7 @@ import app.openbill.core.domain.model.AppUser
 import app.openbill.core.domain.model.Role
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.repository.Repositories
+import app.openbill.core.domain.repository.SyncActiveException
 import app.openbill.core.model.Money
 import app.openbill.core.sync.SyncOperation
 import app.openbill.core.sync.SyncOutbox
@@ -17,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
@@ -246,10 +248,27 @@ class SyncOutboxTest {
         seed(repos)
         repos.firms.saveFirm(testFirm(id = "firm-2", name = "Kept"))
         repos.vouchers.saveDraft(sale("sale-1"))
-        repos.firms.eraseFirm("firm-1")
+        // While synced, erasing is refused outright (it would fork this device from the workspace); nothing changes.
+        val before = outbox.size()
+        val refusal = assertFailsWith<SyncActiveException> { repos.firms.eraseFirm("firm-1") }
+        assertTrue("Disconnect" in refusal.message.orEmpty() || "disconnect" in refusal.message.orEmpty(), refusal.message)
+        assertEquals(before, outbox.size())
+        assertNotNull(repos.firms.findFirm("firm-1"))
+        // A caller that has dealt with it still leaves no copy of the firm's rows in the outbox.
+        repos.firms.eraseFirm("firm-1", whileSynced = true)
         val left = outbox.pending(Int.MAX_VALUE)
         assertTrue(left.isNotEmpty())
         assertTrue(left.all { it.firmId == "firm-2" }, left.map { it.entity to it.firmId }.toString())
+    }
+
+    @Test
+    fun erasingAFirmIsAllowedOnceSyncIsOff(): Unit = runBlocking {
+        val (_, repos, outbox) = open()
+        outbox.enable("A")
+        seed(repos)
+        outbox.disable()
+        repos.firms.eraseFirm("firm-1")
+        assertEquals(null, repos.firms.findFirm("firm-1"))
     }
 
     @Test

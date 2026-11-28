@@ -26,7 +26,7 @@ class InMemoryFirmRepository : FirmRepository {
         firms.update { current -> current.filterNot { it.id == firm.id } + firm }
     }
 
-    override suspend fun eraseFirm(id: String): List<String> {
+    override suspend fun eraseFirm(id: String, whileSynced: Boolean): List<String> {
         firms.update { current -> current.filterNot { it.id == id } }
         return emptyList()
     }

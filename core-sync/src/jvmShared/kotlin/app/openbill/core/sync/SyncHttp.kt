@@ -32,7 +32,9 @@ internal class PinnedTrust(fingerprint: String) : X509TrustManager {
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
 
-actual fun syncHttpClient(fingerprint: String?): HttpClient = HttpClient(OkHttp) {
+actual fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+actual fun syncHttpClient(fingerprint: String?): HttpClient =HttpClient(OkHttp) {
     expectSuccess = false
     engine {
         config {

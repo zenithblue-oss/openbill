@@ -179,6 +179,10 @@ fun OpenBillApp(container: AppContainer, backHandler: BackHandlerSlot? = null) {
             }
         }
     }
+    // A sync fetched, replaced or removed a picture: logos, signatures and item photos redraw.
+    LaunchedEffect(Unit) {
+        container.sync?.mediaVersion?.collect { if (it > 0) container.invoiceStyles.imageVersion.value++ }
+    }
     OpenBillTheme(appearance) {
         Surface(Modifier.fillMaxSize()) {
             val locked by container.appLock.locked.collectAsState()

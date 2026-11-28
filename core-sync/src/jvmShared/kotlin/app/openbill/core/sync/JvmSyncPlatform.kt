@@ -22,6 +22,7 @@ open class JvmSyncPlatform(
     private val closeDatabase: () -> Unit,
     private val restartApp: () -> Unit,
     private val metered: (() -> Boolean)? = null,
+    override val media: MediaFiles? = null,
 ) : SyncPlatform {
     override val knowsMeteredNetworks: Boolean get() = metered != null
 
@@ -72,6 +73,57 @@ open class JvmSyncPlatform(
 
     private fun move(from: File, to: File) {
         Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+/**
+ * The apps' picture folder (`logos/`, shared by firm logo and signature and item photos): `<name>.png` and
+ * `<name>-signature.png`. [manifestFile] lives outside it, so a backup of the folder does not carry sync's notes.
+ */
+class LogosMediaFiles(private val dir: File, private val manifestFile: File) : MediaFiles {
+    private fun file(key: MediaKey): File {
+        require(NAME.matches(key.name)) { "Not a picture name" }
+        return File(dir, key.name + (if (key.signature) "-signature" else "") + ".png")
+    }
+
+    override suspend fun list(): List<MediaFile> = withContext(Dispatchers.IO) {
+        if (!dir.isDirectory) return@withContext emptyList()
+        // A folder that exists but cannot be read must not look empty: that would read as "every picture was deleted".
+        val found = dir.listFiles() ?: throw java.io.IOException("Cannot read ${dir.path}")
+        found.mapNotNull { f ->
+            val base = f.name.removeSuffix(".png").takeIf { it != f.name && f.isFile } ?: return@mapNotNull null
+            val signature = base.endsWith("-signature")
+            val name = base.removeSuffix("-signature")
+            if (NAME.matches(name)) MediaFile(MediaKey(name, signature), f.length(), f.lastModified()) else null
+        }
+    }
+
+    override suspend fun read(key: MediaKey): ByteArray? = withContext(Dispatchers.IO) { file(key).takeIf { it.isFile }?.readBytes() }
+
+    override suspend fun write(key: MediaKey, bytes: ByteArray): MediaFile = withContext(Dispatchers.IO) {
+        val f = file(key)
+        f.parentFile.mkdirs()
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        tmp.writeBytes(bytes)
+        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        MediaFile(key, f.length(), f.lastModified())
+    }
+
+    override suspend fun delete(key: MediaKey) {
+        withContext(Dispatchers.IO) { file(key).delete() }
+    }
+
+    override fun manifest(): String? = manifestFile.takeIf { it.isFile }?.readText()
+
+    override fun saveManifest(text: String) {
+        manifestFile.absoluteFile.parentFile.mkdirs()
+        val tmp = File(manifestFile.path + ".tmp")
+        tmp.writeText(text)
+        Files.move(tmp.toPath(), manifestFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private companion object {
+        val NAME = Regex("[A-Za-z0-9_-]{1,80}")
     }
 }
 

@@ -17,6 +17,7 @@ import app.openbill.ui.components.ProgressOverlay
 import app.openbill.ui.theme.OpenBillTheme
 import app.openbill.core.sync.FileSyncStore
 import app.openbill.core.sync.JvmSyncPlatform
+import app.openbill.core.sync.LogosMediaFiles
 import app.openbill.core.sync.SyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -197,6 +198,7 @@ private fun startUp(dataDir: File, platform: DesktopPlatformServices, onProgress
             closeDatabase = { database.close() },
             // The screen has already told the user to start OpenBill again.
             restartApp = { exitProcess(0) },
+            media = LogosMediaFiles(File(dataDir, "logos"), File(dataDir, "sync-media.json")),
         ),
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
     )

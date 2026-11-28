@@ -23,6 +23,9 @@ interface SyncPlatform {
     /** The client for a server whose self-signed certificate has [fingerprint] (pinned), or normal CA validation when null. */
     fun httpClient(fingerprint: String?): HttpClient = syncHttpClient(fingerprint)
 
+    /** The device's picture files (firm logo and signature, item photos), synced as attachments; null where there are none. */
+    val media: MediaFiles? get() = null
+
     /** A consistent copy of the live database, to seed an empty workspace (the app keeps running). */
     suspend fun liveCopy(database: OpenBillDatabase): ByteArray
 
@@ -39,6 +42,9 @@ interface SyncPlatform {
 
 /** An HTTP client for the sync server; pins the server's self-signed certificate when [fingerprint] is given. */
 expect fun syncHttpClient(fingerprint: String?): HttpClient
+
+/** Lowercase hex SHA-256 of [bytes]: the name of an attachment. */
+expect fun sha256Hex(bytes: ByteArray): String
 
 /** Where the manager keeps its small state (connection and token, review list) between runs; one text value. */
 interface SyncStore {

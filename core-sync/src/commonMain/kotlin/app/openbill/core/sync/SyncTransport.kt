@@ -39,4 +39,26 @@ class Snapshot(val seq: Long, val epoch: String, val database: ByteArray)
 class SyncTransportException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** The server refused this device (e.g. a copied data folder sharing another device's identity): retrying cannot help. */
-class SyncRefusedException(message: String) : Exception(message)
+open class SyncRefusedException(message: String) : Exception(message)
+
+/**
+ * The server ended this device's sign-in: the owner removed it, or ([reused]) its sign-in was
+ * used by two parties and the server signed it out for safety. It must be paired again; its data
+ * and unsent changes stay on it.
+ */
+class SyncSignedOutException(message: String, val reused: Boolean) : SyncRefusedException(message)
+
+/**
+ * Attachments (docs/10-server.md 6.2.2 d): files that rows refer to as `blob:sha256:<hex>`, stored
+ * by the hash of their bytes in the workspace. Every call is idempotent.
+ */
+interface BlobTransport {
+    /** The members of [shas] the workspace does not hold yet. */
+    suspend fun missingBlobs(workspaceId: String, shas: List<String>): Set<String>
+
+    /** Stores [bytes] under [sha] (their SHA-256); the server checks the hash. */
+    suspend fun putBlob(workspaceId: String, sha: String, bytes: ByteArray)
+
+    /** The bytes stored under [sha], or null when the workspace has none. */
+    suspend fun getBlob(workspaceId: String, sha: String): ByteArray?
+}

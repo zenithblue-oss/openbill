@@ -45,19 +45,37 @@ data class SyncConnection(
     val refreshToken: String,
 )
 
+/**
+ * The workspace this device left without forgetting it ([SyncManager.disconnect] with its changes kept): the
+ * device keeps its identity, number series and unsent changes, so connecting to the same workspace again
+ * sends them and carries on in the same series (docs/10-server.md 6.6).
+ */
+data class LeftWorkspace(val workspaceId: String, val workspaceName: String, val deviceId: String, val series: String, val at: Long)
+
 /** What the sync screen shows. */
 data class SyncStatus(
     val connection: SyncConnection? = null,
     val phase: Phase = Phase.OFF,
     val lastSyncAt: Long? = null,
-    /** Local changes not yet accepted by the server. */
+    /** Local changes not yet accepted by the server (also counted while the device is disconnected with its changes kept). */
     val pending: Long = 0,
     /** The last problem, in words for the user; null when the last sync went through. */
     val message: String? = null,
     /** Changes of this device the server refused, for the user to review. */
     val rejected: List<RejectedOp> = emptyList(),
     val skipMetered: Boolean = false,
+    /** Set while the device is disconnected but still keeps its changes for the workspace it left. */
+    val left: LeftWorkspace? = null,
+    /** Why the server ended this device's sign-in; set together with [Phase.ATTENTION]. */
+    val signedOut: SignedOut? = null,
+    /** Pictures still being sent or fetched; until then they show a placeholder. */
+    val mediaWaiting: Int = 0,
+    /** Why a picture could not move, in words; null when none is stuck. */
+    val mediaProblem: String? = null,
 ) {
+    /** The server signed this device out: [REMOVED] by the owner, or [REUSED] because its sign-in was copied and used twice. */
+    enum class SignedOut { REMOVED, REUSED }
+
     enum class Phase {
         /** Not connected: a standalone install. */
         OFF,
@@ -79,10 +97,17 @@ enum class ConnectResult {
 
     /** The workspace's data was downloaded as this device's database: the app must restart ([SyncPlatform.restart]). */
     JOINED,
+
+    /** This device had left the same workspace with its changes kept: they are sent now and its numbering carries on. Nothing was replaced. */
+    RESUMED,
 }
 
-/** This device's data would be replaced by the server's: the user must confirm first. */
-class ReplaceNeededException(message: String) : Exception(message)
+/**
+ * This device's data would be replaced by the server's: the user must confirm first. [codeSpent]
+ * when the pairing code has already been used up finding that out (it was for another workspace
+ * than the one this device left): a new code is needed after confirming.
+ */
+class ReplaceNeededException(message: String, val codeSpent: Boolean = false) : Exception(message)
 
 /**
  * Connects one install to a sync server and keeps it in sync (docs/10-server.md 6, 7.2): pairing
@@ -117,6 +142,12 @@ class SyncManager(
     private val state = MutableStateFlow(SyncStatus())
     val status: StateFlow<SyncStatus> get() = state
 
+    private var mediaSync: SyncMedia? = null
+    private val mediaTick = MutableStateFlow(0)
+
+    /** Counts up whenever a sync replaced or removed a picture file here: screens showing pictures redraw on it. */
+    val mediaVersion: StateFlow<Int> get() = mediaTick
+
     init {
         val saved = Saved.parse(store.read())
         state.value = SyncStatus(
@@ -125,6 +156,7 @@ class SyncManager(
             lastSyncAt = saved.lastSyncAt,
             rejected = saved.rejected,
             skipMetered = saved.skipMetered,
+            left = saved.left,
         )
     }
 
@@ -136,7 +168,14 @@ class SyncManager(
             var failures = 0
             while (isActive) {
                 delay(pollMs)
-                if (state.value.connection == null) continue
+                if (state.value.connection == null) {
+                    // Disconnected with the changes kept: they are still counted, but nothing is sent.
+                    if (state.value.left != null) {
+                        val kept = runCatching { outbox.size() }.getOrDefault(0)
+                        if (kept != state.value.pending) state.update { it.copy(pending = kept) }
+                    }
+                    continue
+                }
                 val pending = runCatching { outbox.size() }.getOrDefault(0)
                 if (pending != state.value.pending) state.update { it.copy(pending = pending) }
                 if (state.value.phase == SyncStatus.Phase.ATTENTION) continue
@@ -190,7 +229,11 @@ class SyncManager(
         check(state.value.connection == null) { "This device is already connected; disconnect it first" }
         val url = PairingLink.checkServerUrl(link.url, allowPlainHttp)
         val fingerprint = link.fingerprint?.let { requireNotNull(PairingLink.normalizeFingerprint(it)) { "The certificate fingerprint is not a SHA-256 value" } }
-        if (outbox.hasBusinessData() && !replaceLocal) {
+        // A device that left a workspace with its changes kept and is now paired to that same workspace again sends them
+        // and replaces nothing; any other workspace is a join from a snapshot (with a safety copy).
+        val left = state.value.left?.takeIf { outbox.isEnabled() && outbox.deviceId() == it.deviceId }
+        val mayResume = left != null && (link.workspaceId == null || link.workspaceId == left.workspaceId)
+        if (outbox.hasBusinessData() && !replaceLocal && !mayResume) {
             throw ReplaceNeededException("This device holds business data. If the server already has data, it replaces what is here (a safety copy is kept); if not, this device's data is uploaded.")
         }
         val deviceId = outbox.deviceId()
@@ -200,7 +243,22 @@ class SyncManager(
             redeemed = HttpSyncTransport.redeem(client, url, link.code.trim(), deviceId, platform.deviceName, platform.platformName, OPENBILL_DATABASE_VERSION)
             val c = SyncConnection(url, fingerprint, allowPlainHttp, redeemed.workspaceId, redeemed.workspaceName, deviceId, redeemed.series, redeemed.refreshToken)
             val t = transportFor(client, c)
-            if (!redeemed.seeded) {
+            val resume = left != null && redeemed.seeded && redeemed.workspaceId == left.workspaceId && redeemed.series == left.series &&
+                database.syncDao().state()?.series == left.series
+            if (resume) {
+                // Same workspace, same identity and series: the kept changes go out with the next sync, after the pull.
+                adopt(c, client, t)
+                kicked = true
+                ConnectResult.RESUMED
+            } else if (mayResume && !replaceLocal && outbox.hasBusinessData()) {
+                // The code was for another workspace than the one this device left: only now is that known, and the code is used up.
+                throw ReplaceNeededException(
+                    "This code is for ${redeemed.workspaceName}, not for the workspace this device left (${left?.workspaceName}). Connecting to it replaces this device's data " +
+                        "(a safety copy is kept) and drops its unsent changes. The code has been used up: ask for a new one, then confirm the replacement.",
+                    codeSpent = true,
+                )
+            } else if (!redeemed.seeded) {
+                if (outbox.isEnabled()) outbox.disable() // changes kept from an earlier connection are in the data about to be uploaded
                 outbox.enable(redeemed.series)
                 try {
                     t.seed(c.workspaceId, platform.liveCopy(database))
@@ -219,6 +277,7 @@ class SyncManager(
                     http = client
                     transport = t
                     this@SyncManager.client = null
+                    state.update { it.copy(left = null, signedOut = null) } // the joined data starts a new history: nothing is kept for the old one
                     save(c)
                     try {
                         platform.joinWithSnapshot(snapshot.database, deviceId, redeemed.series, snapshot.seq, snapshot.epoch, redeemed.deviceSeq)
@@ -275,13 +334,28 @@ class SyncManager(
             }
             // A refusal is remembered by the client: after one, a manual retry starts clean with the latest token.
             val sync = client?.takeIf { it.refused == null } ?: newClient(c).also { client = it }
+            // Pictures: new local ones become rows and their bytes go up first, so the rows never run ahead of the files.
+            val pictures = mediaSync ?: platform.media?.let { SyncMedia(database, it, transport(), c.workspaceId, c.deviceId) }?.also { mediaSync = it }
+            pictures?.reconcile()
+            pictures?.upload()
             val report = sync.sync()
+            pictures?.reconcile()
+            pictures?.download()
+            if (pictures?.takeChanges() == true) mediaTick.update { it + 1 }
             val unsent = outbox.size()
             val message = if (report.rejected > 0) "${report.rejected} change(s) were refused by the server; see the list below" else null
-            state.update { it.copy(phase = SyncStatus.Phase.IDLE, lastSyncAt = now(), pending = unsent, message = message) }
+            state.update {
+                it.copy(
+                    phase = SyncStatus.Phase.IDLE, lastSyncAt = now(), pending = unsent, message = message, signedOut = null,
+                    mediaWaiting = pictures?.waiting ?: 0, mediaProblem = pictures?.problem,
+                )
+            }
             save()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SyncSignedOutException) {
+            state.update { it.copy(signedOut = if (e.reused) SyncStatus.SignedOut.REUSED else SyncStatus.SignedOut.REMOVED) }
+            set(SyncStatus.Phase.ATTENTION, e.message ?: "The server signed this device out")
         } catch (e: SyncRefusedException) {
             set(SyncStatus.Phase.ATTENTION, e.message ?: "The server refused this device")
         } catch (e: SyncTransportException) {
@@ -294,15 +368,38 @@ class SyncManager(
     }
 
     /**
-     * Ends the link; everything stays on this device. Unsent changes stay local (they are never
-     * sent), and numbering carries on in this device's series. Returns the number of unsent changes dropped.
+     * Ends the link; everything stays on this device and it works on its own again, numbering on in
+     * its series. Unsent changes are the user's choice ([keepChanges], on by default): kept, they are
+     * sent when this device connects to the same workspace again (the device keeps its identity and
+     * series, so nothing is numbered twice, and changes the server refuses are listed for review); dropped,
+     * the device forgets the workspace and a later connection starts from the server's data. Returns
+     * the number of unsent changes.
      */
-    suspend fun disconnect(): Long = lock.withLock {
+    suspend fun disconnect(keepChanges: Boolean = true): Long = lock.withLock {
         val c = state.value.connection ?: return@withLock 0
         val unsent = outbox.size()
         withTimeoutOrNull(5_000) { runCatching { transport().revokeDevice(c.workspaceId, c.deviceId) } }
+        val keep = keepChanges && outbox.isEnabled()
+        if (!keep) outbox.disable()
+        forget(if (keep) LeftWorkspace(c.workspaceId, c.workspaceName, c.deviceId, c.series, now()) else null)
+        unsent
+    }
+
+    /** Whether this device is connected, or disconnected with changes it still keeps for a workspace. */
+    suspend fun isLinked(): Boolean = state.value.connection != null || state.value.left != null || outbox.isEnabled()
+
+    /**
+     * Leaves sync completely, for anything that replaces or removes this device's data under it (restoring a
+     * backup, deleting a business): the device is removed from the server's list (best effort), recording stops,
+     * and unsent changes and the kept workspace are dropped. The data stays; connecting again later joins from
+     * the server's data (with a safety copy). Returns the number of unsent changes dropped.
+     */
+    suspend fun leave(): Long = lock.withLock {
+        val c = state.value.connection
+        val unsent = runCatching { outbox.size() }.getOrDefault(0)
+        if (c != null) withTimeoutOrNull(5_000) { runCatching { transport().revokeDevice(c.workspaceId, c.deviceId) } }
         outbox.disable()
-        forget()
+        forget(null)
         unsent
     }
 
@@ -331,20 +428,28 @@ class SyncManager(
         http = client
         transport = t
         this.client = null
-        state.update { it.copy(connection = c, phase = SyncStatus.Phase.IDLE, message = null, lastSyncAt = null, pending = 0) }
+        mediaSync = null
+        state.update { it.copy(connection = c, phase = SyncStatus.Phase.IDLE, message = null, lastSyncAt = null, pending = 0, left = null, signedOut = null, mediaWaiting = 0, mediaProblem = null) }
         save()
     }
 
-    private fun forget() {
+    /** Unlinks; [left] is the workspace whose unsent changes the device keeps, or null when it forgets everything. */
+    private fun forget(left: LeftWorkspace? = null) {
         http?.close()
-        unlink()
+        unlink(left)
     }
 
-    private fun unlink() {
+    private fun unlink(left: LeftWorkspace? = null) {
         http = null
         transport = null
         client = null
-        state.update { it.copy(connection = null, phase = SyncStatus.Phase.OFF, message = null, pending = 0, lastSyncAt = null) }
+        mediaSync = null
+        state.update {
+            it.copy(
+                connection = null, phase = SyncStatus.Phase.OFF, message = null, pending = if (left != null) it.pending else 0, lastSyncAt = null,
+                left = left, signedOut = null, mediaWaiting = 0, mediaProblem = null,
+            )
+        }
         save()
     }
 
@@ -360,11 +465,23 @@ class SyncManager(
 
     private fun save(connection: SyncConnection? = state.value.connection) {
         val s = state.value
-        store.write(if (connection == null && s.rejected.isEmpty() && !s.skipMetered) null else Saved(connection, s.lastSyncAt, s.rejected, s.skipMetered).toJson())
+        store.write(if (connection == null && s.rejected.isEmpty() && !s.skipMetered && s.left == null) null else Saved(connection, s.lastSyncAt, s.rejected, s.skipMetered, s.left).toJson())
     }
 
-    private class Saved(val connection: SyncConnection?, val lastSyncAt: Long?, val rejected: List<RejectedOp>, val skipMetered: Boolean) {
+    private class Saved(val connection: SyncConnection?, val lastSyncAt: Long?, val rejected: List<RejectedOp>, val skipMetered: Boolean, val left: LeftWorkspace? = null) {
         fun toJson(): String = buildJsonObject {
+            left?.let { l ->
+                put(
+                    "left",
+                    buildJsonObject {
+                        put("workspaceId", l.workspaceId)
+                        put("workspaceName", l.workspaceName)
+                        put("deviceId", l.deviceId)
+                        put("series", l.series)
+                        put("at", l.at)
+                    },
+                )
+            }
             connection?.let { c ->
                 put(
                     "connection",
@@ -420,7 +537,10 @@ class SyncManager(
                         RejectedOp(r.str("opId")!!, r.str("entity")!!, r.str("entityId")!!, r.str("action"), r.str("kind") ?: "upsert", r.str("reason"), r["at"]?.jsonPrimitive?.longOrNull ?: 0)
                     }
                 }.getOrNull().orEmpty()
-                return Saved(connection, o["lastSyncAt"]?.jsonPrimitive?.longOrNull, rejected, o["skipMetered"]?.jsonPrimitive?.booleanOrNull == true)
+                val left = (o["left"] as? JsonObject)?.let { l ->
+                    runCatching { LeftWorkspace(l.str("workspaceId")!!, l.str("workspaceName")!!, l.str("deviceId")!!, l.str("series")!!, l["at"]?.jsonPrimitive?.longOrNull ?: 0) }.getOrNull()
+                }
+                return Saved(connection, o["lastSyncAt"]?.jsonPrimitive?.longOrNull, rejected, o["skipMetered"]?.jsonPrimitive?.booleanOrNull == true, left)
             }
         }
     }

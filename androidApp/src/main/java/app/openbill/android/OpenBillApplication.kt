@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.os.Build
 import app.openbill.core.sync.FileSyncStore
 import app.openbill.core.sync.JvmSyncPlatform
+import app.openbill.core.sync.LogosMediaFiles
 import app.openbill.core.sync.SyncManager
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -83,6 +84,7 @@ class OpenBillApplication : Application() {
                 Runtime.getRuntime().exit(0)
             },
             metered = { connectivity.isActiveNetworkMetered },
+            media = LogosMediaFiles(File(filesDir, "logos"), File(filesDir, "sync-media.json")),
         )
         SyncManager(database, FileSyncStore(File(filesDir, "sync.json")), platform, CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }

@@ -370,6 +370,7 @@ fun MoreScreen(
                         supportingContent = {
                             Text(
                                 when {
+                                    sync.connection == null && sync.left != null -> "Disconnected from ${sync.left?.workspaceName}" + if (sync.pending > 0) ", ${sync.pending} changes kept" else ""
                                     sync.connection == null -> "Keep several devices in step through your own server"
                                     sync.phase == app.openbill.core.sync.SyncStatus.Phase.OFFLINE -> "Offline: changes wait on this device"
                                     sync.phase == app.openbill.core.sync.SyncStatus.Phase.ATTENTION -> "Needs attention"
@@ -384,7 +385,7 @@ fun MoreScreen(
                     )
                 }
                 if (can(Permission.BACKUP_RESTORE)) BackupSection(listColors, container)
-                if (can(Permission.OWNER_CONTROLS)) DeleteFirmItem(firm.name, listColors) {
+                if (can(Permission.OWNER_CONTROLS)) DeleteFirmItem(firm.name, listColors, container.sync) {
                     // Files go only after the erase transaction commits, so a rollback never loses them.
                     container.repositories.firms.eraseFirm(firm.id).forEach { runCatching { container.platform.deleteAllAttachments(it) } }
                     app.openbill.ui.pdf.ImageKind.entries.forEach { runCatching { container.platform.saveFirmImage(firm.id, it, null) } }

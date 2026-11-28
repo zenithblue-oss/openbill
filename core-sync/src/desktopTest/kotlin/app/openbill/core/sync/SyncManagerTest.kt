@@ -15,6 +15,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -53,7 +54,7 @@ class SyncManagerTest {
         lateinit var db: OpenBillDatabase
         lateinit var repos: Repositories
         lateinit var manager: SyncManager
-        private val platform = JvmSyncPlatform(name, "linux", file, File(dir, "kept"), { db.close() }, { restarts++ })
+        private val platform = JvmSyncPlatform(name, "linux", file, File(dir, "kept"), { db.close() }, { restarts++ }, media = LogosMediaFiles(File(dir, "logos"), File(dir, "media.json")))
 
         /** Looks at the manager at the moment the database is swapped. */
         var duringJoin: (() -> Unit)? = null
@@ -211,14 +212,16 @@ class SyncManagerTest {
         val refused = b.manager.status.value
         assertEquals(SyncStatus.Phase.ATTENTION, refused.phase)
         assertTrue(refused.message!!.contains("removed", ignoreCase = true), refused.message)
+        assertEquals(SyncStatus.SignedOut.REMOVED, refused.signedOut, "the screen can say it is a sign-out, not a fault")
         assertTrue(SyncOutbox(b.db).size() > 0, "the unsent invoice waits on the device")
         assertEquals(listOf("INV-A-0001", "INV-A-0002", "INV-B-0001", "INV-B-0002"), b.numbers())
 
         // Re-pair B: disconnect (unsent change stays only here), connect again with a new code. The series is kept, and so is
         // numbering: INV-B-0002 was never sent, so the fresh snapshot lacks it and the next number is INV-B-0002 again; what
         // the server did get (INV-B-0001) is never reissued.
-        val unsent = b.manager.disconnect()
+        val unsent = b.manager.disconnect(keepChanges = false)
         assertTrue(unsent > 0)
+        assertNull(b.manager.status.value.left, "nothing is kept for the workspace")
         assertEquals(SyncStatus.Phase.OFF, b.manager.status.value.phase)
         assertEquals("B", b.db.syncDao().state()!!.series, "numbering carries on in the series after disconnecting")
         assertEquals(false, b.db.syncDao().state()!!.enabled)
@@ -239,6 +242,268 @@ class SyncManagerTest {
         a.manager.disconnect()
         assertEquals("INV-A-0003", a.sale("s-a3"))
         assertEquals(1, s.app.instance.devices(WS).count { it.revokedAt != null }, "A unpaired itself on the server")
+    }
+
+    /** A joined (A seeds, B joins, both caught up) pair on a TLS server. */
+    private suspend fun pair(): Triple<Dev, Dev, Pair<RunningServer, app.openbill.server.Instance.User>> {
+        val (s, _, owner) = startTlsServer()
+        val a = Dev("Desktop A", File(root, "a"))
+        a.open()
+        seedFirm(a.repos)
+        a.manager.connect(s.link(owner), replaceLocal = true)
+        assertEquals("INV-A-0001", a.sale("s-a1"))
+        a.manager.syncNow()
+        val b = Dev("Phone B", File(root, "b"))
+        b.open()
+        assertEquals(ConnectResult.JOINED, b.manager.connect(a.manager.invite()))
+        b.close()
+        b.open()
+        return Triple(a, b, s to owner)
+    }
+
+    @Test
+    fun reconnectingToTheSameWorkspaceSendsTheKeptChangesAndKeepsTheSeries(): Unit = runBlocking {
+        val (a, b, server) = pair()
+        val s = server.first
+        assertEquals("INV-B-0001", b.sale("s-b1"))
+        b.manager.syncNow()
+        a.manager.syncNow()
+        val safetyCopies = b.dir.resolve("kept").listFiles()!!.size
+        val deviceB = b.db.syncDao().state()!!.deviceId
+
+        // B leaves, keeping its changes, and carries on offline: invoices continue in its own series.
+        b.manager.disconnect()
+        assertNotNull(b.manager.status.value.left, "the workspace is remembered")
+        assertEquals(true, b.db.syncDao().state()!!.enabled, "recording goes on")
+        assertTrue(b.manager.isLinked())
+        assertEquals("INV-B-0002", b.sale("s-b2"))
+        assertEquals("INV-B-0003", b.sale("s-b3"))
+        b.repos.vouchers.cancel("s-a1", "Entered twice", BASE)
+        // The same invoice is cancelled on A meanwhile, and A goes on selling.
+        a.repos.vouchers.cancel("s-a1", "Wrong rate", BASE)
+        assertEquals("INV-A-0002", a.sale("s-a2"))
+        a.manager.syncNow()
+        assertEquals(1, s.app.instance.devices(WS).count { it.revokedAt != null }, "B is off the server's list while away")
+
+        // Same workspace again: nothing is replaced and the app does not restart.
+        val restarts = b.restarts
+        assertEquals(ConnectResult.RESUMED, b.manager.connect(a.manager.invite()))
+        assertEquals(restarts, b.restarts)
+        assertEquals(safetyCopies, b.dir.resolve("kept").listFiles()!!.size, "no snapshot was taken, so no safety copy")
+        assertNull(b.manager.status.value.left)
+        assertEquals(deviceB, b.db.syncDao().state()!!.deviceId)
+        assertEquals("B", b.db.syncDao().state()!!.series)
+        b.manager.syncNow()
+        assertEquals(SyncStatus.Phase.IDLE, b.manager.status.value.phase, b.manager.status.value.message)
+        assertEquals(0L, b.manager.status.value.pending)
+        // B's cancel lost to A's: it is in the review list, and B's replica shows the server's version.
+        val refused = b.manager.status.value.rejected
+        assertTrue(refused.any { it.entity == "vouchers" && it.entityId == "s-a1" }, refused.toString())
+        assertEquals(listOf("cancelled"), b.db.ids("SELECT status FROM vouchers WHERE id = 's-a1'"))
+        assertEquals("INV-B-0004", b.sale("s-b4"), "numbering continues in the series")
+        b.manager.syncNow()
+        a.manager.syncNow()
+        b.manager.syncNow()
+        assertEquals(
+            listOf("INV-A-0001", "INV-A-0002", "INV-B-0001", "INV-B-0002", "INV-B-0003", "INV-B-0004"),
+            a.numbers(), "everything B did offline reached A",
+        )
+        assertEquals(a.db.canonicalDump(BlobRefs.None), b.db.canonicalDump(BlobRefs.None), dumpDiff(a.db.canonicalDump(BlobRefs.None), b.db.canonicalDump(BlobRefs.None)))
+        assertEquals(s.app.sync.database(WS).canonicalDump(BlobRefs.None), b.db.canonicalDump(BlobRefs.None))
+        val listed = a.manager.devices().first { it.id == deviceB }
+        assertEquals("B", listed.series)
+        assertNull(listed.revokedAt, "the same device entry is active again")
+        assertEquals(2, a.manager.devices().size, "re-pairing never made a third device")
+    }
+
+    @Test
+    fun anotherWorkspaceStillJoinsFromItsSnapshotWithASafetyCopy(): Unit = runBlocking {
+        val (a, b, server) = pair()
+        val (s, owner) = server
+        assertEquals("INV-B-0001", b.sale("s-b1"))
+        b.manager.disconnect()
+        assertEquals("INV-B-0002", b.sale("s-b2"))
+
+        // A second workspace with its own data, seeded by another install.
+        s.app.instance.createWorkspace("Other Traders", owner, id = "ws-2")
+        val c = Dev("Laptop C", File(root, "c"))
+        c.open()
+        seedFirm(c.repos)
+        val toOther = { PairingLink(s.baseUrl, s.app.instance.createPairing("ws-2", owner, null).first, "ws-2", s.tls!!.fingerprint) }
+        assertEquals(ConnectResult.SEEDED, c.manager.connect(toOther(), replaceLocal = true))
+        assertEquals("INV-A-0001", c.sale("s-c1"))
+        c.manager.syncNow()
+
+        // Not the workspace B left: it asks first, and then replaces B's data after keeping a safety copy.
+        assertFailsWith<ReplaceNeededException> { b.manager.connect(toOther()) }
+        assertNotNull(b.manager.status.value.left, "a refused connect forgets nothing")
+        val copies = b.dir.resolve("kept").listFiles()!!.size
+        assertEquals(ConnectResult.JOINED, b.manager.connect(toOther(), replaceLocal = true))
+        assertNull(b.manager.status.value.left)
+        assertEquals(copies + 1, b.dir.resolve("kept").listFiles()!!.size)
+        b.close()
+        b.open()
+        assertEquals(listOf("INV-A-0001"), b.numbers(), "B now holds the other workspace's data; its offline invoices live in the safety copy")
+        assertEquals(listOf("INV-A-0001"), a.numbers())
+    }
+
+    @Test
+    fun aCopiedSignInIsCaughtAndTheDeviceKeepsItsChangesAcrossTheRepair(): Unit = runBlocking {
+        val (a, b, server) = pair()
+        val s = server.first
+        val first = b.manager.status.value.connection!!.refreshToken
+        // Two renewals later (each app start renews once), the first token is spent.
+        b.manager.syncNow()
+        b.close()
+        b.open()
+        b.manager.syncNow()
+        assertEquals(SyncStatus.Phase.IDLE, b.manager.status.value.phase, b.manager.status.value.message)
+        assertTrue(b.manager.status.value.connection!!.refreshToken != first, "the token rotated")
+        assertEquals("INV-B-0001", b.sale("s-b1"))
+
+        // Someone replays the old one.
+        val thief = syncHttpClient(s.tls!!.fingerprint)
+        val replay = assertFailsWith<SyncSignedOutException> { HttpSyncTransport(s.baseUrl, first, thief).pull(WS, 0, 1) }
+        thief.close()
+        assertTrue(replay.reused)
+        assertTrue(s.app.instance.auditTail(20).any { it[2] == "token.reuse" }, "the owner can see it in the audit log")
+
+        // The real device is told, in words, and keeps everything.
+        b.manager.syncNow()
+        val status = b.manager.status.value
+        assertEquals(SyncStatus.Phase.ATTENTION, status.phase)
+        assertEquals(SyncStatus.SignedOut.REUSED, status.signedOut)
+        assertTrue(status.message!!.contains("signed out", ignoreCase = true), status.message)
+        assertTrue(SyncOutbox(b.db).size() > 0, "the unsent invoice waits on the device")
+        b.manager.syncNow()
+        assertEquals(SyncStatus.SignedOut.REUSED, b.manager.status.value.signedOut, "it stays signed out, no retry storm")
+
+        // Disconnect (keeping the changes) and connect again with a new code: the invoice is sent, the series is kept.
+        b.manager.disconnect()
+        assertEquals(ConnectResult.RESUMED, b.manager.connect(a.manager.invite()))
+        assertNull(b.manager.status.value.signedOut)
+        b.manager.syncNow()
+        a.manager.syncNow()
+        assertEquals(SyncStatus.Phase.IDLE, b.manager.status.value.phase, b.manager.status.value.message)
+        assertEquals(listOf("INV-A-0001", "INV-B-0001"), a.numbers())
+        assertEquals("INV-B-0002", b.sale("s-b2"))
+    }
+
+    @Test
+    fun leavingSyncDropsEverythingAndUnblocksRestoreAndDelete(): Unit = runBlocking {
+        val (_, b, server) = pair()
+        val s = server.first
+        // Connected, or disconnected with changes kept: the business cannot be erased under sync.
+        assertFailsWith<app.openbill.core.domain.repository.SyncActiveException> { b.repos.firms.eraseFirm(FIRM) }
+        b.manager.disconnect()
+        assertFailsWith<app.openbill.core.domain.repository.SyncActiveException> { b.repos.firms.eraseFirm(FIRM) }
+        assertEquals("INV-B-0001", b.sale("s-b1"))
+
+        val dropped = b.manager.leave()
+        assertTrue(dropped > 0, "the unsent invoice is dropped from the outbox")
+        assertNull(b.manager.status.value.left)
+        assertEquals(false, b.manager.isLinked())
+        assertEquals(false, b.db.syncDao().state()!!.enabled)
+        assertEquals("B", b.db.syncDao().state()!!.series, "numbering still never goes back to a bare INV-0001")
+        assertEquals("INV-B-0002", b.sale("s-b2"))
+        assertEquals(1, s.app.instance.devices(WS).count { it.revokedAt != null })
+        b.repos.firms.eraseFirm(FIRM)
+        assertNull(b.repos.firms.findFirm(FIRM))
+
+        // Connected devices leave in one step too, revoking themselves on the server.
+        val a = devices.first { it.name == "Desktop A" }
+        assertTrue(a.manager.isLinked())
+        a.manager.leave()
+        assertEquals(2, s.app.instance.devices(WS).count { it.revokedAt != null })
+        assertEquals(SyncStatus.Phase.OFF, a.manager.status.value.phase)
+    }
+
+    private val png = { seed: Int, n: Int -> byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + ByteArray(n) { (it * seed).toByte() } }
+
+    @Test
+    fun picturesTravelByHashAndAMissingOneShowsNothingUntilItArrives(): Unit = runBlocking {
+        val (a, b, server) = pair()
+        val s = server.first
+        fun logos(d: Dev, name: String) = File(d.dir, "logos/$name.png")
+        val logo = png(3, 400)
+        val photo = png(5, 900)
+        val signature = png(7, 200)
+        File(a.dir, "logos").mkdirs()
+        logos(a, FIRM).writeBytes(logo)
+        logos(a, "item-item-widget").writeBytes(photo)
+        File(a.dir, "logos/$FIRM-signature.png").writeBytes(signature)
+        logos(a, "item-nobody").writeBytes(png(9, 50)) // a photo of an item this device does not have: left alone, never sent
+
+        a.manager.syncNow()
+        assertEquals(SyncStatus.Phase.IDLE, a.manager.status.value.phase, a.manager.status.value.message)
+        assertEquals(listOf("img:$FIRM", "img:$FIRM:sig", "img:item-item-widget"), a.db.ids("SELECT id FROM attachments WHERE id LIKE 'img:%' ORDER BY id"))
+        val stored = File(s.app.config.dataDir, "workspaces/$WS/attachments").listFiles()!!.map { it.name }.sorted()
+        assertEquals(listOf(sha256Hex(logo), sha256Hex(photo), sha256Hex(signature)).sorted(), stored, "stored under their own hashes")
+        assertEquals(listOf("blob:sha256:${sha256Hex(logo)}"), a.db.ids("SELECT storagePath FROM attachments WHERE id = 'img:$FIRM'"), "rows carry references, never this device's paths")
+
+        // B has no pictures yet: they arrive on its next sync, and the screens are told to redraw.
+        assertEquals(false, logos(b, FIRM).exists())
+        val tick = b.manager.mediaVersion.value
+        b.manager.syncNow()
+        assertContentEquals(logo, logos(b, FIRM).readBytes())
+        assertContentEquals(photo, logos(b, "item-item-widget").readBytes())
+        assertContentEquals(signature, File(b.dir, "logos/$FIRM-signature.png").readBytes())
+        assertTrue(b.manager.mediaVersion.value > tick)
+        assertEquals(0, b.manager.status.value.mediaWaiting)
+        assertEquals(false, logos(b, "item-nobody").exists())
+
+        // A replaced picture goes the other way, and a removed one is removed everywhere.
+        val newer = png(11, 700)
+        logos(b, FIRM).writeBytes(newer)
+        b.manager.syncNow()
+        a.manager.syncNow()
+        assertContentEquals(newer, logos(a, FIRM).readBytes())
+        logos(a, "item-item-widget").delete()
+        a.manager.syncNow()
+        b.manager.syncNow()
+        assertEquals(false, logos(b, "item-item-widget").exists())
+        assertEquals(emptyList(), b.db.ids("SELECT id FROM attachments WHERE id = 'img:item-item-widget'"))
+        assertEquals(a.db.canonicalDump(BlobRefs.None), b.db.canonicalDump(BlobRefs.None), dumpDiff(a.db.canonicalDump(BlobRefs.None), b.db.canonicalDump(BlobRefs.None)))
+
+        // The workspace loses a blob: B waits with a placeholder (no file), nothing else stops, and the next upload fills it.
+        val fresh = png(13, 500)
+        logos(a, "item-item-bolt").writeBytes(fresh)
+        a.manager.syncNow()
+        File(s.app.config.dataDir, "workspaces/$WS/attachments/${sha256Hex(fresh)}").delete()
+        b.manager.syncNow()
+        assertEquals(false, logos(b, "item-item-bolt").exists())
+        assertEquals(1, b.manager.status.value.mediaWaiting, "the screen can say a picture is on its way")
+        assertEquals(SyncStatus.Phase.IDLE, b.manager.status.value.phase)
+        a.close()
+        a.open()
+        a.manager.syncNow() // a fresh start asks the server what it lacks and sends it again
+        b.manager.syncNow()
+        assertContentEquals(fresh, logos(b, "item-item-bolt").readBytes())
+        assertEquals(0, b.manager.status.value.mediaWaiting)
+    }
+
+    @Test
+    fun aDamagedOrOversizedPictureIsNeverUsedAndNeverBlocksSync(): Unit = runBlocking {
+        val (a, b, server) = pair()
+        val s = server.first
+        val good = png(3, 400)
+        File(a.dir, "logos").mkdirs()
+        File(a.dir, "logos/$FIRM.png").writeBytes(good)
+        a.manager.syncNow()
+        // The server's copy is damaged behind its back: B refuses it, says so, and still syncs the rest.
+        File(s.app.config.dataDir, "workspaces/$WS/attachments/${sha256Hex(good)}").writeBytes(png(1, 10))
+        assertEquals("INV-B-0001", b.sale("s-b1"))
+        b.manager.syncNow()
+        assertEquals(false, File(b.dir, "logos/$FIRM.png").exists(), "bytes that do not match the hash are not used")
+        assertNotNull(b.manager.status.value.mediaProblem)
+        assertEquals(SyncStatus.Phase.IDLE, b.manager.status.value.phase, b.manager.status.value.message)
+        assertEquals(0L, b.manager.status.value.pending, "the invoice went through")
+
+        // A hostile row cannot name a file outside the picture folder.
+        assertEquals(null, MediaKey.parse("img:../../etc/passwd"))
+        assertEquals(null, MediaKey.parse("img:a/b"))
+        assertEquals(MediaKey("firm-1", true), MediaKey.parse("img:firm-1:sig"))
+        a.manager.syncNow()
     }
 
     @Test

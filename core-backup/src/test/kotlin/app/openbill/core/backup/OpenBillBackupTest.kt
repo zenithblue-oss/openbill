@@ -84,6 +84,35 @@ class OpenBillBackupTest {
     }
 
     @Test
+    fun restoreIsRefusedWhileTheDeviceIsSyncedAndLeavesItsDataAlone() {
+        val zip = File(root, "out/a.openbill.zip")
+        OpenBillBackup.create(location(File(root, "a"), "Alpha", version = 20), zip, "1.0")
+        val live = location(File(root, "b"), "Beta", version = 20)
+        fun setSync(enabled: Int?) = BundledSQLiteDriver().open(live.databaseFile.path).use { c ->
+            c.execSQL("CREATE TABLE IF NOT EXISTS sync_state (id INTEGER PRIMARY KEY, deviceId TEXT NOT NULL, enabled INTEGER NOT NULL)")
+            c.execSQL("DELETE FROM sync_state")
+            if (enabled != null) c.execSQL("INSERT INTO sync_state VALUES (1, 'device-b', $enabled)")
+        }
+        assertEquals(false, OpenBillBackup.syncActive(live.databaseFile), "a pre-sync file is standalone")
+        setSync(1)
+        assertTrue(OpenBillBackup.syncActive(live.databaseFile))
+        val refused = assertFailsWith<BackupException> { OpenBillBackup.restore(zip, live, 20) }
+        assertEquals(BackupFailure.SYNC_ACTIVE, refused.kind)
+        assertTrue("sync server" in refused.message.orEmpty(), refused.message)
+        assertEquals("Beta", firmName(live.databaseFile), "nothing was touched")
+        assertTrue(File(root, "b/logos/f1.png").readText().endsWith("Beta"))
+        assertEquals(emptyList(), File(root, "b").listFiles()!!.filter { it.name.startsWith("restore-safety") || it.name.startsWith(".restore-") })
+
+        // Disconnected with changes kept (the flag stays on) is still guarded; off, or explicitly allowed, it restores.
+        setSync(0)
+        assertEquals(false, OpenBillBackup.syncActive(live.databaseFile))
+        setSync(1)
+        OpenBillBackup.restore(zip, live, 20, allowSynced = true)
+        assertEquals("Alpha", firmName(live.databaseFile))
+        BundledSQLiteDriver().open(live.databaseFile.path).use { c -> assertEquals(0L, c.longQuery("SELECT COUNT(*) FROM firms WHERE name = 'Beta'")) }
+    }
+
+    @Test
     fun encryptedArchiveNeedsItsPasswordToVerifyAndRestore() {
         val a = location(File(root, "a"), "Alpha")
         val zip = File(root, "out/a.openbill.zip")
@@ -147,10 +176,12 @@ class OpenBillBackupTest {
             }
         }
         val b = location(File(root, "b"), "Beta")
-        val before = File(root, "b").walkTopDown().filter { it.isFile }.associate { it.path to it.readBytes() }
+        // SQLite's empty -wal and -shm sidecars, made by merely looking at the database (the sync guard), are not data.
+        fun files() = File(root, "b").walkTopDown().filter { it.isFile && !it.name.endsWith("-shm") && !(it.name.endsWith("-wal") && it.length() == 0L) }.associate { it.path to it.readBytes() }
+        val before = files()
         val e = assertFailsWith<BackupException> { OpenBillBackup.restore(bad, b, 5) }
         assertEquals(BackupFailure.INTEGRITY, e.kind)
-        val after = File(root, "b").walkTopDown().filter { it.isFile }.associate { it.path to it.readBytes() }
+        val after = files()
         assertEquals(before.keys, after.keys)
         before.forEach { (k, v) -> assertContentEquals(v, after[k]) }
     }

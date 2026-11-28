@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.openbill.core.sync.ConnectResult
+import app.openbill.core.sync.LeftWorkspace
 import app.openbill.core.sync.PairingLink
 import app.openbill.core.sync.RejectedOp
 import app.openbill.core.sync.ReplaceNeededException
@@ -99,6 +100,7 @@ fun SyncServerScreen(container: AppContainer, onBack: () -> Unit) {
                                 "Every device keeps a full copy and works offline; changes are exchanged when they can reach the server.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        status.left?.let { LeftCard(sync, it, status.pending) }
                         ConnectForm(container, sync) { joined = it }
                     } else {
                         ConnectedSection(container, sync, status)
@@ -161,9 +163,14 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
                 when (result) {
                     ConnectResult.SEEDED -> messages?.show("Connected. This device's data is now on the server.")
                     ConnectResult.JOINED -> onJoined(sync.status.value.connection?.workspaceName ?: "the server")
+                    ConnectResult.RESUMED -> {
+                        messages?.show("Connected again. Changes made while disconnected are being sent.")
+                        sync.syncNow()
+                    }
                 }
             } catch (e: ReplaceNeededException) {
-                confirmReplace = true
+                // A used-up code cannot be confirmed: say so; the next Connect asks the same question with a new code.
+                if (e.codeSpent) error = e.message else confirmReplace = true
             } catch (e: Exception) {
                 error = e.message ?: "Could not connect"
             } finally {
@@ -238,12 +245,14 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
     }
 
     if (confirmReplace) {
+        val left = sync.status.collectAsState().value.left
         AlertDialog(
             onDismissRequest = { confirmReplace = false },
             title = { Text("Connect this device?") },
             text = {
                 Text(
-                    "If the server is empty, this device's businesses are uploaded to it. If the server already holds data, " +
+                    (if (left != null) "If this code is for ${left.workspaceName}, the workspace this device left, nothing is replaced: its kept changes are sent and numbering carries on in series ${left.series}.\n\nOtherwise: " else "") +
+                        "If the server is empty, this device's businesses are uploaded to it. If the server already holds data, " +
                         "that data replaces what is on this device; the current data is kept as a safety copy on this device first.",
                 )
             },
@@ -301,11 +310,27 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
             StatusLine(status, container.timeZone)
             if (status.phase == SyncStatus.Phase.ATTENTION) {
                 Text(
-                    "To continue, disconnect this device and connect it again with a new code from the owner. Everything here stays as it is.",
+                    when (status.signedOut) {
+                        SyncStatus.SignedOut.REUSED ->
+                            "Signed out for safety: this device's sign-in was used twice, which means a copy of it may exist somewhere else. " +
+                                "Nothing was lost: its data and unsent changes are still here. Disconnect it (keeping the changes), then connect again with a new code from the owner; the changes are sent then."
+                        SyncStatus.SignedOut.REMOVED ->
+                            "Signed out: the owner removed this device from the server. Its data and unsent changes are still here. " +
+                                "Disconnect it (keeping the changes), then connect again with a new code from the owner; the changes are sent then."
+                        null -> "To continue, disconnect this device and connect it again with a new code from the owner. Everything here stays as it is."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status.signedOut != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (status.mediaWaiting > 0) {
+                Text(
+                    "${status.mediaWaiting} picture(s) (logos, signatures, item photos) are still being sent or fetched; a placeholder shows until they arrive.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            status.mediaProblem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FilledTonalButton(onClick = { scope.launch { sync.syncNow() } }, enabled = status.phase != SyncStatus.Phase.SYNCING) {
                     Text(if (status.phase == SyncStatus.Phase.SYNCING) "Syncing…" else "Sync now")
@@ -357,7 +382,7 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (d.revokedAt == null) TextButton(onClick = { removing = d }) { Text(if (mine) "Disconnect" else "Remove") }
+                if (d.revokedAt == null) TextButton(onClick = { if (mine) confirmDisconnect = true else removing = d }) { Text(if (mine) "Disconnect" else "Remove") }
             }
         }
     }
@@ -367,15 +392,11 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
 
     if (inviting) InviteDialog(container, sync) { inviting = false }
     removing?.let { d ->
-        val mine = d.id == connection.deviceId
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text(if (mine) "Disconnect this device?" else "Remove ${d.name}?") },
+            title = { Text("Remove ${d.name}?") },
             text = {
-                Text(
-                    if (mine) "Everything stays on this device. It stops syncing until it is connected again."
-                    else "${d.name} is signed out of the server at once and stops syncing. Its own copy of the data stays on it; changes it has not sent yet are not lost, but cannot be sent until it is paired again.",
-                )
+                Text("${d.name} is signed out of the server at once and stops syncing. Its own copy of the data stays on it; changes it has not sent yet are not lost, but cannot be sent until it is paired again.")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -383,28 +404,80 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
                     scope.launch {
                         runCatching { sync.revoke(d.id) }.onFailure { messages?.show(it.message ?: "Could not remove the device") }.onSuccess { reload++ }
                     }
-                }) { Text(if (mine) "Disconnect" else "Remove") }
+                }) { Text("Remove") }
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
         )
     }
     if (confirmDisconnect) {
+        var keepChanges by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { confirmDisconnect = false },
             title = { Text("Disconnect this device?") },
             text = {
-                Text(
-                    "All data stays on this device and it works on its own again. Numbering carries on from where it stands, so no number is repeated." +
-                        if (status.pending > 0) " ${status.pending} unsent ${if (status.pending == 1L) "change stays" else "changes stay"} only here." else "",
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text("All data stays on this device and it works on its own again. Numbering carries on from where it stands, so no number is repeated.")
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(keepChanges, role = Role.Switch, onValueChange = { keepChanges = it }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        Text(
+                            "Keep my changes for ${connection.workspaceName}: ones not sent yet, and new ones made while disconnected, are sent when this device connects to it again",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Switch(checked = keepChanges, onCheckedChange = null)
+                    }
+                    Text(
+                        if (keepChanges) "Connecting to another workspace later replaces this device's data with it (a safety copy is kept) and drops these changes."
+                        else "These changes stay in this device's data but are never sent. Connecting later starts from the server's data" +
+                            (if (status.pending > 0) " (${status.pending} unsent ${if (status.pending == 1L) "change" else "changes"} now)." else "."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDisconnect = false
-                    scope.launch { sync.disconnect(); messages?.show("Disconnected. Your data stays on this device.") }
+                    scope.launch { sync.disconnect(keepChanges); messages?.show("Disconnected. Your data stays on this device.") }
                 }) { Text("Disconnect") }
             },
             dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** A device that left its workspace keeping its changes: what is kept, and the way to forget it. */
+@Composable
+private fun LeftCard(sync: SyncManager, left: LeftWorkspace, pending: Long) {
+    val scope = rememberCoroutineScope()
+    val messages = LocalAppMessages.current
+    var confirm by remember { mutableStateOf(false) }
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text("Disconnected from ${left.workspaceName}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                (if (pending > 0) "$pending change(s) are kept and will be sent when you connect to ${left.workspaceName} again. " else "") +
+                    "This device keeps numbering in series ${left.series}. Ask the owner for a new code to connect again.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = { confirm = true }) { Text("Forget ${left.workspaceName}") }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Forget ${left.workspaceName}?") },
+            text = { Text("Changes not sent yet stay in this device's data but are never sent, and connecting later starts from the server's data.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    scope.launch { sync.leave(); messages?.show("This device no longer remembers ${left.workspaceName}.") }
+                }) { Text("Forget") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
         )
     }
 }

@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** Why a backup operation failed; the CLI maps each kind to an exit code (docs/11-cli.md). */
-enum class BackupFailure { INVALID, INTEGRITY, SCHEMA_TOO_NEW, NO_SPACE }
+enum class BackupFailure { INVALID, INTEGRITY, SCHEMA_TOO_NEW, NO_SPACE, SYNC_ACTIVE }
 
 class BackupException(val kind: BackupFailure, message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -238,7 +238,9 @@ object OpenBillBackup {
         now: Instant = Instant.now(),
         password: CharArray? = null,
         onProgress: BackupProgress = NO_PROGRESS,
+        allowSynced: Boolean = false,
     ): File {
+        requireNotSynced(target, allowSynced)
         val dataDir = target.databaseFile.absoluteFile.parentFile.apply { mkdirs() }
         val needed = archive.length() * 3
         if (dataDir.usableSpace in 1 until needed) throw BackupException(BackupFailure.NO_SPACE, "Not enough free space to restore")
@@ -246,9 +248,31 @@ object OpenBillBackup {
         try {
             val prepared = extract(archive, staging, currentSchemaVersion, password, onProgress)
             onProgress("Replacing data", 0, null)
-            return commit(prepared, target, now)
+            return commit(prepared, target, now, allowSynced)
         } finally {
             staging.deleteRecursively()
+        }
+    }
+
+    /**
+     * True when the database file at [db] records changes for a sync server (docs/10-server.md 6.2.1): it is
+     * connected, or disconnected with changes it still keeps. False for a standalone, new or pre-sync file.
+     */
+    fun syncActive(db: File): Boolean = db.isFile &&
+        runCatching { readOnly(db) { c -> c.longQuery("SELECT COALESCE((SELECT enabled FROM sync_state WHERE id = 1), 0)") == 1L } }.getOrDefault(false)
+
+    /**
+     * A restore replaces the data under a device that sync knows by its identity and cursor: restoring over
+     * it would fork its history from the workspace's. The caller must leave sync first (the app does:
+     * `SyncManager.leave`), or pass [allowSynced] to restore as a standalone copy and leave the server's
+     * device entry to be removed by its owner. The restored database never carries the identity (6.2.1).
+     */
+    private fun requireNotSynced(target: DataLocation, allowSynced: Boolean) {
+        if (!allowSynced && syncActive(target.databaseFile)) {
+            throw BackupException(
+                BackupFailure.SYNC_ACTIVE,
+                "This device is synced with a server. Restoring a backup replaces its data, so disconnect it from the sync server first (Settings > Sync server).",
+            )
         }
     }
 
@@ -257,7 +281,8 @@ object OpenBillBackup {
      * move to `restore-safety-<timestamp>/` next to the database, kept until the user deletes it;
      * on any failure every move is undone. [prepared] must be on the same file system.
      */
-    fun commit(prepared: PreparedRestore, target: DataLocation, now: Instant = Instant.now()): File {
+    fun commit(prepared: PreparedRestore, target: DataLocation, now: Instant = Instant.now(), allowSynced: Boolean = false): File {
+        requireNotSynced(target, allowSynced)
         resetSync(prepared.databaseFile)
         val db = target.databaseFile.absoluteFile
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(now)

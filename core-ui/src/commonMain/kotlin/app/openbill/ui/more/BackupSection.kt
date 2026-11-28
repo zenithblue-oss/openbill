@@ -23,6 +23,7 @@ import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -148,6 +149,9 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
     }
 
     pending?.let { summary ->
+        // A restore replaces the data under this device's sync identity: it cannot stay connected (docs/10-server.md 6.6).
+        var synced by remember(summary) { mutableStateOf(false) }
+        LaunchedEffect(summary) { synced = runCatching { container?.sync?.isLinked() }.getOrNull() == true }
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text("Restore this backup?") },
@@ -156,14 +160,24 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
                     "Business: ${summary.firms.joinToString().ifBlank { "none" }}\n" +
                         "Created: ${summary.createdAt.take(19).replace('T', ' ')} UTC (OpenBill ${summary.appVersion})\n" +
                         "Invoices and vouchers: ${summary.counts["vouchers"] ?: 0}, parties: ${summary.counts["parties"] ?: 0}, items: ${summary.counts["items"] ?: 0}\n\n" +
-                        "All data on this device will be replaced. A safety copy of the current data is kept. OpenBill restarts afterwards.",
+                        "All data on this device will be replaced. A safety copy of the current data is kept. OpenBill restarts afterwards." +
+                        if (synced) {
+                            "\n\nThis device is synced with a server. A backup cannot be merged with the server's copy, so this device is disconnected from the server first " +
+                                "and changes it has not sent yet are not sent. Afterwards it works on its own; connecting again later replaces the restored data with the server's (a safety copy is kept)."
+                        } else {
+                            ""
+                        },
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     pending = null
-                    run { service.restore(summary, onProgress); null }
-                }) { Text("Replace data") }
+                    run {
+                        if (synced) container?.sync?.leave()
+                        service.restore(summary, onProgress)
+                        null
+                    }
+                }) { Text(if (synced) "Disconnect and replace data" else "Replace data") }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
         )
@@ -181,13 +195,16 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
  * save dialog cancels the deletion), then the business is removed from the app.
  */
 @Composable
-fun DeleteFirmItem(firmName: String, listColors: ListItemColors, delete: suspend () -> Unit) {
+fun DeleteFirmItem(firmName: String, listColors: ListItemColors, sync: app.openbill.core.sync.SyncManager? = null, delete: suspend () -> Unit) {
     val service = LocalBackupService.current ?: return
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
     var open by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // Erasing a business here would leave it standing on the server and the other devices: the device leaves sync first.
+    var synced by remember { mutableStateOf(false) }
+    LaunchedEffect(open) { if (open) synced = runCatching { sync?.isLinked() }.getOrNull() == true }
     ListItem(
         headlineContent = { Text("Delete this business") },
         supportingContent = { Text("Backs up all data first, then permanently erases $firmName from this device") },
@@ -202,6 +219,14 @@ fun DeleteFirmItem(firmName: String, listColors: ListItemColors, delete: suspend
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("You will be asked where to save a backup first. Type the business name to confirm.")
+                if (synced) {
+                    Text(
+                        "This device is synced with a server. The deletion would stay on this device only, so the device is disconnected from the server first " +
+                            "(changes it has not sent yet are not sent). The business stays on the server and on the other devices; this device can join again later.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 FormField("Business name", typed, { typed = it })
             }
         },
@@ -210,7 +235,7 @@ fun DeleteFirmItem(firmName: String, listColors: ListItemColors, delete: suspend
                 busy = true
                 scope.launch {
                     val msg = runCatching {
-                        if (service.createBackup() == null) "Backup cancelled; nothing was deleted" else { delete(); null }
+                        if (service.createBackup() == null) "Backup cancelled; nothing was deleted" else { if (synced) sync?.leave(); delete(); null }
                     }.getOrElse { "Nothing was deleted: ${it.message}" }
                     busy = false
                     open = false
