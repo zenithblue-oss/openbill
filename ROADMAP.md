@@ -2,7 +2,7 @@
 
 This roadmap covers the Android app, the Windows/Linux desktop apps, the `openbill` CLI,
 and the optional self-hosted OpenBill Server. Phases 1-6 shipped as 1.0
-(current release 1.0.1). Dates are deliberately omitted; scope and exit criteria are more
+(current release 1.1.0). Dates are deliberately omitted; scope and exit criteria are more
 useful than optimistic estimates.
 
 ## Product principles

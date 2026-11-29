@@ -55,7 +55,7 @@ android {
         applicationId = "com.zenithblue.openbill"
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
-        versionCode = 8
+        versionCode = 9
         versionName = providers.gradleProperty("openbill.version").get()
     }
 

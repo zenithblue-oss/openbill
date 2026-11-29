@@ -3,6 +3,88 @@
 All notable changes to OpenBill. Versions follow the git tags; release notes live in
 [docs/releases](docs/releases).
 
+## 1.1.0 - 2026-11-29
+
+Big feature release: staff users, point of sale, orders, reports, a full command-line client and
+the optional OpenBill Server for syncing and backing up your devices. Database schema version 20;
+the app migrates your data on first start (an automatic backup is made first).
+
+New features:
+
+- Staff users: local users with PINs and roles (owner, manager, cashier). Roles are enforced
+  everywhere, the activity log shows who did what, and reports can be filtered by user.
+- Point of sale: a counter billing screen with held bills, split payments (cash, UPI, card),
+  keyboard shortcuts, stock on hand and a receipt.
+- Sales and purchase orders (with short-close), quotations and challans, and recurring invoices
+  with per-schedule copy from the original or the latest invoice.
+- Foreign-currency export and SEZ invoices with rupee GST, ledger and returns; exchange gain or
+  loss settlement; party default currency; settlement discount on payments.
+- Reports: day summary, GSTR-2 working, batch expiry and a CA pack; share or email several
+  reports at once or as a ZIP.
+- Parties: credit limit and terms (warn or block), party groups, special rates, offline GSTIN
+  and PAN checks, vCard and Android contact import.
+- Items: photos, categories, bulk edit, custom fields, reorder quantity, near-expiry card, and
+  opening stock, godown, batch and expiry columns in CSV import. Imports also map column names
+  from other billing software and spreadsheets.
+- Invoices: reverse charge, transport, e-way bill, PO, free quantity and extra document details,
+  all printed on the PDF. Price-change prompt and filing warnings.
+- Send invoices by SMS or email with the PDF, amount due and a UPI payment link.
+- Hindi invoice labels with an embedded Devanagari font, and label-printer roll sizes.
+- Getting-started checklist, notifications inbox (low stock, near expiry, overdue, backups,
+  recurring) and openbill:// deep links.
+- Modules screen to hide POS, quotations, orders and recurring invoices per business.
+- Offline help centre, contact support link and a diagnostics export you can preview first.
+- Export all attachments of a business as one ZIP with an index.
+
+Server and sync (optional):
+
+- OpenBill Server: your own sync and backup hub on a local or hosted address. Run it from a JAR,
+  a tarball with its own runtime, Docker and Compose with Caddy, or the install script.
+- Settings > Sync server: connect by link, QR code, or URL and code; add another device; device
+  list with revoke; status and refused-change review; disconnect.
+- Devices work offline and sync in the background. Each device has its own invoice number series.
+  Reconnecting resumes where you left off; pictures sync too.
+- Restore and delete are guarded while a business is synced, so one device cannot wipe the others.
+- Scheduled, verified server backups with offline restore. Download the server's backup in the
+  app and restore it as a standalone business, or export it for standalone use.
+- Security: one-time pairing codes, rotating device tokens with reuse detection, pinned TLS and
+  throttling of wrong codes. Expired rows are swept daily. See docs/server-setup.md.
+
+Command line (openbill):
+
+- Sign in as a user (PIN from stdin, environment or a hidden prompt; never on the command line).
+  Users list, add, role and deactivate sit behind the owner PIN.
+- New commands: search, orders, recurring, held bills, payments with discount and exchange
+  settlement, party and item updates, price lists, categories, restore and recycle bin, database
+  and backup inspection, and attachment export.
+- Release packages: Linux tar.gz, Windows zip and a .deb (unsigned).
+
+Improvements:
+
+- One app version for Android, desktop and the CLI.
+- PINs can be 4 to 8 digits; owners can let managers change business settings.
+- Attachment ZIPs are streamed one file at a time, so there is no size limit, and failed writes
+  leave no partial file. Folder names are the same in the app and the CLI.
+- Invoice numbers are checked against the 16-character GST limit.
+- Debug builds of the Android app install beside the release app.
+- Optional dates can be cleared with an accessible clear button.
+
+Fixes:
+
+- Devanagari text in PDFs now renders correctly on desktop (for example the reph and i-matra).
+- Settlement discount no longer crashes on a fully allocated invoice.
+- POS bill and payments are saved together; POS moved under the sales menu.
+- Overdue outstanding is measured as of today or the period end, whichever is earlier.
+- Party statement closing balance label, and rupee grouping in several error messages.
+- Recurring schedules never rewind their counters when a stale copy is saved.
+- Removed an unused background service on Android.
+- A device whose data was replaced no longer deletes pictures for everyone.
+
+Docs:
+
+- Server setup guide, backup and restore how-to, privacy policy mention of the optional server,
+  CLI guide for every new command, and updated feature inventory and roadmap.
+
 ## 1.0.1 - 2026-10-27
 
 Update notice and What's new; see [docs/releases/v1.0.1.md](docs/releases/v1.0.1.md).

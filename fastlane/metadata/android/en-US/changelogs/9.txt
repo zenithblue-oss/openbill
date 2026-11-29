@@ -1,0 +1,3 @@
+New: staff users with roles, point of sale with held bills, orders and recurring invoices, foreign-currency invoices, more reports, Hindi invoices.
+New: optional OpenBill Server to sync devices and keep verified backups; connect by QR or link in Settings.
+Also: a full command-line client, SMS/email invoices with UPI link, item photos, offline help, many fixes.

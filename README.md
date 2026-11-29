@@ -13,7 +13,7 @@ and Linux from one Kotlin codebase.
 
 ## Download
 
-Latest: [v1.0.1](https://github.com/zenithblue-oss/openbill/releases/latest) (all
+Latest: [v1.1.0](https://github.com/zenithblue-oss/openbill/releases/latest) (all
 files are listed with `SHA256SUMS`).
 
 | Platform | File | Notes |
