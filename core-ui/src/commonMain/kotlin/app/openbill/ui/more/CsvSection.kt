@@ -45,6 +45,48 @@ import app.openbill.ui.components.SectionHeader
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.csv_something_went_wrong
+import app.openbill.ui.res.csv_checking_rows
+import app.openbill.ui.res.csv_import_and_export
+import app.openbill.ui.res.csv_import_contacts_vcard
+import app.openbill.ui.res.csv_import_from_csv
+import app.openbill.ui.res.csv_import_contacts_supporting
+import app.openbill.ui.res.csv_import_parties_supporting
+import app.openbill.ui.res.csv_import_items_supporting
+import app.openbill.ui.res.csv_save_csv_templates
+import app.openbill.ui.res.csv_save_csv_templates_supporting
+import app.openbill.ui.res.csv_export_csv
+import app.openbill.ui.res.csv_export_csv_supporting
+import app.openbill.ui.res.csv_export_attachments
+import app.openbill.ui.res.csv_export_attachments_supporting
+import app.openbill.ui.res.csv_collecting_attachments
+import app.openbill.ui.res.csv_no_attachments_in
+import app.openbill.ui.res.csv_writing_zip
+import app.openbill.ui.res.csv_recycle_bin_count
+import app.openbill.ui.res.csv_recycle_bin_supporting
+import app.openbill.ui.res.csv_recycle_bin
+import app.openbill.ui.res.csv_empty
+import app.openbill.ui.res.csv_draft_headline
+import app.openbill.ui.res.csv_dated
+import app.openbill.ui.res.csv_draft_restored
+import app.openbill.ui.res.csv_restore
+import app.openbill.ui.res.csv_close
+import app.openbill.ui.res.csv_import_confirm_title
+import app.openbill.ui.res.csv_nothing_imported
+import app.openbill.ui.res.csv_rows_checked_summary
+import app.openbill.ui.res.csv_skipped_already_party
+import app.openbill.ui.res.csv_with_opening_stock
+import app.openbill.ui.res.csv_row_error
+import app.openbill.ui.res.csv_and_n_more
+import app.openbill.ui.res.csv_fix_rows_and_import_again
+import app.openbill.ui.res.csv_importing_entity
+import app.openbill.ui.res.csv_imported_count_entity
+import app.openbill.ui.res.csv_import
+import app.openbill.ui.res.csv_cancel
+import app.openbill.ui.res.csv_csv_import
 
 /** Imported items' opening stock as one posted "Opening stock" adjustment dated today (inside the import transaction). */
 private suspend fun postOpenings(container: AppContainer, firmId: String, items: List<Item>, openings: Map<String, app.openbill.core.domain.csv.OpeningStock>) {
@@ -75,7 +117,7 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
     fun run(block: suspend () -> String?) {
         busy = true
         scope.launch {
-            val msg = runCatching { block() }.getOrElse { it.message ?: "Something went wrong" }
+            val msg = runCatching { block() }.getOrElse { it.message ?: getString(Res.string.csv_something_went_wrong) }
             busy = false
             progress = null
             msg?.let { messages?.show(it) }
@@ -84,7 +126,7 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
 
     fun import(entity: String) = run {
         val text = container.platform.openTextFile() ?: return@run null
-        progress = Progress("Checking rows")
+        progress = Progress(getString(Res.string.csv_checking_rows))
         preview = entity to withContext(Dispatchers.Default) {
             if (entity == "parties") MasterCsv.parties(text, firmId, container::newId, container.now())
             else if (entity == "contacts") MasterCsv.contacts(text, firmId, repos.parties.observeParties(firmId).first().filter { it.deletedAt == null }, container::newId, container.now())
@@ -102,15 +144,15 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         can(if (it == "items") app.openbill.core.domain.model.Permission.MANAGE_MASTERS else app.openbill.core.domain.model.Permission.EDIT_PARTIES)
     }
     val canExport = can(app.openbill.core.domain.model.Permission.EXPORT)
-    if (imports.isNotEmpty() || canExport) SectionHeader("Import and export")
+    if (imports.isNotEmpty() || canExport) SectionHeader(stringResource(Res.string.csv_import_and_export))
     imports.forEach { entity ->
         ListItem(
-            headlineContent = { Text(if (entity == "contacts") "Import contacts (vCard)" else "Import $entity from CSV") },
+            headlineContent = { Text(if (entity == "contacts") stringResource(Res.string.csv_import_contacts_vcard) else stringResource(Res.string.csv_import_from_csv, entity)) },
             supportingContent = {
                 Text(
-                    if (entity == "contacts") "A .vcf file exported from your phone or address book; new contacts become customers, ones already here are skipped"
-                    else if (entity == "parties") "Header: ${MasterCsv.PARTY_COLUMNS.joinToString(", ")}; optional ${MasterCsv.PARTY_OPENING_COLUMNS.joinToString(", ")}. Exports from other billing software or Excel (saved as CSV) are matched by column name"
-                    else "Header: ${MasterCsv.ITEM_COLUMNS.joinToString(", ")}; optional opening stock: ${MasterCsv.OPENING_COLUMNS.joinToString(", ")} (expiry as YYYY-MM-DD). Other software's column names such as Item Name, HSN Code, GST % are recognised",
+                    if (entity == "contacts") stringResource(Res.string.csv_import_contacts_supporting)
+                    else if (entity == "parties") stringResource(Res.string.csv_import_parties_supporting, MasterCsv.PARTY_COLUMNS.joinToString(", "), MasterCsv.PARTY_OPENING_COLUMNS.joinToString(", "))
+                    else stringResource(Res.string.csv_import_items_supporting, MasterCsv.ITEM_COLUMNS.joinToString(", "), MasterCsv.OPENING_COLUMNS.joinToString(", ")),
                 )
             },
             leadingContent = { Icon(Icons.Outlined.AddCircle, contentDescription = null) },
@@ -119,8 +161,8 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         )
     }
     if (imports.any { it != "contacts" }) ListItem(
-        headlineContent = { Text("Save CSV templates") },
-        supportingContent = { Text("Empty party and item sheets with every column and an example row, to fill in a spreadsheet and import") },
+        headlineContent = { Text(stringResource(Res.string.csv_save_csv_templates)) },
+        supportingContent = { Text(stringResource(Res.string.csv_save_csv_templates_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
         colors = listColors,
         modifier = Modifier.clickable(enabled = !busy, role = Role.Button) {
@@ -133,8 +175,8 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         },
     )
     if (canExport) ListItem(
-        headlineContent = { Text("Export CSV") },
-        supportingContent = { Text("Parties, items and sales invoices, for your accountant or another app") },
+        headlineContent = { Text(stringResource(Res.string.csv_export_csv)) },
+        supportingContent = { Text(stringResource(Res.string.csv_export_csv_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
         colors = listColors,
         modifier = Modifier.clickable(enabled = !busy, role = Role.Button) {
@@ -154,22 +196,22 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         },
     )
     if (canExport && container.platform.supportsAttachments) ListItem(
-        headlineContent = { Text("Export attachments") },
-        supportingContent = { Text("Every file attached to this business's documents and parties as one ZIP, with an index.csv of what each file belongs to") },
+        headlineContent = { Text(stringResource(Res.string.csv_export_attachments)) },
+        supportingContent = { Text(stringResource(Res.string.csv_export_attachments_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
         colors = listColors,
         modifier = Modifier.clickable(enabled = !busy, role = Role.Button) {
             run {
-                progress = Progress("Collecting attachments")
+                progress = Progress(getString(Res.string.csv_collecting_attachments))
                 val owners = attachmentOwners(
                     repos.vouchers.observeVouchers(firmId, LocalDate(2000, 1, 1), LocalDate(2099, 12, 31)).first(),
                     repos.parties.observeParties(firmId).first(),
                 )
                 val files = owners.associate { o -> o.id to container.platform.attachments(o.id) }.filterValues { it.isNotEmpty() }
-                if (files.isEmpty()) return@run "No attachments in ${session.firm.name}"
+                if (files.isEmpty()) return@run getString(Res.string.csv_no_attachments_in, session.firm.name)
                 // Streamed into the chosen file one attachment at a time: no size cap from memory.
                 container.platform.saveStream("attachments-${container.today()}.zip") { sink ->
-                    progress = Progress("Writing ZIP")
+                    progress = Progress(getString(Res.string.csv_writing_zip))
                     val zip = app.openbill.core.domain.report.ZipWriter.Stream(sink)
                     attachmentExport(owners, files, { id, name -> container.platform.attachmentBytes(id, name) }, zip::add)
                     zip.finish()
@@ -181,8 +223,8 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
     val bin by remember(firmId) { repos.vouchers.observeRecycleBin(firmId) }.collectAsState(initial = emptyList())
     var binOpen by remember { mutableStateOf(false) }
     if (can(app.openbill.core.domain.model.Permission.CREATE_VOUCHERS)) ListItem(
-        headlineContent = { Text("Recycle bin (${bin.size})") },
-        supportingContent = { Text("Deleted drafts; restore them to keep working") },
+        headlineContent = { Text(stringResource(Res.string.csv_recycle_bin_count, bin.size)) },
+        supportingContent = { Text(stringResource(Res.string.csv_recycle_bin_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null) },
         colors = listColors,
         modifier = Modifier.clickable(enabled = bin.isNotEmpty(), role = Role.Button) { binOpen = true },
@@ -190,22 +232,22 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
     if (binOpen) {
         AlertDialog(
             onDismissRequest = { binOpen = false },
-            title = { Text("Recycle bin") },
+            title = { Text(stringResource(Res.string.csv_recycle_bin)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (bin.isEmpty()) Text("Empty")
+                    if (bin.isEmpty()) Text(stringResource(Res.string.csv_empty))
                     bin.forEach { v ->
                         ListItem(
-                            headlineContent = { Text("${docLabels(v.type).title} draft · ${Fmt.inr(v.total)}") },
-                            supportingContent = { Text("Dated ${Fmt.date(v.date)}") },
+                            headlineContent = { Text(stringResource(Res.string.csv_draft_headline, docLabels(v.type).title, Fmt.inr(v.total))) },
+                            supportingContent = { Text(stringResource(Res.string.csv_dated, Fmt.date(v.date))) },
                             trailingContent = {
-                                TextButton(onClick = { run { repos.vouchers.restoreDraft(v.id, container.now()); "Draft restored" } }) { Text("Restore") }
+                                TextButton(onClick = { run { repos.vouchers.restoreDraft(v.id, container.now()); getString(Res.string.csv_draft_restored) } }) { Text(stringResource(Res.string.csv_restore)) }
                             },
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { binOpen = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { binOpen = false }) { Text(stringResource(Res.string.csv_close)) } },
         )
     }
 
@@ -213,21 +255,21 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         val ok = result.errors.isEmpty() && result.valid.isNotEmpty()
         AlertDialog(
             onDismissRequest = { preview = null },
-            title = { Text(if (ok) "Import ${result.valid.size} $entity?" else "Nothing imported") },
+            title = { Text(if (ok) stringResource(Res.string.csv_import_confirm_title, result.valid.size, entity) else stringResource(Res.string.csv_nothing_imported)) },
             text = {
                 Text(
                     buildString {
-                        append("${result.rows} rows checked: ${result.valid.size} valid, ${result.errors.size} with errors.")
-                        if (result.skipped > 0) append("\n${result.skipped} skipped: already a party with that phone or name.")
-                        if (ok && result.openings.isNotEmpty()) append("\n${result.openings.size} with opening stock, posted as one stock adjustment dated today.")
-                        result.errors.take(8).forEach { (row, msg) -> append("\nRow $row: $msg") }
-                        if (result.errors.size > 8) append("\n…and ${result.errors.size - 8} more")
+                        append(stringResource(Res.string.csv_rows_checked_summary, result.rows, result.valid.size, result.errors.size))
+                        if (result.skipped > 0) append("\n" + stringResource(Res.string.csv_skipped_already_party, result.skipped))
+                        if (ok && result.openings.isNotEmpty()) append("\n" + stringResource(Res.string.csv_with_opening_stock, result.openings.size))
+                        result.errors.take(8).forEach { (row, msg) -> append("\n" + stringResource(Res.string.csv_row_error, row, msg)) }
+                        if (result.errors.size > 8) append("\n" + stringResource(Res.string.csv_and_n_more, result.errors.size - 8))
                         if (ok) {
                             append("\n\n")
                             append(result.valid.take(5).joinToString { (it as? Party)?.name ?: (it as Item).name })
                             if (result.valid.size > 5) append(", …")
                         } else if (result.errors.isNotEmpty()) {
-                            append("\n\nFix these rows and import the file again; no row is imported until all are valid.")
+                            append("\n\n" + stringResource(Res.string.csv_fix_rows_and_import_again))
                         }
                     },
                 )
@@ -238,26 +280,26 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
                         preview = null
                         run {
                             val total = result.valid.size.toLong()
-                            progress = Progress("Importing $entity", 0, total)
+                            progress = Progress(getString(Res.string.csv_importing_entity, entity), 0, total)
                             withContext(Dispatchers.Default) {
                                 repos.transaction {
                                     result.valid.forEachIndexed { i, it ->
                                         if (it is Party) repos.parties.saveParty(it) else repos.catalog.saveItem(it as Item)
-                                        if (i % 200 == 199 || i + 1L == total) progress = Progress("Importing $entity", i + 1L, total)
+                                        if (i % 200 == 199 || i + 1L == total) progress = Progress(getString(Res.string.csv_importing_entity, entity), i + 1L, total)
                                     }
                                     if (result.openings.isNotEmpty()) postOpenings(container, firmId, result.valid.filterIsInstance<Item>(), result.openings)
                                 }
                             }
-                            "Imported ${result.valid.size} $entity"
+                            getString(Res.string.csv_imported_count_entity, result.valid.size, entity)
                         }
-                    }) { Text("Import") }
+                    }) { Text(stringResource(Res.string.csv_import)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { preview = null }) { Text(if (ok) "Cancel" else "Close") } },
+            dismissButton = { TextButton(onClick = { preview = null }) { Text(if (ok) stringResource(Res.string.csv_cancel) else stringResource(Res.string.csv_close)) } },
         )
     }
     // Import writes in one transaction (all rows or none), so it is not cancellable.
     if (busy && progress != null) Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        ProgressOverlay(progress, "CSV import")
+        ProgressOverlay(progress, stringResource(Res.string.csv_csv_import))
     }
 }

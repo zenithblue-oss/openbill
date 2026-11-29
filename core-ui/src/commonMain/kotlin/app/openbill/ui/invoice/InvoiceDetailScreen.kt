@@ -81,6 +81,122 @@ import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.invd_could_not_create_pdf
+import app.openbill.ui.res.invd_paid_in_full
+import app.openbill.ui.res.invd_could_not_prepare_message
+import app.openbill.ui.res.invd_draft_doc
+import app.openbill.ui.res.invd_share_pdf
+import app.openbill.ui.res.invd_no_party
+import app.openbill.ui.res.invd_gstin_value
+import app.openbill.ui.res.invd_unregistered_no_gstin
+import app.openbill.ui.res.invd_date
+import app.openbill.ui.res.invd_place_of_supply
+import app.openbill.ui.res.invd_tax
+import app.openbill.ui.res.invd_cgst_sgst_intra_state
+import app.openbill.ui.res.invd_igst_inter_state
+import app.openbill.ui.res.invd_reverse_charge
+import app.openbill.ui.res.invd_reverse_charge_yes
+import app.openbill.ui.res.invd_no_reason_recorded
+import app.openbill.ui.res.invd_cancelled_reason
+import app.openbill.ui.res.invd_closed_on_rest_not_delivered
+import app.openbill.ui.res.invd_line_short_closed
+import app.openbill.ui.res.invd_note_prefix
+import app.openbill.ui.res.invd_items_count
+import app.openbill.ui.res.invd_totals
+import app.openbill.ui.res.invd_discount
+import app.openbill.ui.res.invd_taxable_value
+import app.openbill.ui.res.invd_items_taxable_value
+import app.openbill.ui.res.invd_cgst
+import app.openbill.ui.res.invd_sgst
+import app.openbill.ui.res.invd_igst
+import app.openbill.ui.res.invd_cess
+import app.openbill.ui.res.invd_less_gst_on_reverse_charge
+import app.openbill.ui.res.invd_gst
+import app.openbill.ui.res.invd_round_off
+import app.openbill.ui.res.invd_total
+import app.openbill.ui.res.invd_total_inr
+import app.openbill.ui.res.invd_total_in_currency
+import app.openbill.ui.res.invd_exchange_rate_note
+import app.openbill.ui.res.invd_notes
+import app.openbill.ui.res.invd_view_pdf
+import app.openbill.ui.res.invd_preparing_pdf
+import app.openbill.ui.res.invd_send_by_sms
+import app.openbill.ui.res.invd_sms_to
+import app.openbill.ui.res.invd_email_with_pdf
+import app.openbill.ui.res.invd_edit_draft
+import app.openbill.ui.res.invd_cancel_doc
+import app.openbill.ui.res.invd_restore_doc
+import app.openbill.ui.res.invd_could_not_duplicate
+import app.openbill.ui.res.invd_duplicate_as_new_draft
+import app.openbill.ui.res.invd_draft_moved_to_recycle_bin
+import app.openbill.ui.res.invd_could_not_delete
+import app.openbill.ui.res.invd_delete_draft
+import app.openbill.ui.res.invd_convert_to_invoice
+import app.openbill.ui.res.invd_convert_to_purchase_bill
+import app.openbill.ui.res.invd_close_remaining
+import app.openbill.ui.res.invd_convert_to_sales_order
+import app.openbill.ui.res.invd_converted_to
+import app.openbill.ui.res.invd_draft_parentheses
+import app.openbill.ui.res.invd_invoices_from_this_order
+import app.openbill.ui.res.invd_bills_from_this_order
+import app.openbill.ui.res.invd_draft
+import app.openbill.ui.res.invd_conversion_headline
+import app.openbill.ui.res.invd_conversion_supporting
+import app.openbill.ui.res.invd_open_doc
+import app.openbill.ui.res.invd_draft_lower
+import app.openbill.ui.res.invd_repeat_on_schedule
+import app.openbill.ui.res.invd_balance_due
+import app.openbill.ui.res.invd_record_payment_received
+import app.openbill.ui.res.invd_record_payment_made
+import app.openbill.ui.res.invd_return_to_supplier_debit_note
+import app.openbill.ui.res.invd_sales_return_credit_note
+import app.openbill.ui.res.invd_close_pending_title
+import app.openbill.ui.res.invd_invoiced
+import app.openbill.ui.res.invd_billed
+import app.openbill.ui.res.invd_close_order_warning
+import app.openbill.ui.res.invd_line_pending_qty
+import app.openbill.ui.res.invd_draft_conversions_warning
+import app.openbill.ui.res.invd_note_optional
+import app.openbill.ui.res.invd_note_supporting
+import app.openbill.ui.res.invd_order_closed
+import app.openbill.ui.res.invd_could_not_close_order
+import app.openbill.ui.res.invd_keep_open
+import app.openbill.ui.res.invd_cancel_doc_title
+import app.openbill.ui.res.invd_cancel_doc_message_issue_only
+import app.openbill.ui.res.invd_cancel_doc_message_posting
+import app.openbill.ui.res.invd_reason_required
+import app.openbill.ui.res.invd_reason_is_required
+import app.openbill.ui.res.invd_doc_cancelled
+import app.openbill.ui.res.invd_could_not_cancel
+import app.openbill.ui.res.invd_keep
+import app.openbill.ui.res.invd_schedule_saved_message
+import app.openbill.ui.res.invd_restore_document_title
+import app.openbill.ui.res.invd_restore_document_message
+import app.openbill.ui.res.invd_restored
+import app.openbill.ui.res.invd_could_not_restore
+import app.openbill.ui.res.invd_restore
+import app.openbill.ui.res.invd_keep_cancelled
+import app.openbill.ui.res.invd_discount_currency
+import app.openbill.ui.res.invd_value_in_rupees
+import app.openbill.ui.res.invd_free_qty
+import app.openbill.ui.res.invd_input_tax_credit
+import app.openbill.ui.res.invd_itc_not_claimed
+import app.openbill.ui.res.invd_gst_rate_incl
+import app.openbill.ui.res.invd_gst_rate
+import app.openbill.ui.res.invd_hsn_sac
+import app.openbill.ui.res.invd_billed_qty
+import app.openbill.ui.res.invd_done
+import app.openbill.ui.res.invd_short_closed_qty
+import app.openbill.ui.res.invd_pending_qty
+import app.openbill.ui.res.invd_could_not_do_that
+import app.openbill.ui.res.invd_attachments_count
+import app.openbill.ui.res.invd_removed_attachment
+import app.openbill.ui.res.invd_remove
+import app.openbill.ui.res.invd_attach_image_or_pdf
 
 /** Unit symbol for each catalogue item used on the voucher (custom lines have none). */
 suspend fun unitsByItem(container: AppContainer, session: Session, lines: List<VoucherLine>): Map<String, String> {
@@ -175,7 +291,7 @@ fun InvoiceDetailScreen(
         scope.launch {
             runCatching { InvoicePdf.share(container, session.firm.id, buildInvoiceDocument(container, session, v)) }
                 .onSuccess { msg -> msg?.let { messages?.show(it) } }
-                .onFailure { messages?.show("Could not create the PDF: ${it.message}") }
+                .onFailure { messages?.show(getString(Res.string.invd_could_not_create_pdf, it.message.orEmpty())) }
             busy = false
         }
     }
@@ -195,11 +311,11 @@ fun InvoiceDetailScreen(
                     )
                     else -> built
                 }
-                val balance = due?.takeIf { it.paise != doc.grandTotalPaise }?.let { if (it.paise <= 0) "nil, paid in full. Thank you" else Fmt.inr(it) }
+                val balance = due?.takeIf { it.paise != doc.grandTotalPaise }?.let { if (it.paise <= 0) getString(Res.string.invd_paid_in_full) else Fmt.inr(it) }
                 val pdf = if (email) doc.fileStem to InvoicePdf.layout(container, session.firm.id, doc) else null
                 container.platform.composeMessage(email, if (email) party?.email else party?.phone, "${doc.title} ${doc.number}", doc.messageText(balance), pdf)
             }.onSuccess { msg -> msg?.let { messages?.show(it) } }
-                .onFailure { messages?.show("Could not prepare the message: ${it.message}") }
+                .onFailure { messages?.show(getString(Res.string.invd_could_not_prepare_message, it.message.orEmpty())) }
             busy = false
         }
     }
@@ -207,9 +323,9 @@ fun InvoiceDetailScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            AppTopBar(voucher?.number ?: "Draft " + docLabels(voucher?.type ?: app.openbill.core.domain.model.VoucherType.SALE).noun, onBack = onBack, scrollBehavior = scrollBehavior) {
+            AppTopBar(voucher?.number ?: stringResource(Res.string.invd_draft_doc, docLabels(voucher?.type ?: app.openbill.core.domain.model.VoucherType.SALE).noun), onBack = onBack, scrollBehavior = scrollBehavior) {
                 voucher?.let { v ->
-                    IconButton(onClick = { share(v) }, enabled = !busy) { Icon(Icons.Filled.Share, contentDescription = "Share PDF") }
+                    IconButton(onClick = { share(v) }, enabled = !busy) { Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.invd_share_pdf)) }
                 }
             }
         },
@@ -235,22 +351,22 @@ fun InvoiceDetailScreen(
                     Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Row(verticalAlignment = Alignment.Top) {
                             Text(
-                                party?.name ?: "No party",
+                                party?.name ?: stringResource(Res.string.invd_no_party),
                                 style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.weight(1f).padding(end = Spacing.sm),
                             )
                             StatusChip(v.status, issued = v.type.isIssueOnly(), postedLabel = Orders.status(v).label.takeIf { v.type.isOrder() })
                         }
                         Text(
-                            party?.gstin?.let { "GSTIN $it" } ?: "Unregistered (no GSTIN)",
+                            party?.gstin?.let { stringResource(Res.string.invd_gstin_value, it) } ?: stringResource(Res.string.invd_unregistered_no_gstin),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-                        MetaRow("Date", Fmt.dateLong(v.date))
-                        MetaRow("Place of supply", Fmt.stateName(v.placeOfSupplyStateCode))
-                        MetaRow("Tax", if (summary?.isIntraState != false) "CGST + SGST (intra-state)" else "IGST (inter-state)")
-                        if (v.reverseCharge) MetaRow("Reverse charge", "Yes: tax payable by the recipient")
+                        MetaRow(stringResource(Res.string.invd_date), Fmt.dateLong(v.date))
+                        MetaRow(stringResource(Res.string.invd_place_of_supply), Fmt.stateName(v.placeOfSupplyStateCode))
+                        MetaRow(stringResource(Res.string.invd_tax), if (summary?.isIntraState != false) stringResource(Res.string.invd_cgst_sgst_intra_state) else stringResource(Res.string.invd_igst_inter_state))
+                        if (v.reverseCharge) MetaRow(stringResource(Res.string.invd_reverse_charge), stringResource(Res.string.invd_reverse_charge_yes))
                         v.detailRows { Fmt.date(it) }.forEach { (k, value) -> MetaRow(k, value) }
                     }
                 }
@@ -263,7 +379,7 @@ fun InvoiceDetailScreen(
                     ) {
                         Row(Modifier.padding(Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Text("Cancelled: ${v.cancellationReason.orEmpty().ifBlank { "no reason recorded" }}", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.invd_cancelled_reason, v.cancellationReason.orEmpty().ifBlank { stringResource(Res.string.invd_no_reason_recorded) }), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -277,16 +393,16 @@ fun InvoiceDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            Text("Closed on ${Fmt.dateLong(at.toLocalDateTime(container.timeZone).date)}: the rest will not be delivered", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.invd_closed_on_rest_not_delivered, Fmt.dateLong(at.toLocalDateTime(container.timeZone).date)), style = MaterialTheme.typography.bodyMedium)
                             v.lines.filter { it.id in closed }.forEach { l ->
-                                Text("${l.description}: ${Fmt.qty(closed.getValue(l.id))} short-closed", style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(Res.string.invd_line_short_closed, l.description, Fmt.qty(closed.getValue(l.id))), style = MaterialTheme.typography.bodySmall)
                             }
-                            v.shortCloseNote?.let { Text("Note: $it", style = MaterialTheme.typography.bodySmall) }
+                            v.shortCloseNote?.let { Text(stringResource(Res.string.invd_note_prefix, it), style = MaterialTheme.typography.bodySmall) }
                         }
                     }
                 }
 
-                SectionHeader("Items (${v.lines.size})")
+                SectionHeader(stringResource(Res.string.invd_items_count, v.lines.size))
                 // Issued orders show how much of each line is already invoiced or billed.
                 val showBilled = v.type.isOrder() && v.status != VoucherStatus.DRAFT
                 val billed = if (showBilled) Orders.converted(conversions) else emptyMap()
@@ -294,29 +410,29 @@ fun InvoiceDetailScreen(
                     LineCard(line, line.itemId?.let { units[it] }, if (showBilled) billed[line.id] ?: Quantity.of(0) else null, v.currency, v.exchangeRate, shortClosed = v.shortClosedAt != null)
                 }
 
-                SectionHeader("Totals")
+                SectionHeader(stringResource(Res.string.invd_totals))
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(Spacing.lg)) {
                         if (summary != null) {
                             AmountRow(summary.grossLabel, summary.gross)
-                            if (summary.discount.paise != 0L) AmountRow("Discount", summary.discount, negative = true)
-                            AmountRow(if (v.charges.isEmpty()) "Taxable value" else "Items taxable value", summary.taxable)
+                            if (summary.discount.paise != 0L) AmountRow(stringResource(Res.string.invd_discount), summary.discount, negative = true)
+                            AmountRow(if (v.charges.isEmpty()) stringResource(Res.string.invd_taxable_value) else stringResource(Res.string.invd_items_taxable_value), summary.taxable)
                             v.charges.sortedBy { it.sortOrder }.forEach { AmountRow(it.name, it.taxableValue) }
                             if (summary.isIntraState) {
-                                AmountRow("CGST", summary.cgst)
-                                AmountRow("SGST", summary.sgst)
+                                AmountRow(stringResource(Res.string.invd_cgst), summary.cgst)
+                                AmountRow(stringResource(Res.string.invd_sgst), summary.sgst)
                             } else {
-                                AmountRow("IGST", summary.igst)
+                                AmountRow(stringResource(Res.string.invd_igst), summary.igst)
                             }
-                            if (summary.cess.paise != 0L) AmountRow("Cess", summary.cess)
-                            if (v.reverseCharge && summary.totalTax.paise != 0L) AmountRow("Less: GST on reverse charge", summary.totalTax, negative = true)
+                            if (summary.cess.paise != 0L) AmountRow(stringResource(Res.string.invd_cess), summary.cess)
+                            if (v.reverseCharge && summary.totalTax.paise != 0L) AmountRow(stringResource(Res.string.invd_less_gst_on_reverse_charge), summary.totalTax, negative = true)
                         } else {
-                            AmountRow("Taxable value", v.taxable)
-                            AmountRow("GST", v.tax)
+                            AmountRow(stringResource(Res.string.invd_taxable_value), v.taxable)
+                            AmountRow(stringResource(Res.string.invd_gst), v.tax)
                         }
-                        if (v.roundOff.paise != 0L) AmountRow("Round off", Fmt.inrSigned(v.roundOff))
+                        if (v.roundOff.paise != 0L) AmountRow(stringResource(Res.string.invd_round_off), Fmt.inrSigned(v.roundOff))
                         HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
-                        AmountRow(if (v.currency == null) "Total" else "Total (INR)", v.total, emphasize = true)
+                        AmountRow(if (v.currency == null) stringResource(Res.string.invd_total) else stringResource(Res.string.invd_total_inr), v.total, emphasize = true)
                         Text(
                             AmountInWords.rupees(v.total),
                             style = MaterialTheme.typography.bodySmall,
@@ -325,9 +441,9 @@ fun InvoiceDetailScreen(
                         )
                         if (foreign != null && v.currency != null) {
                             HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
-                            AmountRow("Total (${v.currency})", Fmt.money(foreign.grandTotal, v.currency))
+                            AmountRow(stringResource(Res.string.invd_total_in_currency, v.currency!!), Fmt.money(foreign.grandTotal, v.currency))
                             Text(
-                                "Rupee amounts converted at ₹${Fmt.qty(v.exchangeRate!!)} per ${v.currency}",
+                                stringResource(Res.string.invd_exchange_rate_note, Fmt.qty(v.exchangeRate!!), v.currency!!),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = Spacing.xs),
@@ -336,24 +452,24 @@ fun InvoiceDetailScreen(
                     }
                 }
                 v.notes?.let {
-                    SectionHeader("Notes")
+                    SectionHeader(stringResource(Res.string.invd_notes))
                     Text(it, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (container.platform.supportsAttachments) AttachmentsSection(container, v.id)
                 Spacer(Modifier.height(Spacing.sm))
-                PrimaryButton("View PDF", { onViewPdf(v.id) }, Modifier.fillMaxWidth())
+                PrimaryButton(stringResource(Res.string.invd_view_pdf), { onViewPdf(v.id) }, Modifier.fillMaxWidth())
                 OutlinedButton(onClick = { share(v) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text(if (busy) "Preparing PDF…" else "Share PDF")
+                    Text(if (busy) stringResource(Res.string.invd_preparing_pdf) else stringResource(Res.string.invd_share_pdf))
                 }
                 if (v.status != VoucherStatus.CANCELLED && v.type in setOf(VoucherType.SALE, VoucherType.PROFORMA, VoucherType.QUOTATION, VoucherType.CREDIT_NOTE, VoucherType.SALES_ORDER)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         if (container.platform.supportsSms) OutlinedButton(onClick = { send(v, email = false) }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                            Text(if (party?.phone.isNullOrBlank()) "Send by SMS" else "SMS ${party?.phone}", maxLines = 1)
+                            Text(if (party?.phone.isNullOrBlank()) stringResource(Res.string.invd_send_by_sms) else stringResource(Res.string.invd_sms_to, party?.phone!!), maxLines = 1)
                         }
                         OutlinedButton(onClick = { send(v, email = true) }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                            Text("Email with PDF", maxLines = 1)
+                            Text(stringResource(Res.string.invd_email_with_pdf), maxLines = 1)
                         }
                     }
                 }
@@ -363,15 +479,15 @@ fun InvoiceDetailScreen(
                     VoucherStatus.DRAFT -> OutlinedButton(onClick = { onEditDraft(v.id) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                        Text("Edit draft")
+                        Text(stringResource(Res.string.invd_edit_draft))
                     }
                     VoucherStatus.POSTED -> OutlinedButton(
                         onClick = { cancelOpen = true },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Cancel ${docLabels(v.type).noun}") }
+                    ) { Text(stringResource(Res.string.invd_cancel_doc, docLabels(v.type).noun)) }
                     VoucherStatus.CANCELLED -> OutlinedButton(onClick = { restoreOf = v.cancellationReason.orEmpty() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Restore ${docLabels(v.type).noun}")
+                        Text(stringResource(Res.string.invd_restore_doc, docLabels(v.type).noun))
                     }
                 }
                 if (canCreate) OutlinedButton(onClick = {
@@ -382,70 +498,70 @@ fun InvoiceDetailScreen(
                             val copy = v.duplicateAsDraft(container.newId(), today, fy.id, { container.newId() }, container.now())
                             container.repositories.vouchers.saveDraft(copy)
                             copy.id
-                        }.onSuccess(onEditDraft).onFailure { messages?.show(it.message ?: "Could not duplicate") }
+                        }.onSuccess(onEditDraft).onFailure { messages?.show(it.message ?: getString(Res.string.invd_could_not_duplicate)) }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Duplicate as new draft") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_duplicate_as_new_draft)) }
                 if (v.status == VoucherStatus.DRAFT && canCreate) {
                     TextButton(
                         onClick = {
                             scope.launch {
                                 runCatching { container.repositories.vouchers.softDeleteDraft(v.id, container.now()) }
-                                    .onSuccess { messages?.show("Draft moved to the recycle bin (More)"); onBack() }
-                                    .onFailure { messages?.show(it.message ?: "Could not delete") }
+                                    .onSuccess { messages?.show(getString(Res.string.invd_draft_moved_to_recycle_bin)); onBack() }
+                                    .onFailure { messages?.show(it.message ?: getString(Res.string.invd_could_not_delete)) }
                             }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Delete draft") }
+                    ) { Text(stringResource(Res.string.invd_delete_draft)) }
                 }
                 if (!canCreate) {
                     // Read-only roles (accountant/CA): view and share only.
                 } else if (v.status == VoucherStatus.POSTED && v.type.isOrder()) {
                     val target = v.type.orderTarget()!!
                     if (v.fulfilment != OrderFulfilment.COMPLETE && v.shortClosedAt == null) {
-                        PrimaryButton(if (target == VoucherType.SALE) "Convert to invoice" else "Convert to purchase bill", { onConvert(v.id, target) }, Modifier.fillMaxWidth())
+                        PrimaryButton(if (target == VoucherType.SALE) stringResource(Res.string.invd_convert_to_invoice) else stringResource(Res.string.invd_convert_to_purchase_bill), { onConvert(v.id, target) }, Modifier.fillMaxWidth())
                     }
                     if (canCancel && Orders.canShortClose(v)) {
-                        OutlinedButton(onClick = { shortCloseOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Close remaining") }
+                        OutlinedButton(onClick = { shortCloseOpen = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_close_remaining)) }
                     }
                 } else if (v.status == VoucherStatus.POSTED && v.type.isIssueOnly()) {
                     val inv = converted
                     if (inv == null) {
-                        PrimaryButton("Convert to invoice", { onConvert(v.id, VoucherType.SALE) }, Modifier.fillMaxWidth())
+                        PrimaryButton(stringResource(Res.string.invd_convert_to_invoice), { onConvert(v.id, VoucherType.SALE) }, Modifier.fillMaxWidth())
                         if (v.type == VoucherType.QUOTATION) {
-                            OutlinedButton(onClick = { onConvert(v.id, VoucherType.SALES_ORDER) }, modifier = Modifier.fillMaxWidth()) { Text("Convert to sales order") }
+                            OutlinedButton(onClick = { onConvert(v.id, VoucherType.SALES_ORDER) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_convert_to_sales_order)) }
                         }
                     } else {
-                        Text("Converted \u2192 ${docLabels(inv.type).noun} ${inv.number ?: "(draft)"}", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.invd_converted_to, docLabels(inv.type).noun, inv.number ?: stringResource(Res.string.invd_draft_parentheses)), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (v.type.isOrder() && conversions.isNotEmpty()) {
-                    SectionHeader(if (v.type == VoucherType.SALES_ORDER) "Invoices from this order" else "Bills from this order")
+                    SectionHeader(if (v.type == VoucherType.SALES_ORDER) stringResource(Res.string.invd_invoices_from_this_order) else stringResource(Res.string.invd_bills_from_this_order))
                     conversions.forEach { c ->
                         val qty = c.lines.filter { it.sourceLineId != null }.fold(0L) { a, l -> a + l.quantity.scaledUnits }
                         ListItem(
-                            headlineContent = { Text("${c.number ?: "Draft"} \u00b7 ${Fmt.date(c.date)}") },
-                            supportingContent = { Text("Qty ${Fmt.qty(Quantity.ofScaledUnits(qty))} \u00b7 ${Fmt.inr(c.total)}") },
+                            headlineContent = { Text(stringResource(Res.string.invd_conversion_headline, c.number ?: stringResource(Res.string.invd_draft), Fmt.date(c.date))) },
+                            supportingContent = { Text(stringResource(Res.string.invd_conversion_supporting, Fmt.qty(Quantity.ofScaledUnits(qty)), Fmt.inr(c.total))) },
                             trailingContent = { StatusChip(c.status) },
-                            modifier = Modifier.clickable(onClickLabel = "Open ${c.number ?: "draft"}") { onOpen(c.id) },
+                            modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.invd_open_doc, c.number ?: stringResource(Res.string.invd_draft_lower))) { onOpen(c.id) },
                         )
                     }
                 }
                 if (v.type == VoucherType.SALE && v.status != VoucherStatus.CANCELLED && app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)) {
-                    OutlinedButton(onClick = { recurringOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Repeat on a schedule") }
+                    OutlinedButton(onClick = { recurringOpen = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_repeat_on_schedule)) }
                 }
                 val due = outstanding
                 if (v.status == VoucherStatus.POSTED && due != null && due > app.openbill.core.model.Money.ZERO &&
                     (v.type == app.openbill.core.domain.model.VoucherType.PURCHASE || v.type == app.openbill.core.domain.model.VoucherType.SALE)
                 ) {
-                    AmountRow("Balance due", due, emphasize = true)
+                    AmountRow(stringResource(Res.string.invd_balance_due), due, emphasize = true)
                     if (canCreate) OutlinedButton(onClick = { onRecordPayment(v) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (v.type == app.openbill.core.domain.model.VoucherType.SALE) "Record payment received" else "Record payment made")
+                        Text(if (v.type == app.openbill.core.domain.model.VoucherType.SALE) stringResource(Res.string.invd_record_payment_received) else stringResource(Res.string.invd_record_payment_made))
                     }
                 }
                 if (canCreate && v.status == VoucherStatus.POSTED && (v.type == app.openbill.core.domain.model.VoucherType.PURCHASE || v.type == app.openbill.core.domain.model.VoucherType.SALE)) {
                     OutlinedButton(onClick = { onReturn(v.id) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (v.type == app.openbill.core.domain.model.VoucherType.PURCHASE) "Return to supplier (debit note)" else "Sales return (credit note)")
+                        Text(if (v.type == app.openbill.core.domain.model.VoucherType.PURCHASE) stringResource(Res.string.invd_return_to_supplier_debit_note) else stringResource(Res.string.invd_sales_return_credit_note))
                     }
                 }
                 Spacer(Modifier.height(Spacing.xl))
@@ -462,17 +578,17 @@ fun InvoiceDetailScreen(
         AlertDialog(
             onDismissRequest = { if (!closing) shortCloseOpen = false },
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-            title = { Text("Close what is still pending?") },
+            title = { Text(stringResource(Res.string.invd_close_pending_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("The order is marked Closed and these quantities will not be ${if (order.type == VoucherType.SALES_ORDER) "invoiced" else "billed"}. This cannot be undone.")
+                    Text(stringResource(Res.string.invd_close_order_warning, if (order.type == VoucherType.SALES_ORDER) stringResource(Res.string.invd_invoiced) else stringResource(Res.string.invd_billed)))
                     order.lines.filter { it.id in pending }.forEach { l ->
-                        Text("${l.description}: ${Fmt.qty(pending.getValue(l.id))}", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.invd_line_pending_qty, l.description, Fmt.qty(pending.getValue(l.id))), style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (drafts > 0) Text("$drafts draft ${if (drafts == 1) "conversion" else "conversions"} from this order can no longer be posted.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    if (drafts > 0) Text(pluralStringResource(Res.plurals.invd_draft_conversions_warning, drafts, drafts), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     FormField(
-                        "Note (optional)", note, { note = it.take(Orders.SHORT_CLOSE_NOTE_MAX); error = null }, error = error,
-                        supporting = "Printed on the order, e.g. customer cancelled the rest", singleLine = false,
+                        stringResource(Res.string.invd_note_optional), note, { note = it.take(Orders.SHORT_CLOSE_NOTE_MAX); error = null }, error = error,
+                        supporting = stringResource(Res.string.invd_note_supporting), singleLine = false,
                     )
                 }
             },
@@ -481,13 +597,13 @@ fun InvoiceDetailScreen(
                     closing = true
                     scope.launch {
                         runCatching { container.repositories.vouchers.shortCloseOrder(order.id, note, container.now()) }
-                            .onSuccess { shortCloseOpen = false; messages?.show("Order closed") }
-                            .onFailure { error = it.message ?: "Could not close the order" }
+                            .onSuccess { shortCloseOpen = false; messages?.show(getString(Res.string.invd_order_closed)) }
+                            .onFailure { error = it.message ?: getString(Res.string.invd_could_not_close_order) }
                         closing = false
                     }
-                }) { Text("Close remaining") }
+                }) { Text(stringResource(Res.string.invd_close_remaining)) }
             },
-            dismissButton = { TextButton(enabled = !closing, onClick = { shortCloseOpen = false }) { Text("Keep open") } },
+            dismissButton = { TextButton(enabled = !closing, onClick = { shortCloseOpen = false }) { Text(stringResource(Res.string.invd_keep_open)) } },
         )
     }
 
@@ -497,24 +613,28 @@ fun InvoiceDetailScreen(
         var cancelling by remember { mutableStateOf(false) }
         val filing = voucher?.let { FilingPeriod.warning(it.type, it.date, container.today()) }
         val noun = docLabels(voucher?.type ?: VoucherType.SALE).noun
+        val reasonRequired = stringResource(Res.string.invd_reason_is_required)
         AlertDialog(
             onDismissRequest = { if (!cancelling) cancelOpen = false },
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-            title = { Text("Cancel this ${noun}?") },
+            title = { Text(stringResource(Res.string.invd_cancel_doc_title, noun)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(
-                        "The $noun keeps its number and stays in your records, marked as cancelled. " +
-                            if (voucher?.type?.isIssueOnly() == true) "It has no stock or ledger entries to reverse." else "Its ledger entries are reversed.",
+                        stringResource(
+                            if (voucher?.type?.isIssueOnly() == true) Res.string.invd_cancel_doc_message_issue_only
+                            else Res.string.invd_cancel_doc_message_posting,
+                            noun,
+                        ),
                     )
                     filing?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                    FormField("Reason *", reason, { reason = it; error = null }, error = error)
+                    FormField(stringResource(Res.string.invd_reason_required), reason, { reason = it; error = null }, error = error)
                 }
             },
             confirmButton = {
                 TextButton(enabled = !cancelling, onClick = {
                     if (reason.isBlank()) {
-                        error = "A reason is required"
+                        error = reasonRequired
                         return@TextButton
                     }
                     cancelling = true
@@ -532,18 +652,19 @@ fun InvoiceDetailScreen(
                         }
                             .onSuccess {
                                 cancelOpen = false
-                                messages?.show("${noun.replaceFirstChar { it.uppercase() }} cancelled")
+                                messages?.show(getString(Res.string.invd_doc_cancelled, noun.replaceFirstChar { it.uppercase() }))
                             }
-                            .onFailure { error = it.message ?: "Could not cancel" }
+                            .onFailure { error = it.message ?: getString(Res.string.invd_could_not_cancel) }
                         cancelling = false
                     }
-                }) { Text("Cancel $noun", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.invd_cancel_doc, noun), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { cancelOpen = false }, enabled = !cancelling) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { cancelOpen = false }, enabled = !cancelling) { Text(stringResource(Res.string.invd_keep)) } },
         )
     }
 
     voucher?.takeIf { recurringOpen }?.let { v ->
+        val msgScheduleSaved = stringResource(Res.string.invd_schedule_saved_message)
         RecurringScheduleDialog(
             container = container,
             session = session,
@@ -552,7 +673,7 @@ fun InvoiceDetailScreen(
             onDismiss = { recurringOpen = false },
             onSaved = {
                 recurringOpen = false
-                messages?.show("Schedule saved. Manage it under Money > Recurring invoices")
+                messages?.show(msgScheduleSaved)
                 onRecurring()
             },
         )
@@ -561,26 +682,27 @@ fun InvoiceDetailScreen(
     restoreOf?.let { cancellationReason ->
         var reason by remember { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
+        val reasonRequired = stringResource(Res.string.invd_reason_is_required)
         AlertDialog(
             onDismissRequest = { restoreOf = null },
-            title = { Text("Restore this document?") },
+            title = { Text(stringResource(Res.string.invd_restore_document_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("It is posted again with its original number; stock and ledger entries are reapplied.")
-                    FormField("Reason *", reason, { reason = it; error = null }, error = error)
+                    Text(stringResource(Res.string.invd_restore_document_message))
+                    FormField(stringResource(Res.string.invd_reason_required), reason, { reason = it; error = null }, error = error)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (reason.isBlank()) { error = "A reason is required"; return@TextButton }
+                    if (reason.isBlank()) { error = reasonRequired; return@TextButton }
                     scope.launch {
                         runCatching { container.restoreVoucher(voucherId, cancellationReason, reason.trim(), container.now()) }
-                            .onSuccess { restoreOf = null; messages?.show("Restored") }
-                            .onFailure { error = it.message ?: "Could not restore" }
+                            .onSuccess { restoreOf = null; messages?.show(getString(Res.string.invd_restored)) }
+                            .onFailure { error = it.message ?: getString(Res.string.invd_could_not_restore) }
                     }
-                }) { Text("Restore") }
+                }) { Text(stringResource(Res.string.invd_restore)) }
             },
-            dismissButton = { TextButton(onClick = { restoreOf = null }) { Text("Keep cancelled") } },
+            dismissButton = { TextButton(onClick = { restoreOf = null }) { Text(stringResource(Res.string.invd_keep_cancelled)) } },
         )
     }
 }
@@ -612,20 +734,21 @@ private fun LineCard(line: VoucherLine, unit: String?, billed: Quantity? = null,
             val foreignRate = line.foreignRate
             if (currency != null && foreignRate != null) {
                 AmountRow("${Fmt.qtyUnit(line.quantity, unit)} × ${Fmt.money(foreignRate, currency)}", Fmt.money(InvoiceMath.gross(line.quantity, foreignRate), currency))
-                line.foreignDiscount?.takeIf { it.paise != 0L }?.let { AmountRow("Discount ($currency)", "−" + Fmt.money(it, currency)) }
+                line.foreignDiscount?.takeIf { it.paise != 0L }?.let { AmountRow(stringResource(Res.string.invd_discount_currency, currency), "−" + Fmt.money(it, currency)) }
             }
             val gross = InvoiceMath.storedGross(line, exchangeRate)
             // Foreign lines: the rupee value is the converted line value, not quantity times the rounded rupee rate.
-            AmountRow(if (currency != null && foreignRate != null) "Value in rupees" else "${Fmt.qtyUnit(line.quantity, unit)} × ${Fmt.inr(line.rate)}", Fmt.inr(gross))
-            if (line.freeQuantity.scaledUnits > 0) AmountRow("Free: ${Fmt.qtyUnit(line.freeQuantity, unit)}", Fmt.inr(Money.ZERO))
-            if (!line.itcEligible) AmountRow("Input tax credit", "Not claimed")
-            if (line.discount.paise != 0L) AmountRow("Discount", Fmt.inrDeduction(line.discount))
-            AmountRow("Taxable value", Fmt.inr(line.taxable))
-            AmountRow("GST ${Fmt.percent(line.taxRate)}%" + if (line.taxMode.name == "INCLUSIVE") " (incl.)" else "", Fmt.inr(line.tax))
-            line.hsnSac?.let { AmountRow("HSN/SAC", it) }
+            AmountRow(if (currency != null && foreignRate != null) stringResource(Res.string.invd_value_in_rupees) else "${Fmt.qtyUnit(line.quantity, unit)} × ${Fmt.inr(line.rate)}", Fmt.inr(gross))
+            if (line.freeQuantity.scaledUnits > 0) AmountRow(stringResource(Res.string.invd_free_qty, Fmt.qtyUnit(line.freeQuantity, unit)), Fmt.inr(Money.ZERO))
+            if (!line.itcEligible) AmountRow(stringResource(Res.string.invd_input_tax_credit), stringResource(Res.string.invd_itc_not_claimed))
+            if (line.discount.paise != 0L) AmountRow(stringResource(Res.string.invd_discount), Fmt.inrDeduction(line.discount))
+            AmountRow(stringResource(Res.string.invd_taxable_value), Fmt.inr(line.taxable))
+            AmountRow(stringResource(if (line.taxMode.name == "INCLUSIVE") Res.string.invd_gst_rate_incl else Res.string.invd_gst_rate, Fmt.percent(line.taxRate)), Fmt.inr(line.tax))
+            line.hsnSac?.let { AmountRow(stringResource(Res.string.invd_hsn_sac), it) }
             billed?.let {
                 val pending = Quantity.ofScaledUnits(maxOf(0L, line.quantity.scaledUnits - it.scaledUnits))
-                AmountRow("Billed ${Fmt.qtyUnit(it, unit)}", if (pending.scaledUnits == 0L) "Done" else "${if (shortClosed) "Short-closed" else "Pending"} ${Fmt.qtyUnit(pending, unit)}")
+                val status = if (pending.scaledUnits == 0L) stringResource(Res.string.invd_done) else if (shortClosed) stringResource(Res.string.invd_short_closed_qty, Fmt.qtyUnit(pending, unit)) else stringResource(Res.string.invd_pending_qty, Fmt.qtyUnit(pending, unit))
+                AmountRow(stringResource(Res.string.invd_billed_qty, Fmt.qtyUnit(it, unit)), status)
             }
         }
     }
@@ -641,17 +764,17 @@ internal fun AttachmentsSection(container: AppContainer, voucherId: String) {
     val names by produceState(emptyList<String>(), voucherId, version) { value = runCatching { platform.attachments(voucherId) }.getOrDefault(emptyList()) }
     fun run(block: suspend () -> String?) {
         scope.launch {
-            runCatching { block() }.onSuccess { it?.let { m -> messages?.show(m) } }.onFailure { messages?.show(it.message ?: "Could not do that") }
+            runCatching { block() }.onSuccess { it?.let { m -> messages?.show(m) } }.onFailure { messages?.show(it.message ?: getString(Res.string.invd_could_not_do_that)) }
             version++
         }
     }
-    SectionHeader("Attachments (${names.size})")
+    SectionHeader(stringResource(Res.string.invd_attachments_count, names.size))
     names.forEach { name ->
         ListItem(
             headlineContent = { Text(name) },
-            trailingContent = { TextButton(onClick = { run { platform.deleteAttachment(voucherId, name); "Removed $name" } }) { Text("Remove") } },
+            trailingContent = { TextButton(onClick = { run { platform.deleteAttachment(voucherId, name); getString(Res.string.invd_removed_attachment, name) } }) { Text(stringResource(Res.string.invd_remove)) } },
             modifier = Modifier.clickable(role = Role.Button) { run { platform.openAttachment(voucherId, name) } },
         )
     }
-    OutlinedButton(onClick = { run { platform.addAttachment(voucherId) } }, modifier = Modifier.fillMaxWidth()) { Text("Attach image or PDF") }
+    OutlinedButton(onClick = { run { platform.addAttachment(voucherId) } }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_attach_image_or_pdf)) }
 }

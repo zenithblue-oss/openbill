@@ -167,6 +167,12 @@ interface PlatformServices {
 
     /** Per-device UI preferences (theme). Platforms override this with persistent storage. */
     val settingsStore: SettingsStore get() = defaultSettingsStore()
+
+    /**
+     * Makes [language] the locale of the app (already saved in [settingsStore]). Desktop sets the
+     * JVM default locale; Android recreates its window so every string reloads.
+     */
+    fun applyLanguage(language: app.openbill.ui.settings.AppLanguage) {}
 }
 
 /** Manual dependency container. One instance per process. */
@@ -187,6 +193,11 @@ class AppContainer(
 
     /** Theme preferences, read once and persisted on change. */
     val appearance: AppearanceController by lazy { AppearanceController(platform.settingsStore) }
+
+    /** App language (device setting; "System default" until chosen). */
+    val language: app.openbill.ui.settings.LanguageController by lazy {
+        app.openbill.ui.settings.LanguageController(platform.settingsStore, platform::applyLanguage)
+    }
 
     /** Whether the first-run introduction was finished or skipped (device setting). */
     val onboarding: OnboardingController by lazy { OnboardingController(platform.settingsStore) }

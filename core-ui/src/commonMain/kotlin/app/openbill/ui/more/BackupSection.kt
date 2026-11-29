@@ -37,6 +37,42 @@ import app.openbill.ui.components.SectionHeader
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.bak_something_went_wrong
+import app.openbill.ui.res.bak_backup_and_restore
+import app.openbill.ui.res.bak_create_backup
+import app.openbill.ui.res.bak_create_backup_supporting
+import app.openbill.ui.res.bak_restore_from_backup
+import app.openbill.ui.res.bak_restore_from_backup_supporting
+import app.openbill.ui.res.bak_encrypt_backup_title
+import app.openbill.ui.res.bak_backup_password_title
+import app.openbill.ui.res.bak_encrypt_backup_description
+import app.openbill.ui.res.bak_enter_password_description
+import app.openbill.ui.res.bak_password
+import app.openbill.ui.res.bak_open
+import app.openbill.ui.res.bak_save_without_password
+import app.openbill.ui.res.bak_save_encrypted
+import app.openbill.ui.res.bak_cancel
+import app.openbill.ui.res.bak_restore_confirm_title
+import app.openbill.ui.res.bak_none
+import app.openbill.ui.res.bak_summary_business
+import app.openbill.ui.res.bak_summary_created
+import app.openbill.ui.res.bak_summary_counts
+import app.openbill.ui.res.bak_summary_warning
+import app.openbill.ui.res.bak_summary_synced_warning
+import app.openbill.ui.res.bak_disconnect_and_replace_data
+import app.openbill.ui.res.bak_replace_data
+import app.openbill.ui.res.bak_delete_this_business
+import app.openbill.ui.res.bak_delete_firm_supporting
+import app.openbill.ui.res.bak_delete_firm_title
+import app.openbill.ui.res.bak_delete_firm_confirm_instructions
+import app.openbill.ui.res.bak_delete_firm_synced_warning
+import app.openbill.ui.res.bak_business_name
+import app.openbill.ui.res.bak_backup_cancelled_nothing_deleted
+import app.openbill.ui.res.bak_nothing_deleted_error
+import app.openbill.ui.res.bak_back_up_and_delete
 
 /** What a verified backup contains, shown before restoring. [handle] is platform-private. */
 class BackupSummary(
@@ -93,7 +129,7 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
                 app.openbill.core.domain.model.Access.require(app.openbill.core.domain.model.Permission.BACKUP_RESTORE)
                 block().also { done -> if (creating && done != null) container?.inbox?.lastBackup = container?.now() }
             }.getOrElse { e ->
-                val text = e.message ?: "Something went wrong"
+                val text = e.message ?: getString(Res.string.bak_something_went_wrong)
                 container?.let { c ->
                     c.inbox.recordError(c.now(), "${if (creating) "Backup" else "Restore"} failed: $text")
                     if (creating) c.inbox.addEvent(null, app.openbill.ui.notify.InboxCategory.BACKUP, c.now(), "Backup failed", text)
@@ -107,10 +143,10 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
     }
     val onProgress: OnProgress = { progress = it }
 
-    SectionHeader("Backup and restore")
+    SectionHeader(stringResource(Res.string.bak_backup_and_restore))
     ListItem(
-        headlineContent = { Text("Create backup") },
-        supportingContent = { Text("Save all businesses, invoices and logos to a single file") },
+        headlineContent = { Text(stringResource(Res.string.bak_create_backup)) },
+        supportingContent = { Text(stringResource(Res.string.bak_create_backup_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Create, contentDescription = null) },
         colors = listColors,
         modifier = Modifier.clickable(enabled = !busy, role = Role.Button) {
@@ -118,8 +154,8 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
         },
     )
     ListItem(
-        headlineContent = { Text("Restore from backup") },
-        supportingContent = { Text("Replace the data on this device with a backup file") },
+        headlineContent = { Text(stringResource(Res.string.bak_restore_from_backup)) },
+        supportingContent = { Text(stringResource(Res.string.bak_restore_from_backup_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
         colors = listColors,
         modifier = Modifier.clickable(enabled = !busy, role = Role.Button) {
@@ -135,22 +171,22 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
         }
         AlertDialog(
             onDismissRequest = { close(null) },
-            title = { Text(if (creating) "Encrypt the backup?" else "Backup password") },
+            title = { Text(if (creating) stringResource(Res.string.bak_encrypt_backup_title) else stringResource(Res.string.bak_backup_password_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(
-                        if (creating) "Optional. With a password the file is encrypted (AES-256); it cannot be restored without it."
-                        else "This backup is encrypted. Enter the password it was created with.",
+                        if (creating) stringResource(Res.string.bak_encrypt_backup_description)
+                        else stringResource(Res.string.bak_enter_password_description),
                     )
-                    FormField("Password", text, { text = it }, keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, visualTransformation = PasswordVisualTransformation())
+                    FormField(stringResource(Res.string.bak_password), text, { text = it }, keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, visualTransformation = PasswordVisualTransformation())
                 }
             },
             confirmButton = {
                 TextButton(enabled = creating || text.isNotEmpty(), onClick = { close(text) }) {
-                    Text(if (!creating) "Open" else if (text.isEmpty()) "Save without password" else "Save encrypted")
+                    Text(if (!creating) stringResource(Res.string.bak_open) else if (text.isEmpty()) stringResource(Res.string.bak_save_without_password) else stringResource(Res.string.bak_save_encrypted))
                 }
             },
-            dismissButton = { TextButton(onClick = { close(null) }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { close(null) }) { Text(stringResource(Res.string.bak_cancel)) } },
         )
     }
 
@@ -160,16 +196,16 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
         LaunchedEffect(summary) { synced = runCatching { container?.sync?.isLinked() }.getOrNull() == true }
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text("Restore this backup?") },
+            title = { Text(stringResource(Res.string.bak_restore_confirm_title)) },
             text = {
+                val noneText = stringResource(Res.string.bak_none)
                 Text(
-                    "Business: ${summary.firms.joinToString().ifBlank { "none" }}\n" +
-                        "Created: ${summary.createdAt.take(19).replace('T', ' ')} UTC (OpenBill ${summary.appVersion})\n" +
-                        "Invoices and vouchers: ${summary.counts["vouchers"] ?: 0}, parties: ${summary.counts["parties"] ?: 0}, items: ${summary.counts["items"] ?: 0}\n\n" +
-                        "All data on this device will be replaced. A safety copy of the current data is kept. OpenBill restarts afterwards." +
+                    stringResource(Res.string.bak_summary_business, summary.firms.joinToString().ifBlank { noneText }) + "\n" +
+                        stringResource(Res.string.bak_summary_created, summary.createdAt.take(19).replace('T', ' '), summary.appVersion) + "\n" +
+                        stringResource(Res.string.bak_summary_counts, summary.counts["vouchers"] ?: 0, summary.counts["parties"] ?: 0, summary.counts["items"] ?: 0) + "\n\n" +
+                        stringResource(Res.string.bak_summary_warning) +
                         if (synced) {
-                            "\n\nThis device is synced with a server. A backup cannot be merged with the server's copy, so this device is disconnected from the server first " +
-                                "and changes it has not sent yet are not sent. Afterwards it works on its own; connecting again later replaces the restored data with the server's (a safety copy is kept)."
+                            "\n\n" + stringResource(Res.string.bak_summary_synced_warning)
                         } else {
                             ""
                         },
@@ -183,15 +219,15 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
                         service.restore(summary, onProgress)
                         null
                     }
-                }) { Text(if (synced) "Disconnect and replace data" else "Replace data") }
+                }) { Text(if (synced) stringResource(Res.string.bak_disconnect_and_replace_data) else stringResource(Res.string.bak_replace_data)) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(Res.string.bak_cancel)) } },
         )
     }
     // Shown once the service starts working (after its file dialog); backup and restore are not cancellable.
     progress?.let { p ->
         Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-            ProgressOverlay(p, "Backup and restore")
+            ProgressOverlay(p, stringResource(Res.string.bak_backup_and_restore))
         }
     }
 }
@@ -212,8 +248,8 @@ fun DeleteFirmItem(firmName: String, listColors: ListItemColors, sync: app.openb
     var synced by remember { mutableStateOf(false) }
     LaunchedEffect(open) { if (open) synced = runCatching { sync?.isLinked() }.getOrNull() == true }
     ListItem(
-        headlineContent = { Text("Delete this business") },
-        supportingContent = { Text("Backs up all data first, then permanently erases $firmName from this device") },
+        headlineContent = { Text(stringResource(Res.string.bak_delete_this_business)) },
+        supportingContent = { Text(stringResource(Res.string.bak_delete_firm_supporting, firmName)) },
         leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         colors = listColors,
         modifier = Modifier.clickable(role = Role.Button) { typed = ""; open = true },
@@ -221,19 +257,18 @@ fun DeleteFirmItem(firmName: String, listColors: ListItemColors, sync: app.openb
     if (!open) return
     AlertDialog(
         onDismissRequest = { if (!busy) open = false },
-        title = { Text("Delete $firmName?") },
+        title = { Text(stringResource(Res.string.bak_delete_firm_title, firmName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("You will be asked where to save a backup first. Type the business name to confirm.")
+                Text(stringResource(Res.string.bak_delete_firm_confirm_instructions))
                 if (synced) {
                     Text(
-                        "This device is synced with a server. The deletion would stay on this device only, so the device is disconnected from the server first " +
-                            "(changes it has not sent yet are not sent). The business stays on the server and on the other devices; this device can join again later.",
+                        stringResource(Res.string.bak_delete_firm_synced_warning),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                FormField("Business name", typed, { typed = it })
+                FormField(stringResource(Res.string.bak_business_name), typed, { typed = it })
             }
         },
         confirmButton = {
@@ -241,14 +276,14 @@ fun DeleteFirmItem(firmName: String, listColors: ListItemColors, sync: app.openb
                 busy = true
                 scope.launch {
                     val msg = runCatching {
-                        if (service.createBackup() == null) "Backup cancelled; nothing was deleted" else { if (synced) sync?.leave(); delete(); null }
-                    }.getOrElse { "Nothing was deleted: ${it.message}" }
+                        if (service.createBackup() == null) getString(Res.string.bak_backup_cancelled_nothing_deleted) else { if (synced) sync?.leave(); delete(); null }
+                    }.getOrElse { getString(Res.string.bak_nothing_deleted_error, it.message.orEmpty()) }
                     busy = false
                     open = false
                     msg?.let { messages?.show(it) }
                 }
-            }) { Text("Back up and delete", color = MaterialTheme.colorScheme.error) }
+            }) { Text(stringResource(Res.string.bak_back_up_and_delete), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = { open = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = { open = false }) { Text(stringResource(Res.string.bak_cancel)) } },
     )
 }

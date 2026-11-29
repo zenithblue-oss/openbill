@@ -83,6 +83,11 @@ class AndroidPlatformServices(
         }
     }
 
+    /** The choice is already in [settingsStore]; MainActivity reads it in attachBaseContext, so a fresh window shows the new language. */
+    override fun applyLanguage(language: app.openbill.ui.settings.AppLanguage) {
+        hooks?.activity?.recreate()
+    }
+
     private val painter by lazy { AndroidPdfPainter(context) }
     // Strong reference: nothing else holds the hooks object, so a weak one is collected and every
     // activity-result flow (photo picker, Save as, Print) fails. detach() clears it with the activity.

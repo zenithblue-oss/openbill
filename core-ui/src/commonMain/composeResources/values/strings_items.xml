@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Picker & Sheets -->
+    <string name="item_nil_rated_or_exempt">Nil-rated or exempt</string>
+    <string name="item_gst_rate_label">GST rate</string>
+    <string name="item_unit">Unit</string>
+    <string name="item_show_category">Show category</string>
+
+    <!-- List & selection -->
+    <string name="item_n_selected">%1$d selected</string>
+    <string name="item_items">Items</string>
+    <string name="item_select_shown">Select shown</string>
+    <string name="item_done">Done</string>
+    <string name="item_select">Select</string>
+    <string name="item_tap_items_to_select">Tap items to select them</string>
+    <string name="item_clear">Clear</string>
+    <string name="item_edit_n">Edit %1$d</string>
+    <string name="item_new_item">New item</string>
+    <string name="item_no_items_yet">No items yet</string>
+    <string name="item_no_items_description">Add the goods and services you sell, with their HSN/SAC and GST rate.</string>
+    <string name="item_search_placeholder">Search name, HSN/SAC or barcode</string>
+    <string name="item_search_placeholder_with_details">Search name, HSN/SAC, barcode or details</string>
+    <string name="item_filter_all">All</string>
+    <string name="item_filter_goods">Goods</string>
+    <string name="item_filter_services">Services</string>
+    <string name="item_category">Category</string>
+    <string name="item_any_category">Any category</string>
+    <string name="item_no_match">No match</string>
+    <string name="item_no_match_description">No item matches your search or filter.</string>
+    <string name="item_sac_code">SAC %1$s</string>
+    <string name="item_hsn_code">HSN %1$s</string>
+    <string name="item_gst_rate">GST %1$s%</string>
+    <string name="item_gst_rate_not_current_slab">GST %1$s% (not a current slab)</string>
+    <string name="item_edit_item">Edit item</string>
+    <string name="item_open_item_stock">Open item stock</string>
+
+    <plurals name="item_retired_rate_advisory">
+        <item quantity="one">%1$d item is on a GST rate that is not a slab today (%2$s). Open each marked item and pick its current rate. Posted invoices are not changed.</item>
+        <item quantity="other">%1$d items are on a GST rate that is not a slab today (%2$s). Open each marked item and pick its current rate. Posted invoices are not changed.</item>
+    </plurals>
+
+    <!-- Item Editor -->
+    <string name="item_added">Added %1$s</string>
+    <string name="item_saved">Saved %1$s</string>
+    <string name="item_photo_not_stored">; the photo could not be stored</string>
+    <string name="item_stock">Stock</string>
+    <string name="item_remove_item">Remove item</string>
+    <string name="item_name_required">Name *</string>
+    <string name="item_goods">Goods</string>
+    <string name="item_service">Service</string>
+    <string name="item_photo">Photo</string>
+    <string name="item_photo_supporting">Shown in the item list, POS and item search</string>
+    <string name="item_category_placeholder">Optional, for filtering and bulk edits</string>
+    <string name="item_unit_required">Unit *</string>
+    <string name="item_alternate_unit">Alternate unit</string>
+    <string name="item_alternate_unit_placeholder">Optional, such as box or dozen</string>
+    <string name="item_alt_holds">1 %1$s holds</string>
+    <string name="item_alt_supporting">Bills can enter quantity in %1$s; stock stays in %2$s</string>
+    <string name="item_no_alternate_unit">No alternate unit</string>
+    <string name="item_sac_code_label">SAC code</string>
+    <string name="item_hsn_code_label">HSN code</string>
+    <string name="item_hsn_digits_supporting">4 to 8 digits</string>
+    <string name="item_search_hsn_offline">Search HSN/SAC codes (offline)</string>
+    <string name="item_hsn_sac_codes">HSN/SAC codes</string>
+    <string name="item_code_or_description">Code or description</string>
+    <string name="item_close">Close</string>
+    <string name="item_sale_price_before_gst">Sale price (before GST)</string>
+    <string name="item_sale_price_supporting">You can switch a line to GST-inclusive pricing on the invoice</string>
+    <string name="item_purchase_price">Purchase price</string>
+    <string name="item_track_stock">Track stock</string>
+    <string name="item_track_stock_supporting">Purchases add stock, sales deduct it</string>
+    <string name="item_batch_and_expiry">Batch and expiry</string>
+    <string name="item_batch_and_expiry_supporting">Enter a batch number on each purchase and sale</string>
+    <string name="item_serial_imei">Serial / IMEI numbers</string>
+    <string name="item_serial_imei_supporting">One number per unit; duplicates are rejected</string>
+    <string name="item_low_stock_level">Low-stock level</string>
+    <string name="item_low_stock_supporting">Alert when stock falls to this</string>
+    <string name="item_reorder_quantity">Reorder quantity</string>
+    <string name="item_reorder_supporting">Suggested order in the low-stock report</string>
+    <string name="item_opening_stock">Opening stock</string>
+    <string name="item_cost_per_unit">Cost per unit</string>
+    <string name="item_more_details">More details</string>
+    <string name="item_custom_field_removed_supporting">No longer a field of this business; clear it to remove</string>
+    <string name="item_barcode">Barcode</string>
+    <string name="item_barcode_supporting">Scan or type the product\'s code, or generate one for your own labels</string>
+    <string name="item_generate_barcode">Generate barcode</string>
+    <string name="item_save_item">Save item</string>
+    <string name="item_saving">Saving…</string>
+
+    <!-- Dialogs & Actions -->
+    <string name="item_remove_title">Remove this item?</string>
+    <string name="item_remove_description">It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after.</string>
+    <string name="item_undo">Undo</string>
+    <string name="item_removed">Removed %1$s</string>
+    <string name="item_remove">Remove</string>
+    <string name="item_keep">Keep</string>
+    <string name="item_discard_changes_message">Your changes to this item have not been saved.</string>
+</resources>

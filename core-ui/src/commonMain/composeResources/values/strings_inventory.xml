@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Near expiry card & dialog -->
+    <string name="stock_show_batches">Show batches</string>
+    <plurals name="stock_batch_expires_within_days">
+        <item quantity="one">%1$d batch expires within %2$d days</item>
+        <item quantity="other">%1$d batches expire within %2$d days</item>
+    </plurals>
+    <string name="stock_n_already_expired_tap">%1$d already expired · tap to see them</string>
+    <string name="stock_sell_these_first_tap">Sell these first · tap to see them</string>
+    <string name="stock_near_expiry">Near expiry</string>
+    <string name="stock_item">Item</string>
+    <string name="stock_item_batch">%1$s · batch %2$s</string>
+    <string name="stock_batch_expiry_supporting">%1$s in stock · expires %2$s · %3$s</string>
+    <string name="stock_expired_n_days_ago">expired %1$d days ago</string>
+    <string name="stock_expires_today">expires today</string>
+    <string name="stock_n_days_left">%1$d days left</string>
+    <string name="stock_close">Close</string>
+
+    <!-- Stock value card -->
+    <string name="stock_open_stock">Open stock</string>
+    <plurals name="stock_n_items_low">
+        <item quantity="one">%1$d item low on stock</item>
+        <item quantity="other">%1$d items low on stock</item>
+    </plurals>
+    <string name="stock_in_hand">Stock in hand</string>
+    <string name="stock_value_summary">Stock value %1$s · %2$d items tracked</string>
+
+    <!-- Stock summary screen -->
+    <string name="stock_title">Stock</string>
+    <string name="stock_value_weighted_avg">Stock value (weighted average cost)</string>
+    <string name="stock_adjust_stock">Adjust stock</string>
+    <string name="stock_transfer">Transfer</string>
+    <string name="stock_godowns_count">Godowns (%1$d)</string>
+    <string name="stock_barcode_labels">Barcode labels</string>
+    <string name="stock_search_placeholder">Search item, SKU or barcode</string>
+    <string name="stock_filter_all_count">All (%1$d)</string>
+    <string name="stock_filter_low_stock_count">Low stock (%1$d)</string>
+    <string name="stock_no_stock_items">No stock items</string>
+    <string name="stock_no_stock_items_description">Turn on stock tracking for an item to see its stock here.</string>
+    <string name="stock_no_match">No match</string>
+    <string name="stock_no_match_description">No item matches your search or filter.</string>
+    <string name="stock_no_movements">No movements</string>
+    <string name="stock_low_at">low at %1$s</string>
+    <string name="stock_order_qty">order %1$s</string>
+    <string name="stock_open_item_stock">Open item stock</string>
+
+    <!-- Item stock screen -->
+    <string name="stock_item_stock">Item stock</string>
+    <string name="stock_edit">Edit</string>
+    <string name="stock_item_not_found">Item not found</string>
+    <string name="stock_item_not_found_description">It may have been removed.</string>
+    <string name="stock_in_stock">In stock</string>
+    <string name="stock_value_average_cost">Value %1$s · average cost %2$s</string>
+    <string name="stock_low_stock_level">low-stock level %1$s</string>
+    <string name="stock_barcode">Barcode %1$s</string>
+    <string name="stock_adjust">Adjust</string>
+    <string name="stock_print_labels">Print labels</string>
+    <string name="stock_tracking_off_manage">Stock tracking is off for this item; turn it on in Edit to record stock.</string>
+    <string name="stock_tracking_off">Stock tracking is off for this item.</string>
+    <string name="stock_section_by_godown">By godown</string>
+    <string name="stock_section_batches">Batches</string>
+    <string name="stock_expires">expires %1$s</string>
+    <string name="stock_section_serials_in_stock">Serial numbers in stock (%1$d)</string>
+    <string name="stock_none">None</string>
+    <string name="stock_section_price_changes">Price changes</string>
+    <string name="stock_price_sale_change">Sale %1$s → %2$s</string>
+    <string name="stock_price_purchase_change">Purchase %1$s → %2$s</string>
+    <string name="stock_section_movements">Movements</string>
+    <string name="stock_no_movements_yet">No stock movements yet.</string>
+
+    <!-- Stock entry screen -->
+    <string name="stock_transfer_title">Stock transfer</string>
+    <string name="stock_item_required">Item *</string>
+    <string name="stock_turn_on_stock_tracking_first">Turn on stock tracking for an item first</string>
+    <string name="stock_from_godown_required">From godown *</string>
+    <string name="stock_godown_required">Godown *</string>
+    <string name="stock_to_godown_required">To godown *</string>
+    <string name="stock_add_in">Add stock (in)</string>
+    <string name="stock_remove_out">Remove stock (out)</string>
+    <string name="stock_date">Date</string>
+    <string name="stock_quantity_required">Quantity *</string>
+    <string name="stock_unit_cost">Unit cost</string>
+    <string name="stock_unit_cost_supporting">Used for stock valuation; defaults to the purchase price</string>
+    <string name="stock_unit_cost_supporting_with_price">Used for stock valuation; defaults to the purchase price (%1$s)</string>
+    <string name="stock_batch_number_required">Batch number *</string>
+    <string name="stock_expiry_date">Expiry date</string>
+    <string name="stock_serials_required">Serial / IMEI numbers *</string>
+    <string name="stock_serials_supporting">One per unit, separated by new lines or commas (%1$d entered)</string>
+    <string name="stock_reason_required">Reason *</string>
+    <string name="stock_reason">Reason</string>
+    <string name="stock_kept_in_audit_trail">Kept in the audit trail</string>
+    <string name="stock_note">Note</string>
+    <string name="stock_record_transfer">Record transfer</string>
+    <string name="stock_record_adjustment">Record adjustment</string>
+    <string name="stock_saving">Saving…</string>
+    <string name="stock_no_items_track_stock">No items track stock yet. Turn on stock tracking in an item.</string>
+    <string name="stock_to_godown">To godown</string>
+    <string name="stock_godown">Godown</string>
+    <string name="stock_err_choose_item">Choose an item</string>
+    <string name="stock_err_quantity_above_zero">Enter a quantity above zero</string>
+    <string name="stock_err_choose_godown">Choose a godown</string>
+    <string name="stock_err_no_financial_year">No financial year covers this date</string>
+    <string name="stock_err_give_reason">Give a reason</string>
+    <string name="stock_err_different_godown">Choose a different destination godown</string>
+    <string name="stock_transfer_recorded">Transfer recorded</string>
+    <string name="stock_adjusted">Stock adjusted</string>
+    <string name="stock_could_not_record">Could not record</string>
+
+    <!-- Godowns screen -->
+    <string name="stock_godowns_title">Godowns</string>
+    <string name="stock_add_godown">Add godown</string>
+    <string name="stock_godown_default_supporting">Default for invoices and purchases</string>
+    <string name="stock_godown_tap_to_rename">Tap to rename</string>
+    <string name="stock_godown_make_default">Make default</string>
+    <string name="stock_godown_rename_label">Rename godown</string>
+    <string name="stock_new_godown">New godown</string>
+    <string name="stock_rename_godown">Rename godown</string>
+    <string name="stock_godown_name">Name</string>
+    <string name="stock_err_name_required">Name is required</string>
+    <string name="stock_err_godown_exists">A godown with this name exists</string>
+    <string name="stock_save">Save</string>
+    <string name="stock_cancel">Cancel</string>
+</resources>

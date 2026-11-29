@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Appearance: app language row and its picker. -->
+    <string name="language_title">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_hint">Applies to the whole app and reopens the current screen. Business data and printed invoices are not changed.</string>
+</resources>

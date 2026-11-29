@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Money editor errors & messages -->
+    <string name="med_err_fx_settle">To settle an exchange difference, allocate to one foreign-currency invoice and use one payment mode</string>
+    <string name="med_err_enter_discount">Enter a valid discount</string>
+    <string name="med_err_enter_amount_above_zero">Enter an amount above zero</string>
+    <string name="med_err_choose_account">Choose an account</string>
+    <string name="med_err_no_financial_year">No financial year covers this date</string>
+    <string name="med_err_choose_party">Choose a party</string>
+    <string name="med_err_choose_category">Choose a category</string>
+    <string name="med_err_choose_different_dest_account">Choose a different destination account</string>
+    <string name="med_err_enter_valid_gst">Enter a valid GST amount</string>
+    <string name="med_err_check_allocated_amounts">Check the allocated amounts</string>
+    <string name="med_err_enter_amount_above_zero_each_mode">Enter an amount above zero for each mode</string>
+    <string name="med_err_choose_account_each_mode">Choose an account for each mode</string>
+    <string name="med_could_not_record">Could not record</string>
+    <string name="med_recorded">%1$s recorded</string>
+
+    <!-- Money editor fields & labels -->
+    <string name="med_received_from">Received from *</string>
+    <string name="med_paid_to">Paid to *</string>
+    <string name="med_category">Category *</string>
+    <string name="med_new">New</string>
+    <string name="med_amount">Amount *</string>
+    <string name="med_input_gst_to_claim">Input GST to claim (ITC)</string>
+    <string name="med_input_gst_supporting">GST included in the amount that you can claim; leave blank if none</string>
+    <string name="med_date">Date</string>
+    <string name="med_received_into">Received into *</string>
+    <string name="med_from_account">From account *</string>
+    <string name="med_paid_from">Paid from *</string>
+    <string name="med_to_account">To account *</string>
+    <string name="med_mode">Mode</string>
+    <string name="med_optional">(optional)</string>
+    <string name="med_also_paid_by">Also paid by</string>
+    <string name="med_remove">Remove</string>
+    <string name="med_account_required">Account *</string>
+    <string name="med_split_add_mode">Split: add another payment mode</string>
+    <string name="med_total">Total %1$s</string>
+    <string name="med_notes">Notes</string>
+    <string name="med_settle">Settle %1$s</string>
+    <string name="med_invoices">invoices</string>
+    <string name="med_bills">bills</string>
+    <string name="med_auto_oldest_first">Auto (oldest first)</string>
+    <string name="med_unnumbered">Unnumbered</string>
+    <string name="med_date_due">%1$s · due %2$s</string>
+    <string name="med_allocated_more_than_amount">Allocated %1$s is more than the amount</string>
+    <string name="med_and_discount">and discount</string>
+    <string name="med_allocated_advance">Allocated %1$s · on account (advance) %2$s</string>
+    <string name="med_exchange_gain">Exchange gain</string>
+    <string name="med_exchange_loss">Exchange loss</string>
+    <string name="med_the_invoice">the invoice</string>
+    <string name="med_exchange_diff_note">of %1$s posts to %2$s; %3$s (%4$s) is settled in full.</string>
+    <string name="med_settle_diff_gain_loss">Settle difference as exchange gain/loss</string>
+    <string name="med_enter_rupees_actually">Enter the rupees actually %1$s</string>
+    <string name="med_received">received</string>
+    <string name="med_paid">paid</string>
+    <string name="med_foreign_currency_invoice_supporting">For a foreign-currency invoice whose rupee value changed with the exchange rate</string>
+    <string name="med_settlement_discount">Settlement discount</string>
+    <string name="med_settlement_discount_supporting">Settles %1$s together with the amount (₹980 paid + ₹20 discount clears ₹1,000); any part not allocated above settles what is still open, oldest first. Posted to %2$s. With a discount the amount can be left blank to write off the balance.</string>
+    <string name="med_no_open_documents">No open %1$s; the amount is kept on account as an advance.</string>
+    <string name="med_save">Save</string>
+    <string name="med_saving">Saving…</string>
+
+    <!-- Money editor pickers & dialogs -->
+    <string name="med_party">Party</string>
+    <string name="med_add_party_first">Add a party first.</string>
+    <string name="med_account">Account</string>
+    <string name="med_cash">Cash</string>
+    <string name="med_bank">Bank</string>
+    <string name="med_category_title">Category</string>
+    <string name="med_no_categories_manager">No categories yet. Use New to add one, such as Rent or Salary.</string>
+    <string name="med_no_categories_employee">No categories yet. Ask an owner or manager to add one, such as Rent or Salary.</string>
+    <string name="med_new_expense_category">New expense category</string>
+    <string name="med_name">Name</string>
+    <string name="med_category_placeholder">e.g. Rent</string>
+    <string name="med_name_required">Name is required</string>
+    <string name="med_account_exists">An account with this name exists</string>
+    <string name="med_add">Add</string>
+    <string name="med_cancel">Cancel</string>
+
+    <!-- Money dashboard & overview -->
+    <string name="mon_to_receive">To receive</string>
+    <string name="mon_to_pay">To pay</string>
+    <string name="mon_cash_and_bank">Cash &amp; bank</string>
+    <string name="mon_open_label">Open %1$s</string>
+    <string name="mon_title">Money</string>
+    <string name="mon_add_account">Add account</string>
+    <string name="mon_cash">Cash</string>
+    <string name="mon_bank">Bank</string>
+    <string name="mon_outstanding">Outstanding</string>
+    <string name="mon_receivables">Receivables</string>
+    <string name="mon_receivables_description">Customers who owe you, with ageing</string>
+    <string name="mon_payables">Payables</string>
+    <string name="mon_payables_description">Suppliers you owe, with ageing</string>
+    <string name="mon_reports">Reports</string>
+    <string name="mon_reports_and_gst">Reports and GST</string>
+    <string name="mon_reports_description">Registers, day book, P&amp;L, stock, GSTR-1, Tally export</string>
+    <string name="mon_documents">Documents</string>
+    <string name="mon_doc_quotations">Quotations</string>
+    <string name="mon_doc_proforma">Proforma invoices</string>
+    <string name="mon_doc_delivery_challan">Delivery challans</string>
+    <string name="mon_doc_sales_orders">Sales orders</string>
+    <string name="mon_doc_purchase_orders">Purchase orders</string>
+    <plurals name="mon_n_documents">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
+    <string name="mon_recurring_invoices">Recurring invoices</string>
+    <string name="mon_recurring_invoices_description">Invoices made on a schedule; pause, resume or delete</string>
+    <string name="mon_recent_payments_expenses">Recent payments and expenses</string>
+    <string name="mon_recent_empty">Payments, expenses and transfers you record appear here.</string>
+    <string name="mon_exchange_difference">exchange difference %1$s</string>
+    <string name="mon_discount">discount %1$s</string>
+    <string name="mon_new_account">New account</string>
+    <string name="mon_edit_account">Edit account</string>
+    <string name="mon_name_required">Name *</string>
+    <string name="mon_account_name_placeholder">e.g. HDFC current a/c</string>
+    <string name="mon_opening_balance">Opening balance</string>
+    <string name="mon_opening_balance_supporting">Negative for an overdraft</string>
+    <string name="mon_err_name_required">Name is required</string>
+    <string name="mon_err_enter_valid_amount">Enter a valid amount</string>
+    <string name="mon_err_account_exists">An account with this name exists</string>
+    <string name="mon_save">Save</string>
+    <string name="mon_cancel">Cancel</string>
+</resources>

@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sync server screen -->
+    <string name="sync_title">Sync server</string>
+    <string name="sync_not_available">Sync is not available in this build.</string>
+    <string name="sync_intro">Keep this business in step across your devices through a server you run: your own computer, a small box, or a hosted one. Every device keeps a full copy and works offline; changes are exchanged when they can reach the server.</string>
+
+    <!-- Connect form -->
+    <string name="sync_err_not_pairing_link">That is not an OpenBill pairing link. It starts with openbill://pair</string>
+    <string name="sync_connected_seeded">Connected. This device\'s data is now on the server.</string>
+    <string name="sync_the_server">the server</string>
+    <string name="sync_connected_resumed">Connected again. Changes made while disconnected are being sent.</string>
+    <string name="sync_could_not_connect">Could not connect</string>
+    <string name="sync_connect_this_device">Connect this device</string>
+    <string name="sync_connect_instructions">Ask the owner for a pairing code, or scan the QR code shown on a connected device (Sync server > Add another device).</string>
+    <string name="sync_pairing_link">Pairing link</string>
+    <string name="sync_use_this_link">Use this link</string>
+    <string name="sync_or_type_them">or type them</string>
+    <string name="sync_server_address">Server address</string>
+    <string name="sync_pairing_code">Pairing code</string>
+    <string name="sync_certificate_fingerprint">Certificate fingerprint (own server with a self-signed certificate)</string>
+    <string name="sync_fingerprint_placeholder">SHA-256, filled in by the link</string>
+    <string name="sync_warning">Warning</string>
+    <string name="sync_warn_insecure_http">This address is not encrypted (http). Your business data would travel in the clear. Use https, or allow it only on a network you control.</string>
+    <string name="sync_allow_unencrypted_http">Allow unencrypted http on my own network</string>
+    <string name="sync_connect">Connect</string>
+    <string name="sync_connecting">Connecting…</string>
+    <string name="sync_connect_device_title">Connect this device?</string>
+    <string name="sync_confirm_replace_left">If this code is for %1$s, the workspace this device left, nothing is replaced: its kept changes are sent and numbering carries on in series %2$s.\n\nOtherwise:</string>
+    <string name="sync_confirm_replace_text">If the server is empty, this device\'s businesses are uploaded to it. If the server already holds data, that data replaces what is on this device; the current data is kept as a safety copy on this device first.</string>
+    <string name="sync_cancel">Cancel</string>
+
+    <!-- Joined dialog -->
+    <string name="sync_connected_to_name">Connected to %1$s</string>
+    <string name="sync_joined_dialog_text">This device now has the server\'s data. OpenBill restarts to open it (on a computer it closes: start it again).</string>
+    <string name="sync_restart_now">Restart now</string>
+
+    <!-- Connected section -->
+    <string name="sync_could_not_load_devices">Could not load devices</string>
+    <string name="sync_device_series_info">This device: %1$s, series %2$s. Every device numbers in its own series, so numbers never repeat.</string>
+    <string name="sync_device_series_info_pinned">This device: %1$s, series %2$s. Every device numbers in its own series, so numbers never repeat. Certificate pinned.</string>
+    <string name="sync_not_encrypted">Not encrypted (http).</string>
+    <string name="sync_signed_out_reused">The server signed this device out for safety: its sign-in was used twice, so a copy of it may exist somewhere else. Nothing was lost: its data and unsent changes are still here. Disconnect it (keeping the changes), then connect again with a new code from the owner; the changes are sent then.</string>
+    <string name="sync_signed_out_removed">Signed out: the owner removed this device from the server. Its data and unsent changes are still here. Disconnect it (keeping the changes), then connect again with a new code from the owner; the changes are sent then.</string>
+    <string name="sync_attention_needed">To continue, disconnect this device and connect it again with a new code from the owner. Everything here stays as it is.</string>
+    <plurals name="sync_media_waiting">
+        <item quantity="one">%1$d picture is still being sent or fetched (logos, signatures, item photos); a placeholder shows until it arrives.</item>
+        <item quantity="other">%1$d pictures are still being sent or fetched (logos, signatures, item photos); a placeholder shows until they arrive.</item>
+    </plurals>
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_sync_now">Sync now</string>
+    <string name="sync_add_another_device">Add another device</string>
+    <string name="sync_could_not_download_backup">Could not download the backup</string>
+    <string name="sync_preparing_backup">Preparing backup…</string>
+    <string name="sync_download_server_backup">Download server backup</string>
+    <string name="sync_backup_instructions">Owner only. Saves the server\'s copy of this business, with pictures, as a backup file. To use it without a server, choose Restore from backup in the Backup section (the app asks to leave the server first; the restored business is standalone).</string>
+    <string name="sync_wait_for_wifi">Wait for Wi-Fi: no background sync on mobile data</string>
+
+    <!-- Refused changes -->
+    <string name="sync_refused_changes">Refused changes (%1$d)</string>
+    <string name="sync_dismiss_all">Dismiss all</string>
+    <string name="sync_refused_changes_description">The server did not take these changes of this device, for the reason given. The server\'s version was kept; check the records and enter again what is still needed.</string>
+
+    <!-- Devices list -->
+    <string name="sync_devices_on_workspace">Devices on this workspace</string>
+    <string name="sync_refresh">Refresh</string>
+    <string name="sync_devices_not_available_signed_out">The device list is not available while this device is signed out.</string>
+    <string name="sync_loading">Loading…</string>
+    <string name="sync_device_mine">%1$s (this device)</string>
+    <string name="sync_device_item_removed">%1$s, series %2$s, removed %3$s</string>
+    <string name="sync_device_item_last_seen">%1$s, series %2$s, last seen %3$s</string>
+    <string name="sync_disconnect">Disconnect</string>
+    <string name="sync_remove">Remove</string>
+    <string name="sync_disconnect_this_device">Disconnect this device</string>
+    <string name="sync_remove_device_title">Remove %1$s?</string>
+    <string name="sync_remove_device_text">%1$s is signed out of the server at once and stops syncing. Its own copy of the data stays on it; changes it has not sent yet are not lost, but cannot be sent until it is paired again.</string>
+    <string name="sync_could_not_remove_device">Could not remove the device</string>
+
+    <!-- Disconnect dialog -->
+    <string name="sync_disconnect_device_title">Disconnect this device?</string>
+    <string name="sync_disconnect_device_text">All data stays on this device and it works on its own again. Numbering carries on from where it stands, so no number is repeated.</string>
+    <string name="sync_keep_changes_for_workspace">Keep my changes for %1$s: ones not sent yet, and new ones made while disconnected, are sent when this device connects to it again</string>
+    <string name="sync_disconnect_keep_changes_info">Connecting to another workspace later replaces this device\'s data with it (a safety copy is kept) and drops these changes.</string>
+    <string name="sync_disconnect_drop_changes">These changes stay in this device\'s data but are never sent. Connecting later starts from the server\'s data.</string>
+    <plurals name="sync_disconnect_drop_changes_pending">
+        <item quantity="one">These changes stay in this device\'s data but are never sent. Connecting later starts from the server\'s data (%1$d unsent change now).</item>
+        <item quantity="other">These changes stay in this device\'s data but are never sent. Connecting later starts from the server\'s data (%1$d unsent changes now).</item>
+    </plurals>
+    <string name="sync_disconnected_data_stays">Disconnected. Your data stays on this device.</string>
+
+    <!-- Left card -->
+    <string name="sync_disconnected_from_workspace">Disconnected from %1$s</string>
+    <plurals name="sync_changes_kept">
+        <item quantity="one">%1$d change kept, to be sent when you connect to %2$s again.</item>
+        <item quantity="other">%1$d changes kept, to be sent when you connect to %2$s again.</item>
+    </plurals>
+    <string name="sync_left_card_numbering_series">This device keeps numbering in series %1$s. Ask the owner for a new code to connect again.</string>
+    <string name="sync_forget_workspace">Forget %1$s</string>
+    <string name="sync_forget_workspace_title">Forget %1$s?</string>
+    <string name="sync_forget_dialog_text">Changes not sent yet stay in this device\'s data but are never sent, and connecting later starts from the server\'s data.</string>
+    <string name="sync_no_longer_remembers">This device no longer remembers %1$s.</string>
+    <string name="sync_forget">Forget</string>
+
+    <!-- Status line -->
+    <string name="sync_status_up_to_date">Up to date</string>
+    <string name="sync_status_connected">Connected</string>
+    <string name="sync_status_offline">Offline: changes wait on this device</string>
+    <string name="sync_status_signed_out">Signed out</string>
+    <string name="sync_status_needs_attention">Needs attention</string>
+    <string name="sync_status_not_connected">Not connected</string>
+    <string name="sync_last_sync">Last sync %1$s</string>
+    <string name="sync_not_synced_yet">Not synced yet</string>
+    <plurals name="sync_changes_waiting_to_be_sent">
+        <item quantity="one">%1$d change waiting to be sent</item>
+        <item quantity="other">%1$d changes waiting to be sent</item>
+    </plurals>
+
+    <!-- Rejected row -->
+    <string name="sync_no_reason_given">No reason given</string>
+    <string name="sync_dismiss">Dismiss</string>
+
+    <!-- Invite dialog -->
+    <string name="sync_could_not_create_code">Could not create a code</string>
+    <string name="sync_invite_instructions">On the other device open OpenBill > More > Sync server and scan this, or type the address and code. It works once, for ten minutes.</string>
+    <string name="sync_link">Link</string>
+    <string name="sync_share_pairing_link_title">OpenBill pairing link</string>
+    <string name="sync_share_link">Share link</string>
+    <string name="sync_done">Done</string>
+
+    <!-- QR code -->
+    <string name="sync_qr_too_long">The link is too long for a QR code; use the address and code.</string>
+    <string name="sync_qr_content_description">QR code with the pairing link. The same information is written below.</string>
+</resources>

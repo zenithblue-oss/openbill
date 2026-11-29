@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Party filter -->
+    <string name="party_filter_all">All</string>
+    <string name="party_filter_customers">Customers</string>
+    <string name="party_filter_suppliers">Suppliers</string>
+
+    <!-- Party list -->
+    <string name="party_parties">Parties</string>
+    <string name="party_new_party">New party</string>
+    <string name="party_no_parties_yet">No parties yet</string>
+    <string name="party_no_parties_description">Add the customers and suppliers you bill, with their GSTIN so tax is split correctly.</string>
+    <string name="party_search_placeholder">Search name, phone or GSTIN</string>
+    <string name="party_any_group">Any group</string>
+    <string name="party_no_match">No match</string>
+    <string name="party_no_match_description">No party matches your search or filter.</string>
+    <string name="party_dr">Dr</string>
+    <string name="party_cr">Cr</string>
+    <string name="party_edit_party">Edit party</string>
+    <string name="party_open_party_ledger">Open party ledger</string>
+    <string name="party_group_title">Party group</string>
+
+    <!-- Party actions & messages -->
+    <string name="party_removed">Removed %1$s</string>
+    <string name="party_undo">Undo</string>
+    <string name="party_added">Added %1$s</string>
+    <string name="party_saved">Saved %1$s</string>
+    <string name="party_ledger">Ledger</string>
+    <string name="party_remove_party">Remove party</string>
+    <string name="party_could_not_read_contact">Could not read the contact: %1$s</string>
+    <string name="party_fill_from_contacts">Fill from contacts</string>
+
+    <!-- Addresses -->
+    <string name="party_billing_address">Billing address</string>
+    <string name="party_street_address">Street address</string>
+    <string name="party_city">City</string>
+    <string name="party_pin_code">PIN code</string>
+    <string name="party_shipping_addresses">Shipping addresses</string>
+    <string name="party_default_delivery_site">Default delivery site</string>
+    <string name="party_delivery_site_n">Delivery site %1$d</string>
+    <string name="party_ship_to_gstin">Ship-to GSTIN</string>
+    <string name="party_leave_blank_unregistered">Leave blank for an unregistered site</string>
+    <string name="party_state">State</string>
+    <string name="party_choose_a_state">Choose a state</string>
+    <string name="party_remove_delivery_site">Remove delivery site</string>
+    <string name="party_add_shipping_address">Add shipping address</string>
+
+    <!-- Opening balance & Credit -->
+    <string name="party_opening_balance">Opening balance</string>
+    <string name="party_amount">Amount</string>
+    <string name="party_they_owe_me_dr">They owe me (Dr)</string>
+    <string name="party_i_owe_them_cr">I owe them (Cr)</string>
+    <string name="party_credit_and_group">Credit and group</string>
+    <string name="party_credit_limit">Credit limit</string>
+    <string name="party_blank_for_no_limit">Blank for no limit</string>
+    <string name="party_set_by_owner_or_manager">Set by an owner or manager</string>
+    <string name="party_credit_days">Credit days</string>
+    <string name="party_days">days</string>
+    <string name="party_sets_invoice_due_date">Sets the invoice due date</string>
+    <string name="party_group">Group</string>
+    <string name="party_group_supporting">Optional, such as Retail or Wholesale; filter parties and reports by it</string>
+
+    <!-- Export & Notes & Save -->
+    <string name="party_export">Export</string>
+    <string name="party_default_currency">Default currency</string>
+    <string name="party_currency_placeholder">e.g. USD</string>
+    <string name="party_default_currency_supporting">Filled in on new export or SEZ invoices for this party; you still enter the exchange rate. Leave blank for rupees.</string>
+    <string name="party_notes">Notes</string>
+    <string name="party_save_party">Save party</string>
+    <string name="party_saving">Saving…</string>
+
+    <!-- Dialogs -->
+    <string name="party_remove_confirm_title">Remove this party?</string>
+    <string name="party_remove_confirm_message">It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after.</string>
+    <string name="party_remove">Remove</string>
+    <string name="party_keep">Keep</string>
+    <string name="party_discard_changes_message">Your changes to this party have not been saved.</string>
+
+    <!-- Special rates -->
+    <string name="party_special_rates">Special rates</string>
+    <string name="party_special_rates_description">New sale lines for this party start at these rates instead of the item price; you can still change a line.</string>
+    <string name="party_item_price">Item price %1$s</string>
+    <string name="party_change_rate">Change rate</string>
+    <string name="party_add_special_rate">Add special rate</string>
+    <string name="party_special_rate_for">Special rate for</string>
+    <string name="party_no_items_special_rate">Every item already has a special rate, or there are no items yet.</string>
+    <string name="party_rate_for_this_party">Rate for this party</string>
+    <string name="party_rate_supporting">Before GST. Item price %1$s</string>
+    <string name="party_could_not_save_rate">Could not save the rate</string>
+    <string name="party_save">Save</string>
+    <string name="party_special_rate_removed">Special rate removed</string>
+    <string name="party_could_not_remove_rate">Could not remove the rate</string>
+    <string name="party_cancel">Cancel</string>
+
+    <!-- Core fields -->
+    <string name="party_name_required">Name *</string>
+    <string name="party_phone">Phone</string>
+    <string name="party_email">Email</string>
+    <string name="party_gstin">GSTIN</string>
+    <string name="party_gstin_offline_supporting">PAN %1$s · %2$s (read from the GSTIN offline; name and address are not looked up)</string>
+    <string name="party_unknown_state">unknown state</string>
+    <string name="party_gstin_optional_supporting">Optional. A valid GSTIN fills in the state and shows the PAN.</string>
+    <string name="party_state_place_of_supply">State (place of supply)</string>
+    <string name="party_type_customer">Customer</string>
+    <string name="party_type_supplier">Supplier</string>
+    <string name="party_type_both">Customer &amp; supplier</string>
+
+    <!-- Quick add -->
+    <string name="party_quick_add_description">Add the essentials now; you can fill in the address later from Parties.</string>
+</resources>

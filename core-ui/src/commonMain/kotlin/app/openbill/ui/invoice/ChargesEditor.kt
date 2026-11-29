@@ -49,6 +49,28 @@ import app.openbill.ui.format.Fmt
 import app.openbill.ui.format.Parse
 import app.openbill.ui.items.GstRateSheet
 import app.openbill.ui.theme.Spacing
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.chg_add_charge
+import app.openbill.ui.res.chg_amount_includes_gst
+import app.openbill.ui.res.chg_amount_includes_gst_supporting
+import app.openbill.ui.res.chg_amount_required
+import app.openbill.ui.res.chg_basis_explicit_rate_supporting
+import app.openbill.ui.res.chg_basis_non_taxable_supporting
+import app.openbill.ui.res.chg_basis_principal_supply_supporting
+import app.openbill.ui.res.chg_done
+import app.openbill.ui.res.chg_edit_charge
+import app.openbill.ui.res.chg_gst_as_items
+import app.openbill.ui.res.chg_gst_rate
+import app.openbill.ui.res.chg_gst_rate_label
+import app.openbill.ui.res.chg_incl
+import app.openbill.ui.res.chg_name_required
+import app.openbill.ui.res.chg_no_gst
+import app.openbill.ui.res.chg_remove_charge
+import app.openbill.ui.res.chg_section_title
+import app.openbill.ui.res.chg_section_title_count
+import app.openbill.ui.res.chg_tax
+import app.openbill.ui.res.chg_tax_on_charge
 
 /** The charge dialog's text inputs. */
 data class ChargeForm(
@@ -91,7 +113,7 @@ object ChargeRules {
 /** "Additional charges" section: one card per charge plus an add button. */
 @Composable
 fun ChargesSection(state: InvoiceEditorState, onAdd: () -> Unit, onEdit: (DraftCharge) -> Unit) {
-    SectionHeader(if (state.charges.isEmpty()) "Additional charges" else "Additional charges (${state.charges.size})")
+    SectionHeader(if (state.charges.isEmpty()) stringResource(Res.string.chg_section_title) else stringResource(Res.string.chg_section_title_count, state.charges.size))
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         state.charges.forEachIndexed { index, c ->
             val result = state.summary?.chargeResults?.getOrNull(index)
@@ -106,10 +128,10 @@ fun ChargesSection(state: InvoiceEditorState, onAdd: () -> Unit, onEdit: (DraftC
                             add(Fmt.money(c.amount, state.currency))
                             add(
                                 when (c.basis) {
-                                    ChargeTaxBasis.NON_TAXABLE -> "No GST"
-                                    ChargeTaxBasis.EXPLICIT_RATE -> "GST ${Fmt.percent(c.gstRate)}%"
-                                    ChargeTaxBasis.PRINCIPAL_SUPPLY -> "GST as items"
-                                } + if (c.inclusive && c.basis != ChargeTaxBasis.NON_TAXABLE) " incl." else "",
+                                    ChargeTaxBasis.NON_TAXABLE -> stringResource(Res.string.chg_no_gst)
+                                    ChargeTaxBasis.EXPLICIT_RATE -> stringResource(Res.string.chg_gst_rate, Fmt.percent(c.gstRate))
+                                    ChargeTaxBasis.PRINCIPAL_SUPPLY -> stringResource(Res.string.chg_gst_as_items)
+                                } + if (c.inclusive && c.basis != ChargeTaxBasis.NON_TAXABLE) " " + stringResource(Res.string.chg_incl) else "",
                             )
                         }.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
@@ -121,7 +143,7 @@ fun ChargesSection(state: InvoiceEditorState, onAdd: () -> Unit, onEdit: (DraftC
         FilledTonalButton(onClick = onAdd) {
             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-            Text("Add charge")
+            Text(stringResource(Res.string.chg_add_charge))
         }
     }
 }
@@ -146,20 +168,20 @@ fun ChargeEditor(
     val current = edit
     FullScreenEditor(
         visible = form != null,
-        title = if (current.key == null) "Add charge" else "Edit charge",
-        confirmLabel = "Done",
+        title = if (current.key == null) stringResource(Res.string.chg_add_charge) else stringResource(Res.string.chg_edit_charge),
+        confirmLabel = stringResource(Res.string.chg_done),
         onConfirm = { errors = onSave(edit) },
         onClose = onDismiss,
     ) {
         FormColumn {
-            FormField("Name *", current.name, { edit = edit.copy(name = it) }, error = errors["name"])
+            FormField(stringResource(Res.string.chg_name_required), current.name, { edit = edit.copy(name = it) }, error = errors["name"])
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 ChargeRules.suggestions.forEach { s ->
                     SelectableChip(s, current.name == s, { edit = edit.copy(name = s) })
                 }
             }
             FormField(
-                "Amount *",
+                stringResource(Res.string.chg_amount_required),
                 current.amount,
                 { edit = edit.copy(amount = it) },
                 error = errors["amount"],
@@ -168,14 +190,14 @@ fun ChargeEditor(
                 imeAction = ImeAction.Done,
                 onImeAction = { errors = onSave(edit) },
             )
-            PickerField("Tax", ChargeRules.basisLabel(current.basis), { pickBasis = true })
+            PickerField(stringResource(Res.string.chg_tax), ChargeRules.basisLabel(current.basis), { pickBasis = true })
             if (current.basis == ChargeTaxBasis.EXPLICIT_RATE) {
-                PickerField("GST rate", "${Fmt.percent(current.gstRate)}%", { pickRate = true })
+                PickerField(stringResource(Res.string.chg_gst_rate_label), "${Fmt.percent(current.gstRate)}%", { pickRate = true })
             }
             if (current.basis != ChargeTaxBasis.NON_TAXABLE) {
                 ListItem(
-                    headlineContent = { Text("Amount includes GST") },
-                    supportingContent = { Text("Turn on when the amount above already has GST in it") },
+                    headlineContent = { Text(stringResource(Res.string.chg_amount_includes_gst)) },
+                    supportingContent = { Text(stringResource(Res.string.chg_amount_includes_gst_supporting)) },
                     trailingContent = { Switch(checked = current.inclusive, onCheckedChange = null) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.toggleable(value = current.inclusive, role = Role.Switch) { edit = edit.copy(inclusive = it) },
@@ -186,22 +208,25 @@ fun ChargeEditor(
                 TextButton(onClick = { onDelete(key) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                     Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text("Remove charge")
+                    Text(stringResource(Res.string.chg_remove_charge))
                 }
             }
             Spacer(Modifier.height(Spacing.lg))
         }
     }
     if (pickBasis) {
+        val nonTaxableSupporting = stringResource(Res.string.chg_basis_non_taxable_supporting)
+        val explicitRateSupporting = stringResource(Res.string.chg_basis_explicit_rate_supporting)
+        val principalSupplySupporting = stringResource(Res.string.chg_basis_principal_supply_supporting)
         app.openbill.ui.components.PickerSheet(
-            title = "Tax on this charge",
+            title = stringResource(Res.string.chg_tax_on_charge),
             options = ChargeTaxBasis.entries.toList(),
             label = { ChargeRules.basisLabel(it) },
             supporting = {
                 when (it) {
-                    ChargeTaxBasis.NON_TAXABLE -> "Outside the value of supply, no GST"
-                    ChargeTaxBasis.EXPLICIT_RATE -> "Pick a GST slab"
-                    ChargeTaxBasis.PRINCIPAL_SUPPLY -> "Taxed like the items it travels with"
+                    ChargeTaxBasis.NON_TAXABLE -> nonTaxableSupporting
+                    ChargeTaxBasis.EXPLICIT_RATE -> explicitRateSupporting
+                    ChargeTaxBasis.PRINCIPAL_SUPPLY -> principalSupplySupporting
                 }
             },
             selected = { it == current.basis },

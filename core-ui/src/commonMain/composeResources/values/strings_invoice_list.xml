@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Document fields editor -->
+    <string name="docf_document_details">Document details</string>
+    <string name="docf_reverse_charge">Reverse charge</string>
+    <string name="docf_reverse_charge_purchase_sub">You pay this GST to the government, not to the supplier</string>
+    <string name="docf_reverse_charge_sale_sub">GST is shown but the customer pays it; the total leaves it out</string>
+    <string name="docf_export_or_sez_supply">Export or SEZ supply</string>
+    <string name="docf_export_regular_supply">No (regular supply)</string>
+    <string name="docf_export_igst_charged">IGST is charged</string>
+    <string name="docf_export_zero_rated">Zero-rated: no IGST</string>
+    <string name="docf_shipping_bill_no">Shipping bill no.</string>
+    <string name="docf_shipping_bill_date">Shipping bill date</string>
+    <string name="docf_port_code">Port code</string>
+    <string name="docf_lut_reference">LUT / bond reference</string>
+    <string name="docf_invoice_currency">Invoice currency</string>
+    <string name="docf_currency_manager_only">Only an owner or manager can set the currency and exchange rate</string>
+    <string name="docf_currency_blank_rupees">Blank for rupees; e.g. USD to bill in dollars</string>
+    <string name="docf_rates_in_currency">Rates and charges on this invoice are in %1$s</string>
+    <string name="docf_exchange_rate">Exchange rate (₹ per 1 %1$s) *</string>
+    <string name="docf_exchange_rate_supporting">GST, ledger and returns use rupees at this rate</string>
+    <string name="docf_currency_note">Currency note (printed only)</string>
+    <string name="docf_transport_details">Transport details</string>
+    <string name="docf_transport_details_sub">Transporter, vehicle, LR number and distance</string>
+    <string name="docf_transporter_name">Transporter name</string>
+    <string name="docf_transporter_id_gstin">Transporter ID / GSTIN</string>
+    <string name="docf_vehicle_no">Vehicle no.</string>
+    <string name="docf_distance">Distance</string>
+    <string name="docf_unit_km">km</string>
+    <string name="docf_lr_doc_no">LR / doc no.</string>
+    <string name="docf_lr_doc_date">LR / doc date</string>
+    <string name="docf_other_details">Other details</string>
+    <string name="docf_other_details_sub">PO, e-way bill, e-commerce operator, your own fields</string>
+    <string name="docf_po_no">PO no.</string>
+    <string name="docf_po_date">PO date</string>
+    <string name="docf_eway_bill_no">E-way bill no.</string>
+    <string name="docf_eway_bill_supporting">Generated on the e-way bill portal; printed as text</string>
+    <string name="docf_ecommerce_operator_gstin">E-commerce operator GSTIN</string>
+    <string name="docf_ecommerce_supporting">When sold through a marketplace</string>
+    <string name="docf_remove_field">Remove field %1$s</string>
+    <string name="docf_add_your_own_field">Add your own field</string>
+    <string name="docf_gstr1_b2b">GSTR-1: B2B, %1$s</string>
+    <string name="docf_gstr1_exports">GSTR-1: exports, %1$s</string>
+    <string name="docf_add_a_field">Add a field</string>
+    <string name="docf_custom_label_hint">The label is remembered for this business; fill its value on each document.</string>
+    <string name="docf_label">Label</string>
+    <string name="docf_field_already_exists">This field already exists</string>
+    <string name="docf_label_placeholder">e.g. Order ref</string>
+    <string name="docf_add">Add</string>
+    <string name="docf_cancel">Cancel</string>
+
+    <!-- Invoice list screen -->
+    <string name="invl_status_all">All</string>
+    <string name="invl_status_drafts">Drafts</string>
+    <string name="invl_status_posted">Posted</string>
+    <string name="invl_status_cancelled">Cancelled</string>
+    <string name="invl_status_issued">Issued</string>
+    <string name="invl_title_purchases">Purchases</string>
+    <string name="invl_title_invoices">Invoices</string>
+    <string name="invl_pos">POS</string>
+    <string name="invl_new_doc">New %1$s</string>
+    <string name="invl_new_purchase">New purchase</string>
+    <string name="invl_new_invoice">New invoice</string>
+    <string name="invl_no_title_yet">No %1$s yet</string>
+    <string name="invl_empty_po_desc">Send one to the supplier; convert it to a purchase bill when the goods arrive.</string>
+    <string name="invl_empty_doc_desc">Issue one to the party; convert it to an invoice when they confirm.</string>
+    <string name="invl_empty_purchase_desc">Record a supplier\'s bill to add its items to stock and claim input GST.</string>
+    <string name="invl_no_invoices_yet">No invoices yet</string>
+    <string name="invl_empty_sales_add_customer">Add the customer you bill first, then create your first GST invoice.</string>
+    <string name="invl_empty_sales_create_invoice">Create your first GST invoice. Pick items from your list or type a custom line.</string>
+    <string name="invl_add_a_party">Add a party</string>
+    <string name="invl_search_placeholder">Search number or party</string>
+    <string name="invl_filter_count">%1$s (%2$d)</string>
+    <string name="invl_empty_no_match">No match</string>
+    <string name="invl_empty_no_match_desc">No invoice matches your search or filter.</string>
+    <string name="invl_no_party">No party</string>
+    <string name="invl_not_numbered">Not numbered</string>
+    <string name="invl_bill_number">Bill %1$s</string>
+    <string name="invl_open_invoice">Open invoice</string>
+    <string name="invl_sales_this_month">Sales this month</string>
+    <plurals name="invl_posted_invoices_count">
+        <item quantity="one">%1$d invoice posted</item>
+        <item quantity="other">%1$d invoices posted</item>
+    </plurals>
+    <plurals name="invl_open_drafts_count">
+        <item quantity="one">%1$d draft open</item>
+        <item quantity="other">%1$d drafts open</item>
+    </plurals>
+    <string name="invl_bulk_stopped_after">Stopped after %1$d of %2$d</string>
+    <string name="invl_bulk_export_pdfs">Export PDFs</string>
+    <string name="invl_bulk_export_count_pdfs">Export %1$d PDFs</string>
+    <string name="invl_bulk_print_all">Print all</string>
+    <string name="invl_bulk_print_count">Print %1$d</string>
+    <string name="invl_bulk_progress_title">Working on %1$d of %2$d</string>
+    <string name="invl_cancel">Cancel</string>
+</resources>

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hints & messages -->
+    <string name="ied_party_rate_hint">Party rate %1$s (item price %2$s)</string>
+    <string name="ied_last_charged">Last charged:</string>
+    <string name="ied_rate_on_date">%1$s on %2$s</string>
+    <string name="ied_doc_issued">%1$s issued</string>
+    <string name="ied_doc_posted">%1$s posted</string>
+    <string name="ied_draft_saved">Draft saved</string>
+    <string name="ied_new_doc">New %1$s</string>
+    <string name="ied_edit_draft">Edit draft</string>
+    <string name="ied_added_party">Added %1$s</string>
+    <string name="ied_discard_changes_message">Your changes to this %1$s have not been saved.</string>
+    <string name="ied_save_draft">Save draft</string>
+
+    <!-- Party and document info -->
+    <string name="ied_supplier_required">Supplier *</string>
+    <string name="ied_bill_to_required">Bill to *</string>
+    <string name="ied_supplier_you_are_buying_from">Supplier you are buying from</string>
+    <string name="ied_customer_this_doc_is_for">Customer this %1$s is for</string>
+    <string name="ied_supplier_bill_number">Supplier bill number</string>
+    <string name="ied_debit_note_against">Debit note against</string>
+    <string name="ied_as_printed_on_supplier_invoice">As printed on the supplier\'s invoice</string>
+    <string name="ied_godown">Godown</string>
+    <string name="ied_stock_is_received_here">Stock is received here</string>
+    <string name="ied_stock_moves_from_here">Stock moves from here</string>
+    <string name="ied_export_sez_igst">Export/SEZ: IGST</string>
+    <string name="ied_export_sez_igst_zero_rated">Export/SEZ: IGST (zero-rated)</string>
+    <string name="ied_intra_state_cgst_sgst">Intra-state: CGST + SGST</string>
+    <string name="ied_inter_state_igst">Inter-state: IGST</string>
+    <string name="ied_doc_date">%1$s date</string>
+    <string name="ied_place_of_supply">Place of supply</string>
+    <string name="ied_items">Items</string>
+    <string name="ied_items_count">Items (%1$d)</string>
+    <string name="ied_no_items_yet">No items yet. Add one from your item list, or type a custom line.</string>
+    <string name="ied_add_item">Add item</string>
+    <string name="ied_custom_line">Custom line</string>
+    <string name="ied_no_item_has_barcode">No item has barcode \"%1$s\". Add it to an item first.</string>
+    <string name="ied_scan_or_type_barcode">Scan or type barcode</string>
+    <string name="ied_notes">Notes</string>
+    <string name="ied_notes_terms_printed">Notes / terms (printed on %1$s)</string>
+    <string name="ied_number_assigned_when_issue">The %1$s number is assigned when you issue.</string>
+    <string name="ied_number_assigned_when_post">The %1$s number is assigned when you post.</string>
+    <string name="ied_does_not_affect_stock_or_accounts">It does not affect stock or accounts.</string>
+    <string name="ied_posting_updates_stock">Posting updates stock.</string>
+
+    <!-- Dialogs -->
+    <string name="ied_past_gst_filing_period">Past GST filing period</string>
+    <string name="ied_issue_anyway">Issue anyway</string>
+    <string name="ied_post_anyway">Post anyway</string>
+    <string name="ied_go_back">Go back</string>
+    <string name="ied_check_gst_rates">Check GST rates</string>
+    <string name="ied_ok">OK</string>
+    <string name="ied_update_item_price_title">Update item price?</string>
+    <string name="ied_update_purchase_price_prompt">%1$s has a purchase price of %2$s. This line uses %3$s. Save %3$s as the item\'s purchase price for future bills?</string>
+    <string name="ied_update_sale_price_prompt">%1$s has a sale price of %2$s. This line uses %3$s. Save %3$s as the item\'s sale price for future bills?</string>
+    <string name="ied_purchase_price_updated">%1$s: purchase price updated</string>
+    <string name="ied_sale_price_updated">%1$s: sale price updated</string>
+    <string name="ied_could_not_update_item">Could not update the item: %1$s</string>
+    <string name="ied_update_item">Update item</string>
+    <string name="ied_not_now">Not now</string>
+
+    <!-- Pickers -->
+    <string name="ied_supplier">Supplier</string>
+    <string name="ied_bill_to">Bill to</string>
+    <string name="ied_no_parties_yet">No parties yet. Add one above.</string>
+    <string name="ied_new_party">New party</string>
+    <string name="ied_add_supplier_without_leaving">Add a supplier without leaving the %1$s</string>
+    <string name="ied_add_customer_without_leaving">Add a customer without leaving the %1$s</string>
+    <string name="ied_no_items_picker">No items yet. Add them from the Items tab, or use a custom line.</string>
+
+    <!-- PartyCard -->
+    <string name="ied_choose_a_party">Choose a party</string>
+    <string name="ied_gstin_value">GSTIN %1$s</string>
+    <string name="ied_unregistered_no_gstin">Unregistered (no GSTIN)</string>
+    <string name="ied_change">Change</string>
+
+    <!-- DraftLineCard -->
+    <string name="ied_qty_free">%1$s free</string>
+    <string name="ied_discount">Discount</string>
+    <string name="ied_gst_zero_rated">GST 0% (zero-rated)</string>
+    <string name="ied_gst_rate_incl">GST %1$s% incl.</string>
+    <string name="ied_gst_rate">GST %1$s%</string>
+    <string name="ied_hsn_code">HSN %1$s</string>
+    <string name="ied_no_input_credit">No input credit</string>
+    <string name="ied_rate_not_a_slab_on_date">%1$s% is not a GST slab on this date; check the rate</string>
+
+    <!-- TotalsBar -->
+    <string name="ied_breakdown_shown">Breakdown shown</string>
+    <string name="ied_breakdown_hidden">Breakdown hidden</string>
+    <string name="ied_total">Total</string>
+    <string name="ied_gst_on_reverse_charge">GST %1$s on reverse charge</string>
+    <string name="ied_incl_gst">incl. GST %1$s</string>
+    <string name="ied_hide_tax_breakdown">Hide tax breakdown</string>
+    <string name="ied_show_tax_breakdown">Show tax breakdown</string>
+    <string name="ied_taxable_value">Taxable value</string>
+    <string name="ied_items_taxable_value">Items taxable value</string>
+    <string name="ied_cgst">CGST</string>
+    <string name="ied_sgst">SGST</string>
+    <string name="ied_igst">IGST</string>
+    <string name="ied_cess">Cess</string>
+    <string name="ied_less_gst_on_reverse_charge">Less: GST on reverse charge</string>
+    <string name="ied_round_off">Round off</string>
+    <string name="ied_in_rupees_at_rate">In rupees at ₹%1$s per %2$s (GST, ledger and returns)</string>
+    <string name="ied_save_and_issue">Save &amp; issue</string>
+    <string name="ied_save_and_post">Save &amp; post</string>
+    <string name="ied_saving">Saving…</string>
+
+    <!-- CreditTermsNote -->
+    <string name="ied_due_date_with_credit">Due %1$s (%2$d days credit)</string>
+    <string name="ied_credit_limit_warning_sale">%1$s owes %2$s; this sale goes %3$s over the %4$s credit limit.</string>
+    <string name="ied_credit_limit_warning_invoice">%1$s owes %2$s; this invoice goes %3$s over the %4$s credit limit.</string>
+    <string name="ied_posting_blocked_credit_limit">Posting is blocked until a payment comes in or the limit is raised.</string>
+
+    <!-- LineEditor -->
+    <string name="ied_add_line">Add line</string>
+    <string name="ied_edit_line">Edit line</string>
+    <string name="ied_done">Done</string>
+    <string name="ied_description_required">Description *</string>
+    <string name="ied_hsn_sac">HSN/SAC</string>
+    <string name="ied_quantity">Quantity</string>
+    <string name="ied_rate">Rate</string>
+    <string name="ied_alt_unit_conversion">%1$s %2$s = %3$s %4$s (use this)</string>
+    <string name="ied_discount_supporting">Amount, or a percentage like 10%</string>
+    <string name="ied_discount_supporting_in_currency">Amount in %1$s, or a percentage like 10%</string>
+    <string name="ied_free_quantity">Free quantity</string>
+    <string name="ied_bonus_units_supporting">Bonus units: not charged, but they move stock</string>
+    <string name="ied_gst_rate_label">GST rate</string>
+    <string name="ied_not_a_gst_slab_on_date">%1$s% is not a GST slab on %2$s. Check the rate for this item.</string>
+    <string name="ied_input_tax_credit">Input tax credit</string>
+    <string name="ied_itc_claimed">GST on this line is claimed as ITC</string>
+    <string name="ied_itc_not_claimable">Not claimable: the GST is added to cost</string>
+    <string name="ied_batch_fefo">Batch (first to expire first)</string>
+    <string name="ied_batch_exp">exp %1$s</string>
+    <string name="ied_qty_left">%1$s left</string>
+    <string name="ied_batch_number_required">Batch number *</string>
+    <string name="ied_expiry">Expiry</string>
+    <string name="ied_serials_required">Serial / IMEI numbers *</string>
+    <string name="ied_serials_supporting">One per unit, on separate lines or comma-separated (%1$d entered)</string>
+    <string name="ied_rate_includes_gst">Rate includes GST</string>
+    <string name="ied_rate_includes_gst_supporting">Turn on when the rate above already has GST in it</string>
+    <string name="ied_line_total">Line total</string>
+    <string name="ied_remove_line">Remove line</string>
+</resources>

@@ -62,6 +62,50 @@ import app.openbill.ui.format.Parse
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.mon_account_name_placeholder
+import app.openbill.ui.res.mon_add_account
+import app.openbill.ui.res.mon_bank
+import app.openbill.ui.res.mon_cancel
+import app.openbill.ui.res.mon_cash
+import app.openbill.ui.res.mon_cash_and_bank
+import app.openbill.ui.res.mon_discount
+import app.openbill.ui.res.mon_doc_delivery_challan
+import app.openbill.ui.res.mon_doc_proforma
+import app.openbill.ui.res.mon_doc_purchase_orders
+import app.openbill.ui.res.mon_doc_quotations
+import app.openbill.ui.res.mon_doc_sales_orders
+import app.openbill.ui.res.mon_documents
+import app.openbill.ui.res.mon_edit_account
+import app.openbill.ui.res.mon_err_account_exists
+import app.openbill.ui.res.mon_err_enter_valid_amount
+import app.openbill.ui.res.mon_err_name_required
+import app.openbill.ui.res.mon_exchange_difference
+import app.openbill.ui.res.mon_n_documents
+import app.openbill.ui.res.mon_name_required
+import app.openbill.ui.res.mon_new_account
+import app.openbill.ui.res.mon_open_label
+import app.openbill.ui.res.mon_opening_balance
+import app.openbill.ui.res.mon_opening_balance_supporting
+import app.openbill.ui.res.mon_outstanding
+import app.openbill.ui.res.mon_payables
+import app.openbill.ui.res.mon_payables_description
+import app.openbill.ui.res.mon_recent_empty
+import app.openbill.ui.res.mon_recent_payments_expenses
+import app.openbill.ui.res.mon_receivables
+import app.openbill.ui.res.mon_receivables_description
+import app.openbill.ui.res.mon_recurring_invoices
+import app.openbill.ui.res.mon_recurring_invoices_description
+import app.openbill.ui.res.mon_reports
+import app.openbill.ui.res.mon_reports_and_gst
+import app.openbill.ui.res.mon_reports_description
+import app.openbill.ui.res.mon_save
+import app.openbill.ui.res.mon_title
+import app.openbill.ui.res.mon_to_pay
+import app.openbill.ui.res.mon_to_receive
 
 enum class MoneyCard { RECEIVABLE, PAYABLE, CASH_BANK }
 
@@ -74,16 +118,16 @@ fun MoneyDashboardCard(container: AppContainer, session: Session, onOpen: (Money
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
-            Figure("To receive", o.receivable, Modifier.weight(1f)) { onOpen(MoneyCard.RECEIVABLE) }
-            Figure("To pay", o.payable, Modifier.weight(1f)) { onOpen(MoneyCard.PAYABLE) }
-            Figure("Cash & bank", o.cashAndBank, Modifier.weight(1f)) { onOpen(MoneyCard.CASH_BANK) }
+            Figure(stringResource(Res.string.mon_to_receive), o.receivable, Modifier.weight(1f)) { onOpen(MoneyCard.RECEIVABLE) }
+            Figure(stringResource(Res.string.mon_to_pay), o.payable, Modifier.weight(1f)) { onOpen(MoneyCard.PAYABLE) }
+            Figure(stringResource(Res.string.mon_cash_and_bank), o.cashAndBank, Modifier.weight(1f)) { onOpen(MoneyCard.CASH_BANK) }
         }
     }
 }
 
 @Composable
 private fun Figure(label: String, amount: Money, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clickable(onClickLabel = "Open $label", onClick = onClick).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
+    Column(modifier.clickable(onClickLabel = stringResource(Res.string.mon_open_label, label), onClick = onClick).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(Fmt.inrSigned(amount), style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
@@ -132,7 +176,7 @@ fun MoneyScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = { CollapsingTopBar("Money", scrollBehavior) },
+        topBar = { CollapsingTopBar(stringResource(Res.string.mon_title), scrollBehavior) },
         snackbarHost = { AppSnackbarHost() },
     ) { padding ->
         CenteredContent(Modifier.padding(padding)) {
@@ -157,69 +201,69 @@ fun MoneyScreen(
                     }
                 }
                 item(key = "acc-h") {
-                    SectionHeader("Cash & bank", Modifier.padding(horizontal = pageGutter)) {
+                    SectionHeader(stringResource(Res.string.mon_cash_and_bank), Modifier.padding(horizontal = pageGutter)) {
                         if (can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)) {
-                            IconButton(onClick = { adding = true }) { Icon(Icons.Filled.Add, contentDescription = "Add account") }
+                            IconButton(onClick = { adding = true }) { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.mon_add_account)) }
                         }
                     }
                 }
                 items(overview?.moneyAccounts.orEmpty(), key = { "acc-" + it.first.id }) { (a, balance) ->
                     ListItem(
                         headlineContent = { Text(a.name) },
-                        supportingContent = { Text(if (a.type == AccountType.CASH) "Cash" else "Bank") },
+                        supportingContent = { Text(stringResource(if (a.type == AccountType.CASH) Res.string.mon_cash else Res.string.mon_bank)) },
                         trailingContent = { Text(Fmt.inrSigned(balance), style = MaterialTheme.typography.titleSmall) },
                         modifier = Modifier.clickable { onAccount(a.id) },
                     )
                 }
-                item(key = "out-h") { SectionHeader("Outstanding", Modifier.padding(horizontal = pageGutter)) }
+                item(key = "out-h") { SectionHeader(stringResource(Res.string.mon_outstanding), Modifier.padding(horizontal = pageGutter)) }
                 item(key = "out-r") {
                     ListItem(
-                        headlineContent = { Text("Receivables") },
-                        supportingContent = { Text("Customers who owe you, with ageing") },
+                        headlineContent = { Text(stringResource(Res.string.mon_receivables)) },
+                        supportingContent = { Text(stringResource(Res.string.mon_receivables_description)) },
                         trailingContent = { Text(Fmt.inr(overview?.receivable ?: Money.ZERO)) },
                         modifier = Modifier.clickable { onOutstanding(true) },
                     )
                 }
                 item(key = "out-p") {
                     ListItem(
-                        headlineContent = { Text("Payables") },
-                        supportingContent = { Text("Suppliers you owe, with ageing") },
+                        headlineContent = { Text(stringResource(Res.string.mon_payables)) },
+                        supportingContent = { Text(stringResource(Res.string.mon_payables_description)) },
                         trailingContent = { Text(Fmt.inr(overview?.payable ?: Money.ZERO)) },
                         modifier = Modifier.clickable { onOutstanding(false) },
                     )
                 }
                 if (can(app.openbill.core.domain.model.Permission.VIEW_REPORTS)) item(key = "reports") {
-                    SectionHeader("Reports", Modifier.padding(horizontal = pageGutter))
+                    SectionHeader(stringResource(Res.string.mon_reports), Modifier.padding(horizontal = pageGutter))
                     ListItem(
-                        headlineContent = { Text("Reports and GST") },
-                        supportingContent = { Text("Registers, day book, P&L, stock, GSTR-1, Tally export") },
+                        headlineContent = { Text(stringResource(Res.string.mon_reports_and_gst)) },
+                        supportingContent = { Text(stringResource(Res.string.mon_reports_description)) },
                         modifier = Modifier.clickable(onClick = onReports),
                     )
                 }
                 val docsOn = app.openbill.ui.settings.Module.DOCUMENTS !in modulesOff
                 val recurringOn = app.openbill.ui.settings.Module.RECURRING !in modulesOff
                 if (docsOn || recurringOn && can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)) {
-                    item(key = "docs-h") { SectionHeader("Documents", Modifier.padding(horizontal = pageGutter)) }
+                    item(key = "docs-h") { SectionHeader(stringResource(Res.string.mon_documents), Modifier.padding(horizontal = pageGutter)) }
                 }
                 if (docsOn) items(DOC_LIST_TITLES.keys.toList(), key = { "doc-" + it.name }) { t ->
                     ListItem(
-                        headlineContent = { Text(DOC_LIST_TITLES.getValue(t)) },
-                        supportingContent = { val n = docCounts[t] ?: 0; Text("$n document${if (n == 1) "" else "s"}") },
+                        headlineContent = { Text(stringResource(DOC_LIST_TITLE_RES.getValue(t))) },
+                        supportingContent = { val n = docCounts[t] ?: 0; Text(pluralStringResource(Res.plurals.mon_n_documents, n, n)) },
                         modifier = Modifier.clickable { onDocuments(t) },
                     )
                 }
                 if (recurringOn && can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)) item(key = "recurring") {
                     ListItem(
-                        headlineContent = { Text("Recurring invoices") },
-                        supportingContent = { Text("Invoices made on a schedule; pause, resume or delete") },
+                        headlineContent = { Text(stringResource(Res.string.mon_recurring_invoices)) },
+                        supportingContent = { Text(stringResource(Res.string.mon_recurring_invoices_description)) },
                         modifier = Modifier.clickable(onClick = onRecurring),
                     )
                 }
-                item(key = "recent-h") { SectionHeader("Recent payments and expenses", Modifier.padding(horizontal = pageGutter)) }
+                item(key = "recent-h") { SectionHeader(stringResource(Res.string.mon_recent_payments_expenses), Modifier.padding(horizontal = pageGutter)) }
                 if (recent.isEmpty()) {
                     item(key = "recent-empty") {
                         Text(
-                            "Payments, expenses and transfers you record appear here.",
+                            stringResource(Res.string.mon_recent_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = pageGutter),
@@ -234,6 +278,14 @@ fun MoneyScreen(
         AccountDialog(container, session, editing, onDismiss = { adding = false; editing = null })
     }
 }
+
+val DOC_LIST_TITLE_RES = mapOf(
+    VoucherType.QUOTATION to Res.string.mon_doc_quotations,
+    VoucherType.PROFORMA to Res.string.mon_doc_proforma,
+    VoucherType.DELIVERY_CHALLAN to Res.string.mon_doc_delivery_challan,
+    VoucherType.SALES_ORDER to Res.string.mon_doc_sales_orders,
+    VoucherType.PURCHASE_ORDER to Res.string.mon_doc_purchase_orders,
+)
 
 val DOC_LIST_TITLES = mapOf(
     VoucherType.QUOTATION to "Quotations",
@@ -258,8 +310,8 @@ fun MoneyVoucherRow(v: Voucher, names: Map<String, String>, onClick: () -> Unit)
         supportingContent = {
             val discount = when {
                 v.discount == Money.ZERO -> null
-                names[v.ledgerAccountId].equals(app.openbill.core.domain.model.EXCHANGE_GAIN_LOSS, ignoreCase = true) -> "exchange difference ${Fmt.inr(if (v.discount < Money.ZERO) -v.discount else v.discount)}"
-                else -> "discount ${Fmt.inr(v.discount)}"
+                names[v.ledgerAccountId].equals(app.openbill.core.domain.model.EXCHANGE_GAIN_LOSS, ignoreCase = true) -> stringResource(Res.string.mon_exchange_difference, Fmt.inr(if (v.discount < Money.ZERO) -v.discount else v.discount))
+                else -> stringResource(Res.string.mon_discount, Fmt.inr(v.discount))
             }
             Text(listOfNotNull(moneyTitle(v.type), v.number, Fmt.dateLong(v.date), discount).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
@@ -286,19 +338,22 @@ fun AccountDialog(container: AppContainer, session: Session, account: Account?, 
     var bank by remember { mutableStateOf(account?.type != AccountType.CASH) }
     var opening by remember { mutableStateOf(account?.openingBalance?.takeIf { it != Money.ZERO }?.format().orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
+    val errNameRequired = stringResource(Res.string.mon_err_name_required)
+    val errEnterValidAmount = stringResource(Res.string.mon_err_enter_valid_amount)
+    val errAccountExists = stringResource(Res.string.mon_err_account_exists)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (account == null) "New account" else "Edit account") },
+        title = { Text(stringResource(if (account == null) Res.string.mon_new_account else Res.string.mon_edit_account)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FormField("Name *", name, { name = it; error = null }, placeholder = "e.g. HDFC current a/c")
+                FormField(stringResource(Res.string.mon_name_required), name, { name = it; error = null }, placeholder = stringResource(Res.string.mon_account_name_placeholder))
                 if (account?.code == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SelectableChip("Bank", bank, { bank = true })
-                        SelectableChip("Cash", !bank, { bank = false })
+                        SelectableChip(stringResource(Res.string.mon_bank), bank, { bank = true })
+                        SelectableChip(stringResource(Res.string.mon_cash), !bank, { bank = false })
                     }
                 }
-                FormField("Opening balance", opening, { opening = it; error = null }, keyboardType = KeyboardType.Decimal, prefix = "₹", supporting = "Negative for an overdraft")
+                FormField(stringResource(Res.string.mon_opening_balance), opening, { opening = it; error = null }, keyboardType = KeyboardType.Decimal, prefix = "₹", supporting = stringResource(Res.string.mon_opening_balance_supporting))
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -307,19 +362,19 @@ fun AccountDialog(container: AppContainer, session: Session, account: Account?, 
                 val n = name.trim()
                 val ob = if (opening.isBlank()) Money.ZERO else Parse.money(opening.trim().removePrefix("-"))?.let { if (opening.trim().startsWith("-")) -it else it }
                 when {
-                    n.isEmpty() -> error = "Name is required"
-                    ob == null -> error = "Enter a valid amount"
+                    n.isEmpty() -> error = errNameRequired
+                    ob == null -> error = errEnterValidAmount
                     else -> scope.launch {
                         val now = container.now()
                         val a = account?.copy(name = n, openingBalance = ob, type = if (account.code != null) account.type else if (bank) AccountType.BANK else AccountType.CASH, updatedAt = now)
                             ?: Account(container.newId(), session.firm.id, n, if (bank) AccountType.BANK else AccountType.CASH, openingBalance = ob, createdAt = now, updatedAt = now)
                         runCatching { container.repositories.ledger.saveAccount(a) }
                             .onSuccess { onDismiss() }
-                            .onFailure { error = if (it.message.orEmpty().contains("UNIQUE")) "An account with this name exists" else it.message }
+                            .onFailure { error = if (it.message.orEmpty().contains("UNIQUE")) errAccountExists else it.message }
                     }
                 }
-            }) { Text("Save") }
+            }) { Text(stringResource(Res.string.mon_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.mon_cancel)) } },
     )
 }

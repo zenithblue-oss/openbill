@@ -92,6 +92,113 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.stock_add_godown
+import app.openbill.ui.res.stock_add_in
+import app.openbill.ui.res.stock_adjust
+import app.openbill.ui.res.stock_adjust_stock
+import app.openbill.ui.res.stock_adjusted
+import app.openbill.ui.res.stock_barcode
+import app.openbill.ui.res.stock_barcode_labels
+import app.openbill.ui.res.stock_batch_expires_within_days
+import app.openbill.ui.res.stock_batch_expiry_supporting
+import app.openbill.ui.res.stock_batch_number_required
+import app.openbill.ui.res.stock_cancel
+import app.openbill.ui.res.stock_close
+import app.openbill.ui.res.stock_could_not_record
+import app.openbill.ui.res.stock_date
+import app.openbill.ui.res.stock_edit
+import app.openbill.ui.res.stock_err_choose_godown
+import app.openbill.ui.res.stock_err_choose_item
+import app.openbill.ui.res.stock_err_different_godown
+import app.openbill.ui.res.stock_err_give_reason
+import app.openbill.ui.res.stock_err_godown_exists
+import app.openbill.ui.res.stock_err_name_required
+import app.openbill.ui.res.stock_err_no_financial_year
+import app.openbill.ui.res.stock_err_quantity_above_zero
+import app.openbill.ui.res.stock_expired_n_days_ago
+import app.openbill.ui.res.stock_expires
+import app.openbill.ui.res.stock_expires_today
+import app.openbill.ui.res.stock_expiry_date
+import app.openbill.ui.res.stock_filter_all_count
+import app.openbill.ui.res.stock_filter_low_stock_count
+import app.openbill.ui.res.stock_from_godown_required
+import app.openbill.ui.res.stock_godown
+import app.openbill.ui.res.stock_godown_default_supporting
+import app.openbill.ui.res.stock_godown_make_default
+import app.openbill.ui.res.stock_godown_name
+import app.openbill.ui.res.stock_godown_rename_label
+import app.openbill.ui.res.stock_godown_required
+import app.openbill.ui.res.stock_godown_tap_to_rename
+import app.openbill.ui.res.stock_godowns_count
+import app.openbill.ui.res.stock_godowns_title
+import app.openbill.ui.res.stock_in_hand
+import app.openbill.ui.res.stock_in_stock
+import app.openbill.ui.res.stock_item
+import app.openbill.ui.res.stock_item_batch
+import app.openbill.ui.res.stock_item_not_found
+import app.openbill.ui.res.stock_item_not_found_description
+import app.openbill.ui.res.stock_item_required
+import app.openbill.ui.res.stock_item_stock
+import app.openbill.ui.res.stock_kept_in_audit_trail
+import app.openbill.ui.res.stock_low_at
+import app.openbill.ui.res.stock_low_stock_level
+import app.openbill.ui.res.stock_n_already_expired_tap
+import app.openbill.ui.res.stock_n_days_left
+import app.openbill.ui.res.stock_n_items_low
+import app.openbill.ui.res.stock_near_expiry
+import app.openbill.ui.res.stock_new_godown
+import app.openbill.ui.res.stock_no_items_track_stock
+import app.openbill.ui.res.stock_no_match
+import app.openbill.ui.res.stock_no_match_description
+import app.openbill.ui.res.stock_no_movements
+import app.openbill.ui.res.stock_no_movements_yet
+import app.openbill.ui.res.stock_no_stock_items
+import app.openbill.ui.res.stock_no_stock_items_description
+import app.openbill.ui.res.stock_none
+import app.openbill.ui.res.stock_note
+import app.openbill.ui.res.stock_open_item_stock
+import app.openbill.ui.res.stock_open_stock
+import app.openbill.ui.res.stock_order_qty
+import app.openbill.ui.res.stock_price_purchase_change
+import app.openbill.ui.res.stock_price_sale_change
+import app.openbill.ui.res.stock_print_labels
+import app.openbill.ui.res.stock_quantity_required
+import app.openbill.ui.res.stock_reason
+import app.openbill.ui.res.stock_reason_required
+import app.openbill.ui.res.stock_record_adjustment
+import app.openbill.ui.res.stock_record_transfer
+import app.openbill.ui.res.stock_remove_out
+import app.openbill.ui.res.stock_rename_godown
+import app.openbill.ui.res.stock_save
+import app.openbill.ui.res.stock_saving
+import app.openbill.ui.res.stock_search_placeholder
+import app.openbill.ui.res.stock_section_batches
+import app.openbill.ui.res.stock_section_by_godown
+import app.openbill.ui.res.stock_section_movements
+import app.openbill.ui.res.stock_section_price_changes
+import app.openbill.ui.res.stock_section_serials_in_stock
+import app.openbill.ui.res.stock_sell_these_first_tap
+import app.openbill.ui.res.stock_serials_required
+import app.openbill.ui.res.stock_serials_supporting
+import app.openbill.ui.res.stock_show_batches
+import app.openbill.ui.res.stock_title
+import app.openbill.ui.res.stock_to_godown
+import app.openbill.ui.res.stock_to_godown_required
+import app.openbill.ui.res.stock_tracking_off
+import app.openbill.ui.res.stock_tracking_off_manage
+import app.openbill.ui.res.stock_transfer
+import app.openbill.ui.res.stock_transfer_recorded
+import app.openbill.ui.res.stock_transfer_title
+import app.openbill.ui.res.stock_turn_on_stock_tracking_first
+import app.openbill.ui.res.stock_unit_cost
+import app.openbill.ui.res.stock_unit_cost_supporting
+import app.openbill.ui.res.stock_unit_cost_supporting_with_price
+import app.openbill.ui.res.stock_value_average_cost
+import app.openbill.ui.res.stock_value_summary
+import app.openbill.ui.res.stock_value_weighted_avg
 
 /** Inventory helpers shared by the stock screens, the item editor and the invoice editor. */
 object Inventory {
@@ -193,40 +300,47 @@ fun NearExpiryCard(container: AppContainer, session: Session) {
     val expired = due.count { (b, _) -> b.expiryDate!! < today }
     var open by remember { mutableStateOf(false) }
     Card(
-        Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = Spacing.xs).clickable(onClickLabel = "Show batches") { open = true },
+        Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = Spacing.xs).clickable(onClickLabel = stringResource(Res.string.stock_show_batches)) { open = true },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer),
     ) {
         ListItem(
             leadingContent = { Icon(Icons.Outlined.Warning, contentDescription = null) },
-            headlineContent = { Text("${due.size} ${if (due.size == 1) "batch expires" else "batches expire"} within $days days") },
-            supportingContent = { Text(if (expired > 0) "$expired already expired · tap to see them" else "Sell these first · tap to see them") },
+            headlineContent = { Text(pluralStringResource(Res.plurals.stock_batch_expires_within_days, due.size, due.size, days)) },
+            supportingContent = { Text(if (expired > 0) stringResource(Res.string.stock_n_already_expired_tap, expired) else stringResource(Res.string.stock_sell_these_first_tap)) },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
         )
     }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
-            title = { Text("Near expiry") },
+            title = { Text(stringResource(Res.string.stock_near_expiry)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     due.forEach { (b, qty) ->
                         val expiry = b.expiryDate!!
                         val left = today.daysUntil(expiry)
                         ListItem(
-                            headlineContent = { Text("${names[b.itemId] ?: "Item"} · batch ${b.batchNumber}") },
+                            headlineContent = { Text(stringResource(Res.string.stock_item_batch, names[b.itemId] ?: stringResource(Res.string.stock_item), b.batchNumber)) },
                             supportingContent = {
-                                Text("${Fmt.qty(qty)} in stock · expires ${Fmt.date(expiry)} · " + when {
-                                    left < 0 -> "expired ${-left} days ago"
-                                    left == 0 -> "expires today"
-                                    else -> "$left days left"
-                                })
+                                Text(
+                                    stringResource(
+                                        Res.string.stock_batch_expiry_supporting,
+                                        Fmt.qty(qty),
+                                        Fmt.date(expiry),
+                                        when {
+                                            left < 0 -> stringResource(Res.string.stock_expired_n_days_ago, -left)
+                                            left == 0 -> stringResource(Res.string.stock_expires_today)
+                                            else -> stringResource(Res.string.stock_n_days_left, left)
+                                        },
+                                    ),
+                                )
                             },
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(Res.string.stock_close)) } },
         )
     }
 }
@@ -240,15 +354,15 @@ private fun StockValueCard(container: AppContainer, session: Session, onOpen: (l
     val low = list.count { it.isLow }
     val value = list.fold(Money.ZERO) { a, s -> a + s.valuation.value }
     Card(
-        Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = Spacing.xs).clickable(onClickLabel = "Open stock") { onOpen(low > 0) },
+        Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = Spacing.xs).clickable(onClickLabel = stringResource(Res.string.stock_open_stock)) { onOpen(low > 0) },
         colors = CardDefaults.cardColors(
             containerColor = if (low > 0) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
         ListItem(
             leadingContent = { Icon(if (low > 0) Icons.Outlined.Warning else Icons.Outlined.ShoppingCart, contentDescription = null) },
-            headlineContent = { Text(if (low > 0) "$low ${if (low == 1) "item" else "items"} low on stock" else "Stock in hand") },
-            supportingContent = { Text("Stock value ${Fmt.inr(value)} · ${list.size} items tracked") },
+            headlineContent = { Text(if (low > 0) pluralStringResource(Res.plurals.stock_n_items_low, low, low) else stringResource(Res.string.stock_in_hand)) },
+            supportingContent = { Text(stringResource(Res.string.stock_value_summary, Fmt.inr(value), list.size)) },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
         )
     }
@@ -270,7 +384,7 @@ fun StockSummaryScreen(
     val godowns by remember { container.repositories.catalog.observeGodowns(session.firm.id) }.collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     var low by rememberSaveable { mutableStateOf(lowOnly) }
-    Scaffold(topBar = { AppTopBar("Stock", onBack = onBack) }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.stock_title), onBack = onBack) }) { padding ->
         CenteredContent(Modifier.padding(padding)) {
             val list = stock
             if (list == null) {
@@ -282,7 +396,7 @@ fun StockSummaryScreen(
                 item(key = "totals") {
                     val value = list.fold(Money.ZERO) { a, s -> a + s.valuation.value }
                     Column(Modifier.padding(horizontal = pageGutter, vertical = Spacing.sm)) {
-                        Text("Stock value (weighted average cost)", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.stock_value_weighted_avg), style = MaterialTheme.typography.bodyMedium)
                         Text(Fmt.inr(value), style = MaterialTheme.typography.headlineSmall)
                     }
                 }
@@ -292,30 +406,30 @@ fun StockSummaryScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
                         if (app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)) {
-                            OutlinedButton(onClick = onAdjust) { Text("Adjust stock") }
-                            OutlinedButton(onClick = onTransfer, enabled = godowns.size > 1) { Text("Transfer") }
+                            OutlinedButton(onClick = onAdjust) { Text(stringResource(Res.string.stock_adjust_stock)) }
+                            OutlinedButton(onClick = onTransfer, enabled = godowns.size > 1) { Text(stringResource(Res.string.stock_transfer)) }
                         }
-                        OutlinedButton(onClick = onGodowns) { Text("Godowns (${godowns.size})") }
-                        OutlinedButton(onClick = onLabels) { Text("Barcode labels") }
+                        OutlinedButton(onClick = onGodowns) { Text(stringResource(Res.string.stock_godowns_count, godowns.size)) }
+                        OutlinedButton(onClick = onLabels) { Text(stringResource(Res.string.stock_barcode_labels)) }
                     }
                 }
-                item(key = "search") { AppSearchBar(query, { query = it }, "Search item, SKU or barcode") }
+                item(key = "search") { AppSearchBar(query, { query = it }, stringResource(Res.string.stock_search_placeholder)) }
                 item(key = "filters") {
                     Row(Modifier.padding(horizontal = pageGutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SelectableChip("All (${list.size})", !low, { low = false })
-                        SelectableChip("Low stock (${list.count { it.isLow }})", low, { low = true })
+                        SelectableChip(stringResource(Res.string.stock_filter_all_count, list.size), !low, { low = false })
+                        SelectableChip(stringResource(Res.string.stock_filter_low_stock_count, list.count { it.isLow }), low, { low = true })
                     }
                 }
                 if (list.isEmpty()) {
                     item(key = "none") {
                         EmptyState(
                             Icons.Outlined.ShoppingCart,
-                            "No stock items",
-                            "Turn on stock tracking for an item to see its stock here.",
+                            stringResource(Res.string.stock_no_stock_items),
+                            stringResource(Res.string.stock_no_stock_items_description),
                         )
                     }
                 } else if (shown.isEmpty()) {
-                    item(key = "empty") { EmptyState(Icons.Outlined.Search, "No match", "No item matches your search or filter.") }
+                    item(key = "empty") { EmptyState(Icons.Outlined.Search, stringResource(Res.string.stock_no_match), stringResource(Res.string.stock_no_match_description)) }
                 }
                 items(shown, key = { it.item.id }) { s ->
                     ListItem(
@@ -323,10 +437,10 @@ fun StockSummaryScreen(
                         supportingContent = {
                             Text(
                                 godowns.mapNotNull { g -> s.byGodown[g.id]?.takeIf { it.scaledUnits != 0L }?.let { "${g.name} ${Fmt.qty(it)}" } }
-                                    .joinToString(" · ").ifEmpty { "No movements" } +
-                                    (s.item.lowStockLevel?.let { " · low at ${Fmt.qty(it)}" } ?: "") +
+                                    .joinToString(" · ").ifEmpty { stringResource(Res.string.stock_no_movements) } +
+                                    (s.item.lowStockLevel?.let { " · " + stringResource(Res.string.stock_low_at, Fmt.qty(it)) } ?: "") +
                                     (s.item.lowStockLevel?.takeIf { s.isLow }?.let { level ->
-                                        " · order ${Fmt.qty(app.openbill.core.domain.report.Reports.suggestedOrder(s.item.reorderQuantity, app.openbill.core.model.Quantity.ofScaledUnits(level.scaledUnits - s.quantity.scaledUnits)))}"
+                                        " · " + stringResource(Res.string.stock_order_qty, Fmt.qty(app.openbill.core.domain.report.Reports.suggestedOrder(s.item.reorderQuantity, app.openbill.core.model.Quantity.ofScaledUnits(level.scaledUnits - s.quantity.scaledUnits))))
                                     } ?: ""),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -342,7 +456,7 @@ fun StockSummaryScreen(
                                 Text(Fmt.inr(s.valuation.value), style = MaterialTheme.typography.bodySmall)
                             }
                         },
-                        modifier = Modifier.clickable(onClickLabel = "Open item stock") { onOpenItem(s.item.id) },
+                        modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.stock_open_item_stock)) { onOpenItem(s.item.id) },
                     )
                 }
             }
@@ -392,8 +506,8 @@ fun ItemStockScreen(
     val canManage = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
     Scaffold(
         topBar = {
-            AppTopBar(item?.name ?: "Item stock", onBack = onBack) {
-                if (canManage) TextButton(onClick = onEditItem) { Text("Edit") }
+            AppTopBar(item?.name ?: stringResource(Res.string.stock_item_stock), onBack = onBack) {
+                if (canManage) TextButton(onClick = onEditItem) { Text(stringResource(Res.string.stock_edit)) }
             }
         },
     ) { padding ->
@@ -403,7 +517,7 @@ fun ItemStockScreen(
                 return@CenteredContent
             }
             if (item == null) {
-                EmptyState(Icons.Outlined.Search, "Item not found", "It may have been removed.")
+                EmptyState(Icons.Outlined.Search, stringResource(Res.string.stock_item_not_found), stringResource(Res.string.stock_item_not_found_description))
                 return@CenteredContent
             }
             val valuation = StockValuation.value(movements)
@@ -413,25 +527,25 @@ fun ItemStockScreen(
             LazyColumn(contentPadding = PaddingValues(horizontal = pageGutter, vertical = Spacing.sm)) {
                 item(key = "head") {
                     Column {
-                        Text("In stock", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.stock_in_stock), style = MaterialTheme.typography.bodyMedium)
                         Text(Fmt.qty(valuation.quantity), style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Value ${Fmt.inr(valuation.value)} · average cost ${Fmt.inr(valuation.averageCost)}" +
-                                (item.lowStockLevel?.let { " · low-stock level ${Fmt.qty(it)}" } ?: ""),
+                            stringResource(Res.string.stock_value_average_cost, Fmt.inr(valuation.value), Fmt.inr(valuation.averageCost)) +
+                                (item.lowStockLevel?.let { " · " + stringResource(Res.string.stock_low_stock_level, Fmt.qty(it)) } ?: ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        item.barcode?.let { Text("Barcode $it", style = MaterialTheme.typography.bodySmall) }
+                        item.barcode?.let { Text(stringResource(Res.string.stock_barcode, it), style = MaterialTheme.typography.bodySmall) }
                         Row(Modifier.padding(top = Spacing.sm).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             if (canManage) {
-                                OutlinedButton(onClick = onAdjust) { Text("Adjust") }
-                                OutlinedButton(onClick = onTransfer, enabled = godowns.size > 1) { Text("Transfer") }
+                                OutlinedButton(onClick = onAdjust) { Text(stringResource(Res.string.stock_adjust)) }
+                                OutlinedButton(onClick = onTransfer, enabled = godowns.size > 1) { Text(stringResource(Res.string.stock_transfer)) }
                             }
-                            OutlinedButton(onClick = onLabels, enabled = item.barcode != null) { Text("Print labels") }
+                            OutlinedButton(onClick = onLabels, enabled = item.barcode != null) { Text(stringResource(Res.string.stock_print_labels)) }
                         }
                         if (!item.trackInventory) {
                             Text(
-                                if (canManage) "Stock tracking is off for this item; turn it on in Edit to record stock." else "Stock tracking is off for this item.",
+                                if (canManage) stringResource(Res.string.stock_tracking_off_manage) else stringResource(Res.string.stock_tracking_off),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(top = Spacing.sm),
@@ -439,7 +553,7 @@ fun ItemStockScreen(
                         }
                     }
                 }
-                item(key = "godowns") { SectionHeader("By godown") }
+                item(key = "godowns") { SectionHeader(stringResource(Res.string.stock_section_by_godown)) }
                 items(godowns, key = { "g" + it.id }) { g ->
                     ListItem(
                         headlineContent = { Text(g.name) },
@@ -447,31 +561,33 @@ fun ItemStockScreen(
                     )
                 }
                 if (batches.isNotEmpty()) {
-                    item(key = "batches") { SectionHeader("Batches") }
+                    item(key = "batches") { SectionHeader(stringResource(Res.string.stock_section_batches)) }
                     items(batches, key = { "b" + it.id }) { b ->
                         ListItem(
                             headlineContent = { Text(b.batchNumber) },
-                            supportingContent = { Text((godownName[b.godownId] ?: "") + (b.expiryDate?.let { " · expires ${Fmt.dateLong(it)}" } ?: "")) },
+                            supportingContent = { Text((godownName[b.godownId] ?: "") + (b.expiryDate?.let { " · " + stringResource(Res.string.stock_expires, Fmt.dateLong(it)) } ?: "")) },
                             trailingContent = { Text(Fmt.qty(batchBalance[b.id] ?: Quantity.of(0))) },
                         )
                     }
                 }
                 val inStock = serials.filter { it.status == SerialStatus.IN_STOCK }
                 if (serials.isNotEmpty()) {
-                    item(key = "serials") { SectionHeader("Serial numbers in stock (${inStock.size})") }
+                    item(key = "serials") { SectionHeader(stringResource(Res.string.stock_section_serials_in_stock, inStock.size)) }
                     item(key = "serial-list") {
-                        Text(inStock.joinToString(", ") { it.serialNumber }.ifEmpty { "None" }, style = MaterialTheme.typography.bodyMedium)
+                        Text(inStock.joinToString(", ") { it.serialNumber }.ifEmpty { stringResource(Res.string.stock_none) }, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (priceChanges.isNotEmpty()) {
-                    item(key = "prices") { SectionHeader("Price changes") }
+                    item(key = "prices") { SectionHeader(stringResource(Res.string.stock_section_price_changes)) }
                     items(priceChanges.take(20), key = { "p" + it.at.toEpochMilliseconds() + it.sale.paise }) { c ->
                         ListItem(
                             headlineContent = {
                                 Text(
                                     listOfNotNull(
-                                        "Sale ${Fmt.inr(c.oldSale)} → ${Fmt.inr(c.sale)}".takeIf { c.sale != c.oldSale },
-                                        c.purchase?.takeIf { c.oldPurchase != null && it != c.oldPurchase }?.let { "Purchase ${Fmt.inr(c.oldPurchase!!)} → ${Fmt.inr(it)}" },
+                                        stringResource(Res.string.stock_price_sale_change, Fmt.inr(c.oldSale), Fmt.inr(c.sale)).takeIf { c.sale != c.oldSale },
+                                        c.purchase?.takeIf { c.oldPurchase != null && it != c.oldPurchase }?.let {
+                                            stringResource(Res.string.stock_price_purchase_change, Fmt.inr(c.oldPurchase!!), Fmt.inr(it))
+                                        },
                                     ).joinToString(" · "),
                                 )
                             },
@@ -480,9 +596,9 @@ fun ItemStockScreen(
                         HorizontalDivider()
                     }
                 }
-                item(key = "timeline") { SectionHeader("Movements") }
+                item(key = "timeline") { SectionHeader(stringResource(Res.string.stock_section_movements)) }
                 if (movements.isEmpty()) {
-                    item(key = "no-moves") { Text("No stock movements yet.", style = MaterialTheme.typography.bodyMedium) }
+                    item(key = "no-moves") { Text(stringResource(Res.string.stock_no_movements_yet), style = MaterialTheme.typography.bodyMedium) }
                 }
                 items(movements, key = { "m" + it.id }) { m -> MovementRow(m, voucherById[m.voucherId], godownName[m.godownId]) }
             }
@@ -543,13 +659,23 @@ fun StockEntryScreen(
     var pick by remember { mutableStateOf<String?>(null) } // "item", "from", "to"
     backHandler(true) { onDone() }
 
+    val errChooseItem = stringResource(Res.string.stock_err_choose_item)
+    val errQuantityAboveZero = stringResource(Res.string.stock_err_quantity_above_zero)
+    val errChooseGodown = stringResource(Res.string.stock_err_choose_godown)
+    val errNoFinancialYear = stringResource(Res.string.stock_err_no_financial_year)
+    val errGiveReason = stringResource(Res.string.stock_err_give_reason)
+    val errDifferentGodown = stringResource(Res.string.stock_err_different_godown)
+    val msgTransferRecorded = stringResource(Res.string.stock_transfer_recorded)
+    val msgStockAdjusted = stringResource(Res.string.stock_adjusted)
+    val errCouldNotRecord = stringResource(Res.string.stock_could_not_record)
+
     fun submit() {
-        val itm = item ?: run { error = "Choose an item"; return }
-        val q = Parse.quantity(qty)?.takeIf { q -> q > Quantity.of(0) } ?: run { error = "Enter a quantity above zero"; return }
-        val from = godownId ?: run { error = "Choose a godown"; return }
-        val fy = session.financialYearFor(date) ?: run { error = "No financial year covers this date"; return }
-        if (!transfer && reason.isBlank()) { error = "Give a reason"; return }
-        if (transfer && (toGodownId == null || toGodownId == from)) { error = "Choose a different destination godown"; return }
+        val itm = item ?: run { error = errChooseItem; return }
+        val q = Parse.quantity(qty)?.takeIf { q -> q > Quantity.of(0) } ?: run { error = errQuantityAboveZero; return }
+        val from = godownId ?: run { error = errChooseGodown; return }
+        val fy = session.financialYearFor(date) ?: run { error = errNoFinancialYear; return }
+        if (!transfer && reason.isBlank()) { error = errGiveReason; return }
+        if (transfer && (toGodownId == null || toGodownId == from)) { error = errDifferentGodown; return }
         val unitCost = if (!transfer && inward) (Parse.money(cost) ?: itm.purchasePrice) else Money.ZERO
         busy = true
         error = null
@@ -575,85 +701,85 @@ fun StockEntryScreen(
                     sv.adjust(id, firmId, fy.id, session.firm.stateCode, date, reason, listOf(line), { i -> "$id-$i" }, container.now())
                 }
             }.onSuccess {
-                messages?.show(if (transfer) "Transfer recorded" else "Stock adjusted")
+                messages?.show(if (transfer) msgTransferRecorded else msgStockAdjusted)
                 onDone()
             }.onFailure { e ->
                 busy = false
-                error = e.message ?: "Could not record"
+                error = e.message ?: errCouldNotRecord
             }
         }
     }
 
-    Scaffold(topBar = { AppTopBar(if (transfer) "Stock transfer" else "Adjust stock", onBack = onDone) }) { padding ->
+    Scaffold(topBar = { AppTopBar(if (transfer) stringResource(Res.string.stock_transfer_title) else stringResource(Res.string.stock_adjust_stock), onBack = onDone) }) { padding ->
         CenteredContent(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             FormColumn(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter, vertical = Spacing.sm)) {
-                PickerField("Item *", item?.name.orEmpty(), { pick = "item" }, supporting = if (stockItems.isEmpty()) "Turn on stock tracking for an item first" else null)
+                PickerField(stringResource(Res.string.stock_item_required), item?.name.orEmpty(), { pick = "item" }, supporting = if (stockItems.isEmpty()) stringResource(Res.string.stock_turn_on_stock_tracking_first) else null)
                 val godownNames = godowns.associate { it.id to it.name }
-                PickerField(if (transfer) "From godown *" else "Godown *", godownNames[godownId].orEmpty(), { pick = "from" })
+                PickerField(if (transfer) stringResource(Res.string.stock_from_godown_required) else stringResource(Res.string.stock_godown_required), godownNames[godownId].orEmpty(), { pick = "from" })
                 if (transfer) {
-                    PickerField("To godown *", godownNames[toGodownId].orEmpty(), { pick = "to" })
+                    PickerField(stringResource(Res.string.stock_to_godown_required), godownNames[toGodownId].orEmpty(), { pick = "to" })
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SelectableChip("Add stock (in)", inward, { inward = true })
-                        SelectableChip("Remove stock (out)", !inward, { inward = false })
+                        SelectableChip(stringResource(Res.string.stock_add_in), inward, { inward = true })
+                        SelectableChip(stringResource(Res.string.stock_remove_out), !inward, { inward = false })
                     }
                 }
-                DateField("Date", date, { date = it })
-                FormField("Quantity *", qty, { qty = it }, keyboardType = KeyboardType.Decimal)
+                DateField(stringResource(Res.string.stock_date), date, { date = it })
+                FormField(stringResource(Res.string.stock_quantity_required), qty, { qty = it }, keyboardType = KeyboardType.Decimal)
                 if (!transfer && inward) {
                     FormField(
-                        "Unit cost",
+                        stringResource(Res.string.stock_unit_cost),
                         cost,
                         { cost = it },
                         keyboardType = KeyboardType.Decimal,
                         prefix = "₹",
-                        supporting = "Used for stock valuation; defaults to the purchase price${item?.let { " (${Fmt.inr(it.purchasePrice)})" } ?: ""}",
+                        supporting = item?.let { stringResource(Res.string.stock_unit_cost_supporting_with_price, Fmt.inr(it.purchasePrice)) } ?: stringResource(Res.string.stock_unit_cost_supporting),
                     )
                 }
                 if (item?.trackBatch == true) {
-                    FormField("Batch number *", batch, { batch = it })
-                    if (inward || transfer) DateField("Expiry date", expiry, { expiry = it }, onClear = { expiry = null })
+                    FormField(stringResource(Res.string.stock_batch_number_required), batch, { batch = it })
+                    if (inward || transfer) DateField(stringResource(Res.string.stock_expiry_date), expiry, { expiry = it }, onClear = { expiry = null })
                 }
                 if (item?.trackSerial == true) {
                     FormField(
-                        "Serial / IMEI numbers *",
+                        stringResource(Res.string.stock_serials_required),
                         serialText,
                         { serialText = it },
                         singleLine = false,
-                        supporting = "One per unit, separated by new lines or commas (${Inventory.splitSerials(serialText).size} entered)",
+                        supporting = stringResource(Res.string.stock_serials_supporting, Inventory.splitSerials(serialText).size),
                     )
                 }
                 if (!transfer) {
-                    SectionHeader("Reason *")
+                    SectionHeader(stringResource(Res.string.stock_reason_required))
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         REASONS.forEach { r -> SelectableChip(r, reason == r, { reason = r; if (r == "Opening stock") inward = true }) }
                     }
-                    FormField("Reason", reason, { reason = it }, supporting = "Kept in the audit trail")
+                    FormField(stringResource(Res.string.stock_reason), reason, { reason = it }, supporting = stringResource(Res.string.stock_kept_in_audit_trail))
                 } else {
-                    FormField("Note", reason, { reason = it })
+                    FormField(stringResource(Res.string.stock_note), reason, { reason = it })
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(Spacing.sm))
-                PrimaryButton(if (transfer) "Record transfer" else "Record adjustment", { submit() }, Modifier.fillMaxWidth(), busy = busy, busyText = "Saving…")
+                PrimaryButton(if (transfer) stringResource(Res.string.stock_record_transfer) else stringResource(Res.string.stock_record_adjustment), { submit() }, Modifier.fillMaxWidth(), busy = busy, busyText = stringResource(Res.string.stock_saving))
                 Spacer(Modifier.height(Spacing.xl))
             }
         }
     }
     when (pick) {
         "item" -> PickerSheet(
-            title = "Item",
+            title = stringResource(Res.string.stock_item),
             options = stockItems,
             label = { it.name },
             supporting = { listOfNotNull(it.sku, it.barcode).joinToString(" · ").ifEmpty { null } },
             selected = { it.id == selectedItemId },
             key = { it.id },
             searchable = true,
-            emptyText = "No items track stock yet. Turn on stock tracking in an item.",
+            emptyText = stringResource(Res.string.stock_no_items_track_stock),
             onSelect = { selectedItemId = it.id; pick = null },
             onDismiss = { pick = null },
         )
         "from", "to" -> PickerSheet(
-            title = if (pick == "to") "To godown" else "Godown",
+            title = if (pick == "to") stringResource(Res.string.stock_to_godown) else stringResource(Res.string.stock_godown),
             options = godowns,
             label = { it.name },
             selected = { it.id == (if (pick == "to") toGodownId else godownId) },
@@ -677,10 +803,13 @@ fun GodownsScreen(container: AppContainer, session: Session, onBack: () -> Unit)
     var error by remember { mutableStateOf<String?>(null) }
     val canManage = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
     val canSettings = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.SETTINGS)
+    val errNameRequired = stringResource(Res.string.stock_err_name_required)
+    val errGodownExists = stringResource(Res.string.stock_err_godown_exists)
+
     Scaffold(
         topBar = {
-            AppTopBar("Godowns", onBack = onBack) {
-                if (canManage) IconButton(onClick = { adding = true; name = ""; error = null }) { Icon(Icons.Filled.Add, contentDescription = "Add godown") }
+            AppTopBar(stringResource(Res.string.stock_godowns_title), onBack = onBack) {
+                if (canManage) IconButton(onClick = { adding = true; name = ""; error = null }) { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.stock_add_godown)) }
             }
         },
     ) { padding ->
@@ -691,16 +820,16 @@ fun GodownsScreen(container: AppContainer, session: Session, onBack: () -> Unit)
                     ListItem(
                         headlineContent = { Text(g.name) },
                         supportingContent = if (isDefault || canManage) {
-                            { Text(if (isDefault) "Default for invoices and purchases" else "Tap to rename") }
+                            { Text(if (isDefault) stringResource(Res.string.stock_godown_default_supporting) else stringResource(Res.string.stock_godown_tap_to_rename)) }
                         } else null,
                         trailingContent = {
                             if (!isDefault && canSettings) {
                                 TextButton(onClick = {
                                     scope.launch { repos.firms.saveSettings(session.settings.copy(defaultGodownId = g.id)) }
-                                }) { Text("Make default") }
+                                }) { Text(stringResource(Res.string.stock_godown_make_default)) }
                             }
                         },
-                        modifier = if (canManage) Modifier.clickable(onClickLabel = "Rename godown") { editing = g; name = g.name; error = null } else Modifier,
+                        modifier = if (canManage) Modifier.clickable(onClickLabel = stringResource(Res.string.stock_godown_rename_label)) { editing = g; name = g.name; error = null } else Modifier,
                     )
                 }
             }
@@ -709,22 +838,22 @@ fun GodownsScreen(container: AppContainer, session: Session, onBack: () -> Unit)
     if (adding || editing != null) {
         AlertDialog(
             onDismissRequest = { adding = false; editing = null },
-            title = { Text(if (adding) "New godown" else "Rename godown") },
-            text = { FormField("Name", name, { name = it }, error = error) },
+            title = { Text(if (adding) stringResource(Res.string.stock_new_godown) else stringResource(Res.string.stock_rename_godown)) },
+            text = { FormField(stringResource(Res.string.stock_godown_name), name, { name = it }, error = error) },
             confirmButton = {
                 TextButton(onClick = {
                     val n = name.trim()
-                    if (n.isEmpty()) { error = "Name is required"; return@TextButton }
-                    if (godowns.any { it.name.equals(n, true) && it.id != editing?.id }) { error = "A godown with this name exists"; return@TextButton }
+                    if (n.isEmpty()) { error = errNameRequired; return@TextButton }
+                    if (godowns.any { it.name.equals(n, true) && it.id != editing?.id }) { error = errGodownExists; return@TextButton }
                     val now = container.now()
                     val g = editing?.copy(name = n, updatedAt = now)
                         ?: Godown(id = container.newId(), firmId = firmId, name = n, createdAt = now, updatedAt = now)
                     scope.launch { runCatching { repos.catalog.saveGodown(g) }.onFailure { e -> error = e.message } }
                     adding = false
                     editing = null
-                }) { Text("Save") }
+                }) { Text(stringResource(Res.string.stock_save)) }
             },
-            dismissButton = { TextButton(onClick = { adding = false; editing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { adding = false; editing = null }) { Text(stringResource(Res.string.stock_cancel)) } },
         )
     }
 }

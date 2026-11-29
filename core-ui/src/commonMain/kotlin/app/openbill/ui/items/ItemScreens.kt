@@ -107,6 +107,94 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.getString
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.item_added
+import app.openbill.ui.res.item_alt_holds
+import app.openbill.ui.res.item_alt_supporting
+import app.openbill.ui.res.item_alternate_unit
+import app.openbill.ui.res.item_alternate_unit_placeholder
+import app.openbill.ui.res.item_any_category
+import app.openbill.ui.res.item_barcode
+import app.openbill.ui.res.item_barcode_supporting
+import app.openbill.ui.res.item_batch_and_expiry
+import app.openbill.ui.res.item_batch_and_expiry_supporting
+import app.openbill.ui.res.item_category
+import app.openbill.ui.res.item_category_placeholder
+import app.openbill.ui.res.item_clear
+import app.openbill.ui.res.item_close
+import app.openbill.ui.res.item_code_or_description
+import app.openbill.ui.res.item_cost_per_unit
+import app.openbill.ui.res.item_custom_field_removed_supporting
+import app.openbill.ui.res.item_discard_changes_message
+import app.openbill.ui.res.item_done
+import app.openbill.ui.res.item_edit_item
+import app.openbill.ui.res.item_edit_n
+import app.openbill.ui.res.item_filter_all
+import app.openbill.ui.res.item_filter_goods
+import app.openbill.ui.res.item_filter_services
+import app.openbill.ui.res.item_generate_barcode
+import app.openbill.ui.res.item_goods
+import app.openbill.ui.res.item_gst_rate
+import app.openbill.ui.res.item_gst_rate_label
+import app.openbill.ui.res.item_gst_rate_not_current_slab
+import app.openbill.ui.res.item_hsn_code
+import app.openbill.ui.res.item_hsn_code_label
+import app.openbill.ui.res.item_hsn_digits_supporting
+import app.openbill.ui.res.item_hsn_sac_codes
+import app.openbill.ui.res.item_items
+import app.openbill.ui.res.item_keep
+import app.openbill.ui.res.item_low_stock_level
+import app.openbill.ui.res.item_low_stock_supporting
+import app.openbill.ui.res.item_more_details
+import app.openbill.ui.res.item_n_selected
+import app.openbill.ui.res.item_name_required
+import app.openbill.ui.res.item_new_item
+import app.openbill.ui.res.item_nil_rated_or_exempt
+import app.openbill.ui.res.item_no_alternate_unit
+import app.openbill.ui.res.item_no_items_description
+import app.openbill.ui.res.item_no_items_yet
+import app.openbill.ui.res.item_no_match
+import app.openbill.ui.res.item_no_match_description
+import app.openbill.ui.res.item_open_item_stock
+import app.openbill.ui.res.item_opening_stock
+import app.openbill.ui.res.item_photo
+import app.openbill.ui.res.item_photo_not_stored
+import app.openbill.ui.res.item_photo_supporting
+import app.openbill.ui.res.item_purchase_price
+import app.openbill.ui.res.item_remove
+import app.openbill.ui.res.item_remove_description
+import app.openbill.ui.res.item_remove_item
+import app.openbill.ui.res.item_remove_title
+import app.openbill.ui.res.item_removed
+import app.openbill.ui.res.item_reorder_quantity
+import app.openbill.ui.res.item_reorder_supporting
+import app.openbill.ui.res.item_retired_rate_advisory
+import app.openbill.ui.res.item_sac_code
+import app.openbill.ui.res.item_sac_code_label
+import app.openbill.ui.res.item_sale_price_before_gst
+import app.openbill.ui.res.item_sale_price_supporting
+import app.openbill.ui.res.item_save_item
+import app.openbill.ui.res.item_saved
+import app.openbill.ui.res.item_saving
+import app.openbill.ui.res.item_search_hsn_offline
+import app.openbill.ui.res.item_search_placeholder
+import app.openbill.ui.res.item_search_placeholder_with_details
+import app.openbill.ui.res.item_select
+import app.openbill.ui.res.item_select_shown
+import app.openbill.ui.res.item_serial_imei
+import app.openbill.ui.res.item_serial_imei_supporting
+import app.openbill.ui.res.item_service
+import app.openbill.ui.res.item_show_category
+import app.openbill.ui.res.item_stock
+import app.openbill.ui.res.item_tap_items_to_select
+import app.openbill.ui.res.item_track_stock
+import app.openbill.ui.res.item_track_stock_supporting
+import app.openbill.ui.res.item_undo
+import app.openbill.ui.res.item_unit
+import app.openbill.ui.res.item_unit_required
 
 /** Selectable GST slabs on a date, from the versioned schedule in core-tax. */
 fun gstSlabsOn(date: LocalDate): List<Rate> =
@@ -115,11 +203,12 @@ fun gstSlabsOn(date: LocalDate): List<Rate> =
 /** GST slab picker sheet shared by the item form and the invoice line editor. */
 @Composable
 fun GstRateSheet(slabs: List<Rate>, selected: Rate, onPick: (Rate) -> Unit, onDismiss: () -> Unit) {
+    val nilRatedOrExempt = stringResource(Res.string.item_nil_rated_or_exempt)
     PickerSheet(
-        title = "GST rate",
+        title = stringResource(Res.string.item_gst_rate_label),
         options = (slabs + selected).distinct().sorted(),
         label = { "${Fmt.percent(it)}%" },
-        supporting = { if (it == Rate.ofPercent(0)) "Nil-rated or exempt" else null },
+        supporting = { if (it == Rate.ofPercent(0)) nilRatedOrExempt else null },
         selected = { it == selected },
         searchable = false,
         onSelect = onPick,
@@ -131,7 +220,7 @@ fun GstRateSheet(slabs: List<Rate>, selected: Rate, onPick: (Rate) -> Unit, onDi
 @Composable
 fun UnitSheet(units: List<UnitOfMeasure>, selectedId: String?, onPick: (UnitOfMeasure) -> Unit, onDismiss: () -> Unit) {
     PickerSheet(
-        title = "Unit",
+        title = stringResource(Res.string.item_unit),
         options = units,
         label = { "${it.name} (${it.symbol})" },
         selected = { it.id == selectedId },
@@ -179,23 +268,23 @@ fun ItemListScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            CollapsingTopBar(if (selecting) "${picked.size} selected" else "Items", scrollBehavior) {
+            CollapsingTopBar(if (selecting) stringResource(Res.string.item_n_selected, picked.size) else stringResource(Res.string.item_items), scrollBehavior) {
                 if (canEdit && selecting) {
-                    TextButton(onClick = { picked = picked + items.orEmpty().map { it.id } }) { Text("Select shown") }
-                    TextButton(onClick = { selecting = false; picked = emptySet() }) { Text("Done") }
+                    TextButton(onClick = { picked = picked + items.orEmpty().map { it.id } }) { Text(stringResource(Res.string.item_select_shown)) }
+                    TextButton(onClick = { selecting = false; picked = emptySet() }) { Text(stringResource(Res.string.item_done)) }
                 } else if (canEdit && anyItem?.isNotEmpty() == true) {
-                    TextButton(onClick = { selecting = true }) { Text("Select") }
+                    TextButton(onClick = { selecting = true }) { Text(stringResource(Res.string.item_select)) }
                 }
             }
         },
         bottomBar = {
             if (selecting) androidx.compose.material3.BottomAppBar {
                 Text(
-                    if (picked.isEmpty()) "Tap items to select them" else "${picked.size} selected",
+                    if (picked.isEmpty()) stringResource(Res.string.item_tap_items_to_select) else stringResource(Res.string.item_n_selected, picked.size),
                     Modifier.weight(1f).padding(horizontal = Spacing.md),
                 )
-                TextButton(enabled = picked.isNotEmpty(), onClick = { picked = emptySet() }) { Text("Clear") }
-                PrimaryButton("Edit ${picked.size}", { bulkOpen = true }, enabled = picked.isNotEmpty())
+                TextButton(enabled = picked.isNotEmpty(), onClick = { picked = emptySet() }) { Text(stringResource(Res.string.item_clear)) }
+                PrimaryButton(stringResource(Res.string.item_edit_n, picked.size), { bulkOpen = true }, enabled = picked.isNotEmpty())
                 Spacer(Modifier.padding(end = Spacing.sm))
             }
         },
@@ -206,7 +295,7 @@ fun ItemListScreen(
                 onClick = { onOpen(null) },
                 expanded = !listState.lastScrolledForward || !listState.canScrollBackward,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("New item") },
+                text = { Text(stringResource(Res.string.item_new_item)) },
             )
         },
     ) { padding ->
@@ -219,8 +308,8 @@ fun ItemListScreen(
             if (anyItem.isNullOrEmpty()) {
                 EmptyState(
                     Icons.Outlined.ShoppingCart,
-                    "No items yet",
-                    "Add the goods and services you sell, with their HSN/SAC and GST rate.",
+                    stringResource(Res.string.item_no_items_yet),
+                    stringResource(Res.string.item_no_items_description),
                     Modifier.align(Alignment.Center),
                 )
                 return@CenteredContent
@@ -231,6 +320,7 @@ fun ItemListScreen(
                 if (retired.isNotEmpty()) {
                     item(key = "rate-advisory") {
                         // Tax-rate change advisory: items still on a rate the current slab schedule dropped.
+                        val rates = retired.map { "${Fmt.percent(it.taxRate)}%" }.distinct().joinToString(", ")
                         androidx.compose.material3.Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -238,25 +328,27 @@ fun ItemListScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = Spacing.xs),
                         ) {
                             Text(
-                                "${retired.size} ${if (retired.size == 1) "item is" else "items are"} on a GST rate that is not a slab today " +
-                                    "(${retired.map { "${Fmt.percent(it.taxRate)}%" }.distinct().joinToString(", ")}). " +
-                                    "Open each marked item and pick its current rate. Posted invoices are not changed.",
+                                pluralStringResource(Res.plurals.item_retired_rate_advisory, retired.size, retired.size, rates),
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(Spacing.md),
                             )
                         }
                     }
                 }
-                item(key = "search") { AppSearchBar(query, { query = it; limit.intValue = PAGE_SIZE }, if (session.settings.itemFieldLabels.isEmpty()) "Search name, HSN/SAC or barcode" else "Search name, HSN/SAC, barcode or details") }
+                item(key = "search") { AppSearchBar(query, { query = it; limit.intValue = PAGE_SIZE }, if (session.settings.itemFieldLabels.isEmpty()) stringResource(Res.string.item_search_placeholder) else stringResource(Res.string.item_search_placeholder_with_details)) }
                 item(key = "filters") {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = pageGutter),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        listOf("All", "Goods", "Services").forEachIndexed { i, label -> SelectableChip(label, kind == i, { kind = i; limit.intValue = PAGE_SIZE }) }
+                        listOf(
+                            stringResource(Res.string.item_filter_all),
+                            stringResource(Res.string.item_filter_goods),
+                            stringResource(Res.string.item_filter_services),
+                        ).forEachIndexed { i, label -> SelectableChip(label, kind == i, { kind = i; limit.intValue = PAGE_SIZE }) }
                         if (categories.isNotEmpty() || categoryFilter != null) {
                             SelectableChip(
-                                categoryFilter?.let { id -> categories.firstOrNull { it.id == id }?.name ?: "Category" } ?: "Any category",
+                                categoryFilter?.let { id -> categories.firstOrNull { it.id == id }?.name ?: stringResource(Res.string.item_category) } ?: stringResource(Res.string.item_any_category),
                                 categoryFilter != null,
                                 { pickCategory = true },
                             )
@@ -264,7 +356,7 @@ fun ItemListScreen(
                     }
                 }
                 if (filtered.isEmpty()) {
-                    item(key = "empty") { EmptyState(Icons.Outlined.Search, "No match", "No item matches your search or filter.") }
+                    item(key = "empty") { EmptyState(Icons.Outlined.Search, stringResource(Res.string.item_no_match), stringResource(Res.string.item_no_match_description)) }
                 }
                 items(filtered, key = { it.id }) { item ->
                     val isPicked = item.id in picked
@@ -277,8 +369,9 @@ fun ItemListScreen(
                             Text(
                                 listOfNotNull(
                                     item.categoryId?.let { id -> categories.firstOrNull { it.id == id }?.name },
-                                    item.hsnSac?.let { (if (item.isService) "SAC " else "HSN ") + it },
-                                    "GST ${Fmt.percent(item.taxRate)}%" + if (item.taxRate !in slabsToday) " (not a current slab)" else "",
+                                    item.hsnSac?.let { stringResource(if (item.isService) Res.string.item_sac_code else Res.string.item_hsn_code, it) },
+                                    if (item.taxRate !in slabsToday) stringResource(Res.string.item_gst_rate_not_current_slab, Fmt.percent(item.taxRate))
+                                    else stringResource(Res.string.item_gst_rate, Fmt.percent(item.taxRate)),
                                 ).joinToString(" · "),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -301,8 +394,8 @@ fun ItemListScreen(
                             // Without item rights a row opens the read-only stock view, so only stocked goods open.
                             .then(
                                 if (selecting) Modifier.toggleable(isPicked, role = Role.Checkbox) { picked = if (it) picked + item.id else picked - item.id }
-                                else if (canEdit) Modifier.clickable(onClickLabel = "Edit item") { onOpen(item.id) }
-                                else if (item.trackInventory && !item.isService) Modifier.clickable(onClickLabel = "Open item stock") { onOpen(item.id) }
+                                else if (canEdit) Modifier.clickable(onClickLabel = stringResource(Res.string.item_edit_item)) { onOpen(item.id) }
+                                else if (item.trackInventory && !item.isService) Modifier.clickable(onClickLabel = stringResource(Res.string.item_open_item_stock)) { onOpen(item.id) }
                                 else Modifier,
                             ),
                     )
@@ -317,10 +410,11 @@ fun ItemListScreen(
         }
     }
     if (pickCategory) {
+        val anyCategory = stringResource(Res.string.item_any_category)
         PickerSheet<app.openbill.core.domain.model.ItemCategory?>(
-            title = "Show category",
+            title = stringResource(Res.string.item_show_category),
             options = listOf<app.openbill.core.domain.model.ItemCategory?>(null) + categories.sortedBy { it.name.lowercase() },
-            label = { it?.name ?: "Any category" },
+            label = { it?.name ?: anyCategory },
             selected = { it?.id == categoryFilter },
             key = { it?.id ?: "any" },
             onSelect = { categoryFilter = it?.id; limit.intValue = PAGE_SIZE; pickCategory = false },
@@ -562,6 +656,7 @@ fun ItemEditScreen(
     var pickRate by remember { mutableStateOf(false) }
     val slabs = remember { gstSlabsOn(container.today()) }
     val messages = LocalAppMessages.current
+    val undoLabel = stringResource(Res.string.item_undo)
     // The photo is held here and written to app storage once the item itself is saved.
     var photo by remember { mutableStateOf<app.openbill.ui.pdf.LogoImage?>(null) }
     var photoChanged by remember { mutableStateOf(false) }
@@ -574,7 +669,7 @@ fun ItemEditScreen(
             scope.launch {
                 val stored = !photoChanged || runCatching { container.platform.saveItemImage(saved.id, photo) }.isSuccess
                 if (photoChanged) container.invoiceStyles.imageVersion.value++
-                messages?.show((if (itemId == null) "Added ${saved.name}" else "Saved ${saved.name}") + if (stored) "" else "; the photo could not be stored")
+                messages?.show(getString(if (itemId == null) Res.string.item_added else Res.string.item_saved, saved.name) + if (stored) "" else getString(Res.string.item_photo_not_stored))
                 onDone()
             }
         }
@@ -583,13 +678,13 @@ fun ItemEditScreen(
     Scaffold(
         snackbarHost = { AppSnackbarHost() },
         topBar = {
-            AppTopBar(if (itemId == null) "New item" else "Edit item", onBack = requestClose) {
+            AppTopBar(if (itemId == null) stringResource(Res.string.item_new_item) else stringResource(Res.string.item_edit_item), onBack = requestClose) {
                 if (itemId != null && form.trackInventory) {
-                    TextButton(onClick = { onOpenStock(itemId) }) { Text("Stock") }
+                    TextButton(onClick = { onOpenStock(itemId) }) { Text(stringResource(Res.string.item_stock)) }
                 }
                 if (itemId != null && app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.CANCEL_DELETE)) {
                     IconButton(onClick = { confirmRemove = true }, enabled = !form.saving) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Remove item")
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.item_remove_item))
                     }
                 }
             }
@@ -601,67 +696,67 @@ fun ItemEditScreen(
         }
         CenteredContent(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             FormColumn(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = pageGutter, vertical = Spacing.sm)) {
-                FormField("Name *", form.name, { v -> model.edit { it.copy(name = v) } }, error = form.errors["name"], capitalization = KeyboardCapitalization.Words)
+                FormField(stringResource(Res.string.item_name_required), form.name, { v -> model.edit { it.copy(name = v) } }, error = form.errors["name"], capitalization = KeyboardCapitalization.Words)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SelectableChip("Goods", !form.isService, { model.edit { it.copy(isService = false) } })
-                    SelectableChip("Service", form.isService, { model.edit { it.copy(isService = true) } })
+                    SelectableChip(stringResource(Res.string.item_goods), !form.isService, { model.edit { it.copy(isService = false) } })
+                    SelectableChip(stringResource(Res.string.item_service), form.isService, { model.edit { it.copy(isService = true) } })
                 }
                 app.openbill.ui.setup.PendingFirmImagePicker(
-                    container, photo, { photo = it; photoChanged = true }, "Photo",
-                    "Shown in the item list, POS and item search", maxEdgePx = ITEM_IMAGE_EDGE_PX, camera = true,
+                    container, photo, { photo = it; photoChanged = true }, stringResource(Res.string.item_photo),
+                    stringResource(Res.string.item_photo_supporting), maxEdgePx = ITEM_IMAGE_EDGE_PX, camera = true,
                 )
                 val categories by remember { container.repositories.catalog.observeCategories(session.firm.id) }.collectAsState(initial = emptyList())
                 var pickCategory by remember { mutableStateOf(false) }
                 PickerField(
-                    "Category",
+                    stringResource(Res.string.item_category),
                     form.categoryId?.let { id -> categories.firstOrNull { it.id == id }?.name }.orEmpty(),
                     { pickCategory = true },
-                    placeholder = "Optional, for filtering and bulk edits",
+                    placeholder = stringResource(Res.string.item_category_placeholder),
                 )
                 if (pickCategory) {
                     ItemCategorySheet(container, session.firm.id, form.categoryId, { id -> model.edit { it.copy(categoryId = id) }; pickCategory = false }, { pickCategory = false })
                 }
                 PickerField(
-                    "Unit *",
+                    stringResource(Res.string.item_unit_required),
                     units.firstOrNull { it.id == form.unitId }?.let { "${it.name} (${it.symbol})" } ?: "",
                     { pickUnit = true },
                     error = form.errors["unit"],
                 )
                 PickerField(
-                    "Alternate unit",
+                    stringResource(Res.string.item_alternate_unit),
                     units.firstOrNull { it.id == form.altUnitId }?.let { "${it.name} (${it.symbol})" } ?: "",
                     { pickAltUnit = true },
                     error = form.errors["altUnit"],
-                    placeholder = "Optional, such as box or dozen",
+                    placeholder = stringResource(Res.string.item_alternate_unit_placeholder),
                 )
                 if (form.altUnitId != null) {
                     val alt = units.firstOrNull { it.id == form.altUnitId }?.symbol.orEmpty()
                     val unit = units.firstOrNull { it.id == form.unitId }?.symbol.orEmpty()
                     FormField(
-                        "1 $alt holds", form.altFactor, { v -> model.edit { it.copy(altFactor = v) } },
+                        stringResource(Res.string.item_alt_holds, alt), form.altFactor, { v -> model.edit { it.copy(altFactor = v) } },
                         error = form.errors["altFactor"], keyboardType = KeyboardType.Decimal, suffix = unit,
-                        supporting = "Bills can enter quantity in $alt; stock stays in $unit",
+                        supporting = stringResource(Res.string.item_alt_supporting, alt, unit),
                     )
-                    TextButton(onClick = { model.edit { it.copy(altUnitId = null, altFactor = "") } }) { Text("No alternate unit") }
+                    TextButton(onClick = { model.edit { it.copy(altUnitId = null, altFactor = "") } }) { Text(stringResource(Res.string.item_no_alternate_unit)) }
                 }
                 FormField(
-                    if (form.isService) "SAC code" else "HSN code",
+                    stringResource(if (form.isService) Res.string.item_sac_code_label else Res.string.item_hsn_code_label),
                     form.hsnSac,
                     { v -> model.edit { it.copy(hsnSac = v.filter(Char::isDigit).take(8)) } },
                     error = form.errors["hsn"],
                     keyboardType = KeyboardType.Number,
-                    supporting = "4 to 8 digits",
+                    supporting = stringResource(Res.string.item_hsn_digits_supporting),
                 )
                 var hsnSearch by remember { mutableStateOf(false) }
-                TextButton(onClick = { hsnSearch = true }) { Text("Search HSN/SAC codes (offline)") }
+                TextButton(onClick = { hsnSearch = true }) { Text(stringResource(Res.string.item_search_hsn_offline)) }
                 if (hsnSearch) {
                     var q by remember { mutableStateOf(form.hsnSac) }
                     AlertDialog(
                         onDismissRequest = { hsnSearch = false },
-                        title = { Text("HSN/SAC codes") },
+                        title = { Text(stringResource(Res.string.item_hsn_sac_codes)) },
                         text = {
                             Column {
-                                FormField("Code or description", q, { q = it })
+                                FormField(stringResource(Res.string.item_code_or_description), q, { q = it })
                                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                                     HsnCodes.search(q).forEach { (code, desc) ->
                                         ListItem(
@@ -676,21 +771,21 @@ fun ItemEditScreen(
                                 }
                             }
                         },
-                        confirmButton = { TextButton(onClick = { hsnSearch = false }) { Text("Close") } },
+                        confirmButton = { TextButton(onClick = { hsnSearch = false }) { Text(stringResource(Res.string.item_close)) } },
                     )
                 }
-                PickerField("GST rate", "${Fmt.percent(form.gstRate)}%", { pickRate = true })
+                PickerField(stringResource(Res.string.item_gst_rate_label), "${Fmt.percent(form.gstRate)}%", { pickRate = true })
                 FormField(
-                    "Sale price (before GST)",
+                    stringResource(Res.string.item_sale_price_before_gst),
                     form.salePrice,
                     { v -> model.edit { it.copy(salePrice = v) } },
                     error = form.errors["sale"],
                     keyboardType = KeyboardType.Decimal,
                     prefix = "₹",
-                    supporting = "You can switch a line to GST-inclusive pricing on the invoice",
+                    supporting = stringResource(Res.string.item_sale_price_supporting),
                 )
                 FormField(
-                    "Purchase price",
+                    stringResource(Res.string.item_purchase_price),
                     form.purchasePrice,
                     { v -> model.edit { it.copy(purchasePrice = v) } },
                     error = form.errors["purchase"],
@@ -699,37 +794,37 @@ fun ItemEditScreen(
                     imeAction = ImeAction.Done,
                 )
                 if (!form.isService) {
-                    SectionHeader("Stock")
-                    SwitchRow("Track stock", "Purchases add stock, sales deduct it", form.trackInventory, { v -> model.edit { it.copy(trackInventory = v) } })
+                    SectionHeader(stringResource(Res.string.item_stock))
+                    SwitchRow(stringResource(Res.string.item_track_stock), stringResource(Res.string.item_track_stock_supporting), form.trackInventory, { v -> model.edit { it.copy(trackInventory = v) } })
                     if (form.trackInventory) {
                         // An item uses batches or serials, never both: switching one on turns the other off.
-                        SwitchRow("Batch and expiry", "Enter a batch number on each purchase and sale", form.trackBatch, { v -> model.edit { it.copy(trackBatch = v, trackSerial = it.trackSerial && !v) } })
-                        SwitchRow("Serial / IMEI numbers", "One number per unit; duplicates are rejected", form.trackSerial, { v -> model.edit { it.copy(trackSerial = v, trackBatch = it.trackBatch && !v) } })
+                        SwitchRow(stringResource(Res.string.item_batch_and_expiry), stringResource(Res.string.item_batch_and_expiry_supporting), form.trackBatch, { v -> model.edit { it.copy(trackBatch = v, trackSerial = it.trackSerial && !v) } })
+                        SwitchRow(stringResource(Res.string.item_serial_imei), stringResource(Res.string.item_serial_imei_supporting), form.trackSerial, { v -> model.edit { it.copy(trackSerial = v, trackBatch = it.trackBatch && !v) } })
                         form.errors["serial"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             FormField(
-                                "Low-stock level",
+                                stringResource(Res.string.item_low_stock_level),
                                 form.lowStock,
                                 { v -> model.edit { it.copy(lowStock = v) } },
                                 Modifier.weight(1f),
                                 error = form.errors["low"],
                                 keyboardType = KeyboardType.Decimal,
-                                supporting = "Alert when stock falls to this",
+                                supporting = stringResource(Res.string.item_low_stock_supporting),
                             )
                             FormField(
-                                "Reorder quantity",
+                                stringResource(Res.string.item_reorder_quantity),
                                 form.reorder,
                                 { v -> model.edit { it.copy(reorder = v) } },
                                 Modifier.weight(1f),
                                 error = form.errors["reorder"],
                                 keyboardType = KeyboardType.Decimal,
-                                supporting = "Suggested order in the low-stock report",
+                                supporting = stringResource(Res.string.item_reorder_supporting),
                             )
                         }
                         if (itemId == null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 FormField(
-                                    "Opening stock",
+                                    stringResource(Res.string.item_opening_stock),
                                     form.openingQty,
                                     { v -> model.edit { it.copy(openingQty = v) } },
                                     Modifier.weight(1f),
@@ -737,7 +832,7 @@ fun ItemEditScreen(
                                     keyboardType = KeyboardType.Decimal,
                                 )
                                 FormField(
-                                    "Cost per unit",
+                                    stringResource(Res.string.item_cost_per_unit),
                                     form.openingCost,
                                     { v -> model.edit { it.copy(openingCost = v) } },
                                     Modifier.weight(1f),
@@ -750,31 +845,31 @@ fun ItemEditScreen(
                     }
                 }
                 if (form.custom.isNotEmpty()) {
-                    SectionHeader("More details")
+                    SectionHeader(stringResource(Res.string.item_more_details))
                     form.custom.forEachIndexed { i, (label, value) ->
                         FormField(
                             label, value,
                             { v -> model.edit { f -> f.copy(custom = f.custom.toMutableList().also { it[i] = label to v.take(app.openbill.ui.invoice.DocFieldRules.MAX) }) } },
-                            supporting = if (label in session.settings.itemFieldLabels) null else "No longer a field of this business; clear it to remove",
+                            supporting = if (label in session.settings.itemFieldLabels) null else stringResource(Res.string.item_custom_field_removed_supporting),
                         )
                     }
                 }
                 FormField(
-                    "Barcode",
+                    stringResource(Res.string.item_barcode),
                     form.barcode,
                     { v -> model.edit { it.copy(barcode = v.trim()) } },
                     error = form.errors["barcode"],
-                    supporting = "Scan or type the product's code, or generate one for your own labels",
+                    supporting = stringResource(Res.string.item_barcode_supporting),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     OutlinedButton(onClick = { model.edit { it.copy(barcode = Inventory.generateBarcode(container.now().toEpochMilliseconds())) } }) {
-                        Text("Generate barcode")
+                        Text(stringResource(Res.string.item_generate_barcode))
                     }
                     BarcodeScanButton(onScanned = { code -> model.edit { it.copy(barcode = code) } })
                 }
                 form.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(Spacing.sm))
-                PrimaryButton("Save item", { save() }, Modifier.fillMaxWidth(), busy = form.saving, busyText = "Saving…")
+                PrimaryButton(stringResource(Res.string.item_save_item), { save() }, Modifier.fillMaxWidth(), busy = form.saving, busyText = stringResource(Res.string.item_saving))
                 Spacer(Modifier.height(Spacing.xl))
             }
         }
@@ -782,33 +877,35 @@ fun ItemEditScreen(
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove this item?") },
-            text = { Text("It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after.") },
+            title = { Text(stringResource(Res.string.item_remove_title)) },
+            text = { Text(stringResource(Res.string.item_remove_description)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmRemove = false
                     model.archive { removed ->
                         if (removed != null) {
-                            messages?.show("Removed ${removed.name}", actionLabel = "Undo") {
-                                container.repositories.catalog.saveItem(removed.copy(deletedAt = null, updatedAt = container.now()))
+                            scope.launch {
+                                messages?.show(getString(Res.string.item_removed, removed.name), actionLabel = undoLabel) {
+                                    container.repositories.catalog.saveItem(removed.copy(deletedAt = null, updatedAt = container.now()))
+                                }
                             }
                         }
                         onDone()
                     }
                 }) {
-                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.item_remove), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.item_keep)) } },
         )
     }
     if (confirmDiscard) {
         DiscardChangesDialog(
-            message = "Your changes to this item have not been saved.",
+            message = stringResource(Res.string.item_discard_changes_message),
             onDiscard = { confirmDiscard = false; onDone() },
             onKeepEditing = { confirmDiscard = false },
             onSave = { confirmDiscard = false; save() },
-            saveLabel = "Save item",
+            saveLabel = stringResource(Res.string.item_save_item),
         )
     }
     if (pickUnit) {

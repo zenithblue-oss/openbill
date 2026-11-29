@@ -46,6 +46,36 @@ import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.books_activity_log
+import app.openbill.ui.res.books_cancel
+import app.openbill.ui.res.books_close
+import app.openbill.ui.res.books_close_year_confirm
+import app.openbill.ui.res.books_close_year_title
+import app.openbill.ui.res.books_close_year_warning
+import app.openbill.ui.res.books_closed_on
+import app.openbill.ui.res.books_export_csv
+import app.openbill.ui.res.books_filter_everyone
+import app.openbill.ui.res.books_financial_years
+import app.openbill.ui.res.books_financial_years_description
+import app.openbill.ui.res.books_fy_supporting
+import app.openbill.ui.res.books_lock
+import app.openbill.ui.res.books_lock_books_and_close_year
+import app.openbill.ui.res.books_lock_date
+import app.openbill.ui.res.books_lock_removed
+import app.openbill.ui.res.books_lock_up_to
+import app.openbill.ui.res.books_lock_up_to_supporting
+import app.openbill.ui.res.books_locked
+import app.openbill.ui.res.books_locked_up_to
+import app.openbill.ui.res.books_no_activity_yet
+import app.openbill.ui.res.books_not_allowed
+import app.openbill.ui.res.books_not_locked_by_date
+import app.openbill.ui.res.books_open
+import app.openbill.ui.res.books_reopen
+import app.openbill.ui.res.books_unlock
+import app.openbill.ui.res.books_year_closed
+import app.openbill.ui.res.books_year_reopened
 
 /** Books lock date and financial-year close/reopen. */
 @Composable
@@ -59,32 +89,37 @@ fun BooksLockScreen(container: AppContainer, session: Session, onBack: () -> Uni
     val years by remember { repos.firms.observeFinancialYears(firmId) }.collectAsState(initial = emptyList())
     var date by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<FinancialYear?>(null) }
+    val notAllowed = stringResource(Res.string.books_not_allowed)
+    val booksLockedMsg = stringResource(Res.string.books_locked)
+    val lockRemovedMsg = stringResource(Res.string.books_lock_removed)
+    val yearReopenedMsg = stringResource(Res.string.books_year_reopened)
+    val yearClosedMsg = stringResource(Res.string.books_year_closed)
 
     fun run(done: String, block: suspend () -> Unit) = scope.launch {
-        messages?.show(runCatching { block(); done }.getOrElse { it.message ?: "Not allowed" })
+        messages?.show(runCatching { block(); done }.getOrElse { it.message ?: notAllowed })
     }
 
-    Scaffold(topBar = { AppTopBar("Lock books and close year", onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.books_lock_books_and_close_year), onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
         CenteredContent(Modifier.padding(padding)) {
             LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl)) {
                 item {
                     Column(Modifier.padding(horizontal = pageGutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SectionHeader("Lock date")
+                        SectionHeader(stringResource(Res.string.books_lock_date))
                         val lock = settings?.lockDate
                         Text(
-                            lock?.let { "Books are locked up to ${Fmt.date(it)}. Vouchers on or before it cannot be posted, cancelled or restored." }
-                                ?: "Books are not locked by date.",
+                            lock?.let { stringResource(Res.string.books_locked_up_to, Fmt.date(it)) }
+                                ?: stringResource(Res.string.books_not_locked_by_date),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        FormField("Lock up to", date, { date = it }, placeholder = "dd-mm-yyyy", supporting = "Usually the last day of a filed return period")
+                        FormField(stringResource(Res.string.books_lock_up_to), date, { date = it }, placeholder = "dd-mm-yyyy", supporting = stringResource(Res.string.books_lock_up_to_supporting))
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             val parsed = Parse.date(date)
-                            FilledTonalButton(enabled = parsed != null, onClick = { run("Books locked") { books.setLockDate(firmId, parsed) } }) { Text("Lock") }
-                            OutlinedButton(enabled = lock != null, onClick = { run("Lock removed") { books.setLockDate(firmId, null) } }) { Text("Unlock") }
+                            FilledTonalButton(enabled = parsed != null, onClick = { run(booksLockedMsg) { books.setLockDate(firmId, parsed) } }) { Text(stringResource(Res.string.books_lock)) }
+                            OutlinedButton(enabled = lock != null, onClick = { run(lockRemovedMsg) { books.setLockDate(firmId, null) } }) { Text(stringResource(Res.string.books_unlock)) }
                         }
-                        SectionHeader("Financial years")
+                        SectionHeader(stringResource(Res.string.books_financial_years))
                         Text(
-                            "Closing a year locks it. Balances carry forward automatically. A closed year can be reopened until a voucher of a later year is posted.",
+                            stringResource(Res.string.books_financial_years_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -94,16 +129,15 @@ fun BooksLockScreen(container: AppContainer, session: Session, onBack: () -> Uni
                     ListItem(
                         headlineContent = { Text(Fmt.financialYearLabel(fy.startDate.year)) },
                         supportingContent = {
-                            Text(
-                                "${Fmt.date(fy.startDate)} to ${Fmt.date(fy.endDate)} · " +
-                                    (fy.closedAt?.let { "closed ${Fmt.date(it.toLocalDateTime(container.timeZone).date)}" } ?: "open"),
-                            )
+                            val status = fy.closedAt?.let { stringResource(Res.string.books_closed_on, Fmt.date(it.toLocalDateTime(container.timeZone).date)) }
+                                ?: stringResource(Res.string.books_open)
+                            Text(stringResource(Res.string.books_fy_supporting, Fmt.date(fy.startDate), Fmt.date(fy.endDate), status))
                         },
                         trailingContent = {
                             if (fy.closedAt == null) {
-                                TextButton(onClick = { confirm = fy }) { Text("Close") }
+                                TextButton(onClick = { confirm = fy }) { Text(stringResource(Res.string.books_close)) }
                             } else {
-                                TextButton(onClick = { run("Year reopened") { books.reopenYear(fy.id) } }) { Text("Reopen") }
+                                TextButton(onClick = { run(yearReopenedMsg) { books.reopenYear(fy.id) } }) { Text(stringResource(Res.string.books_reopen)) }
                             }
                         },
                     )
@@ -114,10 +148,10 @@ fun BooksLockScreen(container: AppContainer, session: Session, onBack: () -> Uni
     confirm?.let { fy ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Close ${Fmt.financialYearLabel(fy.startDate.year)}?") },
-            text = { Text("Vouchers dated ${Fmt.date(fy.startDate)} to ${Fmt.date(fy.endDate)} will be locked. Take a backup first.") },
-            confirmButton = { TextButton(onClick = { confirm = null; run("Year closed") { books.closeYear(fy.id, container.now()) } }) { Text("Close year") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+            title = { Text(stringResource(Res.string.books_close_year_title, Fmt.financialYearLabel(fy.startDate.year))) },
+            text = { Text(stringResource(Res.string.books_close_year_warning, Fmt.date(fy.startDate), Fmt.date(fy.endDate))) },
+            confirmButton = { TextButton(onClick = { confirm = null; run(yearClosedMsg) { books.closeYear(fy.id, container.now()) } }) { Text(stringResource(Res.string.books_close_year_confirm)) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(Res.string.books_cancel)) } },
         )
     }
 }
@@ -138,7 +172,7 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
     fun at(e: app.openbill.core.domain.model.AuditEvent) = e.createdAt.toLocalDateTime(container.timeZone).let { "${Fmt.date(it.date)} ${it.time.toString().take(5)}" }
     Scaffold(
         topBar = {
-            AppTopBar("Activity log", onBack = onBack) {
+            AppTopBar(stringResource(Res.string.books_activity_log), onBack = onBack) {
                 IconButton(onClick = {
                     scope.launch {
                         val table = ReportTable(
@@ -148,7 +182,7 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
                         )
                         (runCatching { container.platform.saveTextFile("activity-log.csv", table.toCsv()) }.getOrElse { it.message })?.let { messages?.show(it) }
                     }
-                }) { Icon(Icons.Filled.Share, contentDescription = "Export CSV") }
+                }) { Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.books_export_csv)) }
             }
         },
         snackbarHost = { AppSnackbarHost() },
@@ -160,13 +194,13 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
                         Modifier.padding(horizontal = pageGutter),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        androidx.compose.material3.FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Everyone") })
+                        androidx.compose.material3.FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text(stringResource(Res.string.books_filter_everyone)) })
                         users.forEach { u ->
                             androidx.compose.material3.FilterChip(selected = filter == u.id, onClick = { filter = u.id }, label = { Text(u.name) })
                         }
                     }
                 }
-                if (events.isEmpty()) item { SectionHeader("No activity yet", Modifier.padding(horizontal = pageGutter)) }
+                if (events.isEmpty()) item { SectionHeader(stringResource(Res.string.books_no_activity_yet), Modifier.padding(horizontal = pageGutter)) }
                 items(events, key = { it.id }) { e ->
                     ListItem(
                         headlineContent = { Text(e.action.replace('.', ' ').replace('_', ' ').replaceFirstChar { it.uppercase() }) },

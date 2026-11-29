@@ -95,6 +95,18 @@ class MainActivity : FragmentActivity() {
         pendingBackupOpen = null
     }
 
+    /** The app language (Settings > Appearance), saved in the UI preferences file; blank follows the system. */
+    override fun attachBaseContext(base: android.content.Context) {
+        val tag = base.getSharedPreferences("openbill_ui", android.content.Context.MODE_PRIVATE)
+            .getString(app.openbill.ui.settings.AppLanguage.KEY, null).orEmpty()
+        val system = android.content.res.Resources.getSystem().configuration.locales[0]
+        val locale = if (tag.isEmpty()) system else java.util.Locale.forLanguageTag(tag)
+        java.util.Locale.setDefault(locale)
+        if (tag.isEmpty()) return super.attachBaseContext(base)
+        val config = android.content.res.Configuration(base.resources.configuration).apply { setLocale(locale) }
+        super.attachBaseContext(base.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

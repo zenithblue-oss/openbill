@@ -53,6 +53,55 @@ import app.openbill.ui.theme.Spacing
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.docf_add
+import app.openbill.ui.res.docf_add_a_field
+import app.openbill.ui.res.docf_add_your_own_field
+import app.openbill.ui.res.docf_cancel
+import app.openbill.ui.res.docf_currency_blank_rupees
+import app.openbill.ui.res.docf_currency_manager_only
+import app.openbill.ui.res.docf_currency_note
+import app.openbill.ui.res.docf_custom_label_hint
+import app.openbill.ui.res.docf_distance
+import app.openbill.ui.res.docf_document_details
+import app.openbill.ui.res.docf_ecommerce_operator_gstin
+import app.openbill.ui.res.docf_ecommerce_supporting
+import app.openbill.ui.res.docf_eway_bill_no
+import app.openbill.ui.res.docf_eway_bill_supporting
+import app.openbill.ui.res.docf_exchange_rate
+import app.openbill.ui.res.docf_exchange_rate_supporting
+import app.openbill.ui.res.docf_export_igst_charged
+import app.openbill.ui.res.docf_export_or_sez_supply
+import app.openbill.ui.res.docf_export_regular_supply
+import app.openbill.ui.res.docf_export_zero_rated
+import app.openbill.ui.res.docf_field_already_exists
+import app.openbill.ui.res.docf_gstr1_b2b
+import app.openbill.ui.res.docf_gstr1_exports
+import app.openbill.ui.res.docf_invoice_currency
+import app.openbill.ui.res.docf_label
+import app.openbill.ui.res.docf_label_placeholder
+import app.openbill.ui.res.docf_lr_doc_date
+import app.openbill.ui.res.docf_lr_doc_no
+import app.openbill.ui.res.docf_lut_reference
+import app.openbill.ui.res.docf_other_details
+import app.openbill.ui.res.docf_other_details_sub
+import app.openbill.ui.res.docf_po_date
+import app.openbill.ui.res.docf_po_no
+import app.openbill.ui.res.docf_port_code
+import app.openbill.ui.res.docf_rates_in_currency
+import app.openbill.ui.res.docf_remove_field
+import app.openbill.ui.res.docf_reverse_charge
+import app.openbill.ui.res.docf_reverse_charge_purchase_sub
+import app.openbill.ui.res.docf_reverse_charge_sale_sub
+import app.openbill.ui.res.docf_shipping_bill_date
+import app.openbill.ui.res.docf_shipping_bill_no
+import app.openbill.ui.res.docf_transport_details
+import app.openbill.ui.res.docf_transport_details_sub
+import app.openbill.ui.res.docf_transporter_id_gstin
+import app.openbill.ui.res.docf_transporter_name
+import app.openbill.ui.res.docf_unit_km
+import app.openbill.ui.res.docf_vehicle_no
 
 // DocFieldsForm and DocFieldRules live in core-printing (DocFields.kt), shared with the CLI.
 
@@ -113,32 +162,32 @@ fun DocumentFieldsSection(
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onToggle),
     )
 
-    SectionHeader("Document details")
+    SectionHeader(stringResource(Res.string.docf_document_details))
     if (DocFieldRules.supportsReverseCharge(type)) {
         toggle(
-            "Reverse charge",
-            if (type == VoucherType.PURCHASE || type == VoucherType.DEBIT_NOTE) "You pay this GST to the government, not to the supplier"
-            else "GST is shown but the customer pays it; the total leaves it out",
+            stringResource(Res.string.docf_reverse_charge),
+            if (type == VoucherType.PURCHASE || type == VoucherType.DEBIT_NOTE) stringResource(Res.string.docf_reverse_charge_purchase_sub)
+            else stringResource(Res.string.docf_reverse_charge_sale_sub),
             form.reverseCharge,
         ) { onChange(form.copy(reverseCharge = it)) }
         errors["reverseCharge"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
     if (DocFieldRules.supportsExport(type)) {
         PickerField(
-            "Export or SEZ supply",
-            form.exportType?.label ?: "No (regular supply)",
+            stringResource(Res.string.docf_export_or_sez_supply),
+            form.exportType?.label ?: stringResource(Res.string.docf_export_regular_supply),
             { pickExport = true },
             error = errors["export"],
-            supporting = form.exportType?.let { if (it.withTax) "IGST is charged" else "Zero-rated: no IGST" },
+            supporting = form.exportType?.let { if (it.withTax) stringResource(Res.string.docf_export_igst_charged) else stringResource(Res.string.docf_export_zero_rated) },
         )
         if (form.exportType != null) {
             pair(
-                { m -> FormField("Shipping bill no.", form.shippingBillNumber, { onChange(form.copy(shippingBillNumber = it)) }, m, capitalization = KeyboardCapitalization.Characters) },
-                { m -> DateField("Shipping bill date", form.shippingBillDate, { onChange(form.copy(shippingBillDate = it)) }, m, onClear = { onChange(form.copy(shippingBillDate = null)) }) },
+                { m -> FormField(stringResource(Res.string.docf_shipping_bill_no), form.shippingBillNumber, { onChange(form.copy(shippingBillNumber = it)) }, m, capitalization = KeyboardCapitalization.Characters) },
+                { m -> DateField(stringResource(Res.string.docf_shipping_bill_date), form.shippingBillDate, { onChange(form.copy(shippingBillDate = it)) }, m, onClear = { onChange(form.copy(shippingBillDate = null)) }) },
             )
             pair(
-                { m -> FormField("Port code", form.portCode, { onChange(form.copy(portCode = it.take(6))) }, m, error = errors["port"], capitalization = KeyboardCapitalization.Characters, placeholder = "INBOM1") },
-                { m -> FormField("LUT / bond reference", form.lutReference, { onChange(form.copy(lutReference = it)) }, m, capitalization = KeyboardCapitalization.Characters) },
+                { m -> FormField(stringResource(Res.string.docf_port_code), form.portCode, { onChange(form.copy(portCode = it.take(6))) }, m, error = errors["port"], capitalization = KeyboardCapitalization.Characters, placeholder = "INBOM1") },
+                { m -> FormField(stringResource(Res.string.docf_lut_reference), form.lutReference, { onChange(form.copy(lutReference = it)) }, m, capitalization = KeyboardCapitalization.Characters) },
             )
             val code = form.currency.trim().uppercase()
             // The exchange rate is a price: without price rights the currency and rate stay as set
@@ -147,12 +196,12 @@ fun DocumentFieldsSection(
             pair(
                 { m ->
                     FormField(
-                        "Invoice currency", form.currency, { onChange(form.copy(currency = it.filter(Char::isLetter).take(3).uppercase())) }, m,
+                        stringResource(Res.string.docf_invoice_currency), form.currency, { onChange(form.copy(currency = it.filter(Char::isLetter).take(3).uppercase())) }, m,
                         error = errors["currency"], capitalization = KeyboardCapitalization.Characters, placeholder = "INR",
                         supporting = when {
-                            !canSetRate -> "Only an owner or manager can set the currency and exchange rate"
-                            code.isEmpty() -> "Blank for rupees; e.g. USD to bill in dollars"
-                            else -> "Rates and charges on this invoice are in $code"
+                            !canSetRate -> stringResource(Res.string.docf_currency_manager_only)
+                            code.isEmpty() -> stringResource(Res.string.docf_currency_blank_rupees)
+                            else -> stringResource(Res.string.docf_rates_in_currency, code)
                         },
                         readOnly = !canSetRate,
                     )
@@ -160,23 +209,23 @@ fun DocumentFieldsSection(
                 { m ->
                     if (code.isNotEmpty()) {
                         FormField(
-                            "Exchange rate (₹ per 1 $code) *", form.exchangeRate, { onChange(form.copy(exchangeRate = it)) }, m,
+                            stringResource(Res.string.docf_exchange_rate, code), form.exchangeRate, { onChange(form.copy(exchangeRate = it)) }, m,
                             error = errors["exchangeRate"], keyboardType = KeyboardType.Decimal, prefix = "₹",
-                            supporting = "GST, ledger and returns use rupees at this rate",
+                            supporting = stringResource(Res.string.docf_exchange_rate_supporting),
                             readOnly = !canSetRate,
                         )
                     }
                 },
             )
             // Free-text currency notes from before foreign-currency invoices stay editable.
-            if (form.currencyNote.isNotEmpty()) FormField("Currency note (printed only)", form.currencyNote, { onChange(form.copy(currencyNote = it)) })
+            if (form.currencyNote.isNotEmpty()) FormField(stringResource(Res.string.docf_currency_note), form.currencyNote, { onChange(form.copy(currencyNote = it)) })
         }
     }
-    toggle("Transport details", "Transporter, vehicle, LR number and distance", transportOpen || hasTransport) { transportOpen = it }
+    toggle(stringResource(Res.string.docf_transport_details), stringResource(Res.string.docf_transport_details_sub), transportOpen || hasTransport) { transportOpen = it }
     if (transportOpen || hasTransport) {
         pair(
-            { m -> FormField("Transporter name", form.transporterName, { onChange(form.copy(transporterName = it)) }, m) },
-            { m -> FormField("Transporter ID / GSTIN", form.transporterId, { onChange(form.copy(transporterId = it.take(15))) }, m, error = errors["transporterId"], capitalization = KeyboardCapitalization.Characters) },
+            { m -> FormField(stringResource(Res.string.docf_transporter_name), form.transporterName, { onChange(form.copy(transporterName = it)) }, m) },
+            { m -> FormField(stringResource(Res.string.docf_transporter_id_gstin), form.transporterId, { onChange(form.copy(transporterId = it.take(15))) }, m, error = errors["transporterId"], capitalization = KeyboardCapitalization.Characters) },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             DocFieldRules.MODES.forEach { mode ->
@@ -184,23 +233,23 @@ fun DocumentFieldsSection(
             }
         }
         pair(
-            { m -> FormField("Vehicle no.", form.vehicleNumber, { onChange(form.copy(vehicleNumber = it.take(15))) }, m, error = errors["vehicle"], capitalization = KeyboardCapitalization.Characters, placeholder = "MH12AB1234") },
-            { m -> FormField("Distance", form.distance, { onChange(form.copy(distance = it.filter(Char::isDigit).take(4))) }, m, error = errors["distance"], keyboardType = KeyboardType.Number, suffix = "km") },
+            { m -> FormField(stringResource(Res.string.docf_vehicle_no), form.vehicleNumber, { onChange(form.copy(vehicleNumber = it.take(15))) }, m, error = errors["vehicle"], capitalization = KeyboardCapitalization.Characters, placeholder = "MH12AB1234") },
+            { m -> FormField(stringResource(Res.string.docf_distance), form.distance, { onChange(form.copy(distance = it.filter(Char::isDigit).take(4))) }, m, error = errors["distance"], keyboardType = KeyboardType.Number, suffix = stringResource(Res.string.docf_unit_km)) },
         )
         pair(
-            { m -> FormField("LR / doc no.", form.lrNumber, { onChange(form.copy(lrNumber = it)) }, m) },
-            { m -> DateField("LR / doc date", form.lrDate, { onChange(form.copy(lrDate = it)) }, m, onClear = { onChange(form.copy(lrDate = null)) }) },
+            { m -> FormField(stringResource(Res.string.docf_lr_doc_no), form.lrNumber, { onChange(form.copy(lrNumber = it)) }, m) },
+            { m -> DateField(stringResource(Res.string.docf_lr_doc_date), form.lrDate, { onChange(form.copy(lrDate = it)) }, m, onClear = { onChange(form.copy(lrDate = null)) }) },
         )
     }
-    toggle("Other details", "PO, e-way bill, e-commerce operator, your own fields", otherOpen || hasOther) { otherOpen = it }
+    toggle(stringResource(Res.string.docf_other_details), stringResource(Res.string.docf_other_details_sub), otherOpen || hasOther) { otherOpen = it }
     if (otherOpen || hasOther) {
         pair(
-            { m -> FormField("PO no.", form.poNumber, { onChange(form.copy(poNumber = it)) }, m) },
-            { m -> DateField("PO date", form.poDate, { onChange(form.copy(poDate = it)) }, m, onClear = { onChange(form.copy(poDate = null)) }) },
+            { m -> FormField(stringResource(Res.string.docf_po_no), form.poNumber, { onChange(form.copy(poNumber = it)) }, m) },
+            { m -> DateField(stringResource(Res.string.docf_po_date), form.poDate, { onChange(form.copy(poDate = it)) }, m, onClear = { onChange(form.copy(poDate = null)) }) },
         )
-        FormField("E-way bill no.", form.ewayBillNumber, { onChange(form.copy(ewayBillNumber = it.filter { c -> c.isDigit() || c == ' ' }.take(14))) }, error = errors["eway"], keyboardType = KeyboardType.Number, supporting = "Generated on the e-way bill portal; printed as text")
+        FormField(stringResource(Res.string.docf_eway_bill_no), form.ewayBillNumber, { onChange(form.copy(ewayBillNumber = it.filter { c -> c.isDigit() || c == ' ' }.take(14))) }, error = errors["eway"], keyboardType = KeyboardType.Number, supporting = stringResource(Res.string.docf_eway_bill_supporting))
         if (DocFieldRules.supportsEcommerce(type)) {
-            FormField("E-commerce operator GSTIN", form.ecommerceGstin, { onChange(form.copy(ecommerceGstin = it.take(15))) }, error = errors["eco"], capitalization = KeyboardCapitalization.Characters, supporting = "When sold through a marketplace")
+            FormField(stringResource(Res.string.docf_ecommerce_operator_gstin), form.ecommerceGstin, { onChange(form.copy(ecommerceGstin = it.take(15))) }, error = errors["eco"], capitalization = KeyboardCapitalization.Characters, supporting = stringResource(Res.string.docf_ecommerce_supporting))
         }
         form.custom.forEachIndexed { i, (label, value) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,21 +258,26 @@ fun DocumentFieldsSection(
                     val next = form.custom.filterIndexed { j, _ -> j != i }
                     onChange(form.copy(custom = next))
                     onLabelsChange(next.map { it.first })
-                }) { Icon(Icons.Filled.Close, contentDescription = "Remove field $label") }
+                }) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.docf_remove_field, label)) }
             }
         }
         TextButton(onClick = { addLabel = "" }) {
             Icon(Icons.Filled.Add, contentDescription = null)
-            Text("Add your own field")
+            Text(stringResource(Res.string.docf_add_your_own_field))
         }
     }
 
     if (pickExport) {
+        val exportDefaultLabel = stringResource(Res.string.docf_export_regular_supply)
+        val exportSupporting = ExportType.entries.associateWith {
+            if (it.sez) stringResource(Res.string.docf_gstr1_b2b, it.code)
+            else stringResource(Res.string.docf_gstr1_exports, it.code)
+        }
         PickerSheet(
-            title = "Export or SEZ supply",
+            title = stringResource(Res.string.docf_export_or_sez_supply),
             options = listOf<ExportType?>(null) + ExportType.entries,
-            label = { it?.label ?: "No (regular supply)" },
-            supporting = { if (it == null) null else "GSTR-1: ${if (it.sez) "B2B, ${it.code}" else "exports, ${it.code}"}" },
+            label = { it?.label ?: exportDefaultLabel },
+            supporting = { it?.let { exportSupporting[it] } },
             selected = { it == form.exportType },
             key = { it?.code ?: "none" },
             onSelect = { onChange(form.copy(exportType = it)); pickExport = false },
@@ -234,11 +288,11 @@ fun DocumentFieldsSection(
         val clash = form.custom.any { it.first.equals(text.trim(), ignoreCase = true) }
         AlertDialog(
             onDismissRequest = { addLabel = null },
-            title = { Text("Add a field") },
+            title = { Text(stringResource(Res.string.docf_add_a_field)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("The label is remembered for this business; fill its value on each document.")
-                    FormField("Label", text, { addLabel = it.take(30) }, error = if (clash) "This field already exists" else null, placeholder = "e.g. Order ref")
+                    Text(stringResource(Res.string.docf_custom_label_hint))
+                    FormField(stringResource(Res.string.docf_label), text, { addLabel = it.take(30) }, error = if (clash) stringResource(Res.string.docf_field_already_exists) else null, placeholder = stringResource(Res.string.docf_label_placeholder))
                 }
             },
             confirmButton = {
@@ -247,9 +301,9 @@ fun DocumentFieldsSection(
                     onChange(form.copy(custom = next))
                     onLabelsChange(next.map { it.first })
                     addLabel = null
-                }) { Text("Add") }
+                }) { Text(stringResource(Res.string.docf_add)) }
             },
-            dismissButton = { TextButton(onClick = { addLabel = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { addLabel = null }) { Text(stringResource(Res.string.docf_cancel)) } },
         )
     }
 }

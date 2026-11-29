@@ -158,6 +158,21 @@ cover the case with a table-driven test.
   size, maintenance status, and privacy or security impact in the pull request.
 - Keep domain and tax logic independent of Android-only APIs.
 
+## Translating the app
+
+Screen text lives in Compose Multiplatform resources, `core-ui/src/commonMain/composeResources/`:
+English in `values/strings_<area>.xml`, each language in `values-<tag>/` (for example `values-hi/`)
+with the same file names. A screen reads text with `stringResource(Res.string.key)`; code that
+runs outside composition uses `getString(...)` in a suspend function or a `UiText`.
+
+- New text: add the key to the English file and use it; never hardcode text in a screen listed in
+  `TranslationsTest.migrated`. Use positional placeholders (`%1$s`, `%1$d`) and `<plurals>` for counts.
+- A language: copy the English files into `values-<tag>/`, translate the values only (same keys, same
+  placeholders), add the language to `AppLanguage`, and check that its script renders on Android and desktop.
+- Keep `GSTIN`, `HSN`, `SAC`, `IGST`/`CGST`/`SGST`, `IRN` and `e-way bill` as they are. Data (names, invoice
+  numbers, exports, audit text) and the Indian number format are never translated.
+- `./gradlew :core-ui:desktopTest` fails when a language misses a key or changes a placeholder.
+
 ## Testing expectations
 
 - Add unit tests for domain logic, especially tax calculation, rounding, money,

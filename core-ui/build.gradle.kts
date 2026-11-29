@@ -24,6 +24,12 @@ val generateChangelog by tasks.registering {
     }
 }
 
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "app.openbill.ui.res"
+    generateResClass = always
+}
+
 kotlin {
     androidTarget {
         compilerOptions {
@@ -56,6 +62,8 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation(compose.animation)
+            // Localised UI strings: composeResources/values*/strings_*.xml (docs: CONTRIBUTING.md, Translating).
+            api(compose.components.resources)
             implementation(libs.compose.material.icons.core)
             implementation(libs.kotlinx.coroutines.core)
         }

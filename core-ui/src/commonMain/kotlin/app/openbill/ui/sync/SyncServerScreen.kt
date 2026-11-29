@@ -77,19 +77,117 @@ import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.sync_title
+import app.openbill.ui.res.sync_not_available
+import app.openbill.ui.res.sync_intro
+import app.openbill.ui.res.sync_err_not_pairing_link
+import app.openbill.ui.res.sync_connected_seeded
+import app.openbill.ui.res.sync_the_server
+import app.openbill.ui.res.sync_connected_resumed
+import app.openbill.ui.res.sync_could_not_connect
+import app.openbill.ui.res.sync_connect_this_device
+import app.openbill.ui.res.sync_connect_instructions
+import app.openbill.ui.res.sync_pairing_link
+import app.openbill.ui.res.sync_use_this_link
+import app.openbill.ui.res.sync_or_type_them
+import app.openbill.ui.res.sync_server_address
+import app.openbill.ui.res.sync_pairing_code
+import app.openbill.ui.res.sync_certificate_fingerprint
+import app.openbill.ui.res.sync_fingerprint_placeholder
+import app.openbill.ui.res.sync_warning
+import app.openbill.ui.res.sync_warn_insecure_http
+import app.openbill.ui.res.sync_allow_unencrypted_http
+import app.openbill.ui.res.sync_connect
+import app.openbill.ui.res.sync_connecting
+import app.openbill.ui.res.sync_connect_device_title
+import app.openbill.ui.res.sync_confirm_replace_left
+import app.openbill.ui.res.sync_confirm_replace_text
+import app.openbill.ui.res.sync_cancel
+import app.openbill.ui.res.sync_connected_to_name
+import app.openbill.ui.res.sync_joined_dialog_text
+import app.openbill.ui.res.sync_restart_now
+import app.openbill.ui.res.sync_could_not_load_devices
+import app.openbill.ui.res.sync_device_series_info
+import app.openbill.ui.res.sync_device_series_info_pinned
+import app.openbill.ui.res.sync_not_encrypted
+import app.openbill.ui.res.sync_signed_out_reused
+import app.openbill.ui.res.sync_signed_out_removed
+import app.openbill.ui.res.sync_attention_needed
+import app.openbill.ui.res.sync_media_waiting
+import app.openbill.ui.res.sync_syncing
+import app.openbill.ui.res.sync_sync_now
+import app.openbill.ui.res.sync_add_another_device
+import app.openbill.ui.res.sync_could_not_download_backup
+import app.openbill.ui.res.sync_preparing_backup
+import app.openbill.ui.res.sync_download_server_backup
+import app.openbill.ui.res.sync_backup_instructions
+import app.openbill.ui.res.sync_wait_for_wifi
+import app.openbill.ui.res.sync_refused_changes
+import app.openbill.ui.res.sync_dismiss_all
+import app.openbill.ui.res.sync_refused_changes_description
+import app.openbill.ui.res.sync_devices_on_workspace
+import app.openbill.ui.res.sync_refresh
+import app.openbill.ui.res.sync_devices_not_available_signed_out
+import app.openbill.ui.res.sync_loading
+import app.openbill.ui.res.sync_device_mine
+import app.openbill.ui.res.sync_device_item_removed
+import app.openbill.ui.res.sync_device_item_last_seen
+import app.openbill.ui.res.sync_disconnect
+import app.openbill.ui.res.sync_remove
+import app.openbill.ui.res.sync_disconnect_this_device
+import app.openbill.ui.res.sync_remove_device_title
+import app.openbill.ui.res.sync_remove_device_text
+import app.openbill.ui.res.sync_could_not_remove_device
+import app.openbill.ui.res.sync_disconnect_device_title
+import app.openbill.ui.res.sync_disconnect_device_text
+import app.openbill.ui.res.sync_keep_changes_for_workspace
+import app.openbill.ui.res.sync_disconnect_keep_changes_info
+import app.openbill.ui.res.sync_disconnect_drop_changes
+import app.openbill.ui.res.sync_disconnect_drop_changes_pending
+import app.openbill.ui.res.sync_disconnected_data_stays
+import app.openbill.ui.res.sync_disconnected_from_workspace
+import app.openbill.ui.res.sync_changes_kept
+import app.openbill.ui.res.sync_left_card_numbering_series
+import app.openbill.ui.res.sync_forget_workspace
+import app.openbill.ui.res.sync_forget_workspace_title
+import app.openbill.ui.res.sync_forget_dialog_text
+import app.openbill.ui.res.sync_no_longer_remembers
+import app.openbill.ui.res.sync_forget
+import app.openbill.ui.res.sync_status_up_to_date
+import app.openbill.ui.res.sync_status_connected
+import app.openbill.ui.res.sync_status_offline
+import app.openbill.ui.res.sync_status_signed_out
+import app.openbill.ui.res.sync_status_needs_attention
+import app.openbill.ui.res.sync_status_not_connected
+import app.openbill.ui.res.sync_last_sync
+import app.openbill.ui.res.sync_not_synced_yet
+import app.openbill.ui.res.sync_changes_waiting_to_be_sent
+import app.openbill.ui.res.sync_no_reason_given
+import app.openbill.ui.res.sync_dismiss
+import app.openbill.ui.res.sync_could_not_create_code
+import app.openbill.ui.res.sync_invite_instructions
+import app.openbill.ui.res.sync_link
+import app.openbill.ui.res.sync_share_pairing_link_title
+import app.openbill.ui.res.sync_share_link
+import app.openbill.ui.res.sync_done
+import app.openbill.ui.res.sync_qr_too_long
+import app.openbill.ui.res.sync_qr_content_description
 
 /** Settings > Sync server (owner only): connect this device, add devices, see what is waiting or refused. */
 @Composable
 fun SyncServerScreen(container: AppContainer, onBack: () -> Unit) {
     val sync = container.sync
-    Scaffold(topBar = { AppTopBar("Sync server", onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.sync_title), onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
         CenteredContent(Modifier.padding(padding)) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 if (sync == null) {
-                    Text("Sync is not available in this build.", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(Res.string.sync_not_available), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     val status by sync.status.collectAsState()
                     // Held here, not in the form: the form goes away as soon as the connection is shown.
@@ -97,8 +195,7 @@ fun SyncServerScreen(container: AppContainer, onBack: () -> Unit) {
                     joined?.let { JoinedDialog(sync, it) }
                     if (status.connection == null) {
                         Text(
-                            "Keep this business in step across your devices through a server you run: your own computer, a small box, or a hosted one. " +
-                                "Every device keeps a full copy and works offline; changes are exchanged when they can reach the server.",
+                            stringResource(Res.string.sync_intro),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         status.left?.let { LeftCard(sync, it, status.pending) }
@@ -121,6 +218,11 @@ fun SyncServerScreen(container: AppContainer, onBack: () -> Unit) {
 fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
+    val errNotPairingLink = stringResource(Res.string.sync_err_not_pairing_link)
+    val msgConnectedSeeded = stringResource(Res.string.sync_connected_seeded)
+    val theServer = stringResource(Res.string.sync_the_server)
+    val msgConnectedResumed = stringResource(Res.string.sync_connected_resumed)
+    val errCouldNotConnect = stringResource(Res.string.sync_could_not_connect)
     var link by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -133,7 +235,7 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
     fun apply(text: String): Boolean {
         val parsed = PairingLink.parse(text)
         if (parsed == null) {
-            error = "That is not an OpenBill pairing link. It starts with openbill://pair"
+            error = errNotPairingLink
             return false
         }
         url = parsed.url
@@ -162,10 +264,10 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
             try {
                 val result = sync.connect(PairingLink(url.trim(), code.trim(), null, fingerprint.trim().ifEmpty { null }), plain, replace)
                 when (result) {
-                    ConnectResult.SEEDED -> messages?.show("Connected. This device's data is now on the server.")
-                    ConnectResult.JOINED -> onJoined(sync.status.value.connection?.workspaceName ?: "the server")
+                    ConnectResult.SEEDED -> messages?.show(msgConnectedSeeded)
+                    ConnectResult.JOINED -> onJoined(sync.status.value.connection?.workspaceName ?: theServer)
                     ConnectResult.RESUMED -> {
-                        messages?.show("Connected again. Changes made while disconnected are being sent.")
+                        messages?.show(msgConnectedResumed)
                         sync.syncNow()
                     }
                 }
@@ -173,7 +275,7 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
                 // A used-up code cannot be confirmed: say so; the next Connect asks the same question with a new code.
                 if (e.codeSpent) error = e.message else confirmReplace = true
             } catch (e: Exception) {
-                error = e.message ?: "Could not connect"
+                error = e.message ?: errCouldNotConnect
             } finally {
                 busy = false
             }
@@ -184,39 +286,39 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
 
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("Connect this device", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.sync_connect_this_device), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Ask the owner for a pairing code, or scan the QR code shown on a connected device (Sync server > Add another device).",
+                stringResource(Res.string.sync_connect_instructions),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FormField(
-                    "Pairing link", link, { link = it },
+                    stringResource(Res.string.sync_pairing_link), link, { link = it },
                     Modifier.weight(1f), placeholder = "openbill://pair?...", keyboardType = KeyboardType.Uri, capitalization = KeyboardCapitalization.None,
                     imeAction = ImeAction.Done, onImeAction = { apply(link) },
                 )
                 BarcodeScanButton(onScanned = { apply(it) })
             }
-            if (link.isNotBlank()) TextButton(onClick = { apply(link) }) { Text("Use this link") }
-            Text("or type them", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (link.isNotBlank()) TextButton(onClick = { apply(link) }) { Text(stringResource(Res.string.sync_use_this_link)) }
+            Text(stringResource(Res.string.sync_or_type_them), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormField(
-                "Server address", url, { url = it }, placeholder = "https://192.168.1.10:8090",
+                stringResource(Res.string.sync_server_address), url, { url = it }, placeholder = "https://192.168.1.10:8090",
                 keyboardType = KeyboardType.Uri, capitalization = KeyboardCapitalization.None,
             )
             FormField(
-                "Pairing code", code, { code = it.uppercase() }, placeholder = "XXXX-XXXX-XXXX",
+                stringResource(Res.string.sync_pairing_code), code, { code = it.uppercase() }, placeholder = "XXXX-XXXX-XXXX",
                 capitalization = KeyboardCapitalization.Characters,
             )
             FormField(
-                "Certificate fingerprint (own server with a self-signed certificate)", fingerprint, { fingerprint = it },
-                capitalization = KeyboardCapitalization.None, placeholder = "SHA-256, filled in by the link", singleLine = false,
+                stringResource(Res.string.sync_certificate_fingerprint), fingerprint, { fingerprint = it },
+                capitalization = KeyboardCapitalization.None, placeholder = stringResource(Res.string.sync_fingerprint_placeholder), singleLine = false,
             )
             if (insecure) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Icon(Icons.Filled.Warning, contentDescription = "Warning", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Filled.Warning, contentDescription = stringResource(Res.string.sync_warning), tint = MaterialTheme.colorScheme.error)
                     Text(
-                        "This address is not encrypted (http). Your business data would travel in the clear. Use https, or allow it only on a network you control.",
+                        stringResource(Res.string.sync_warn_insecure_http),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -226,13 +328,13 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Allow unencrypted http on my own network", Modifier.weight(1f))
+                    Text(stringResource(Res.string.sync_allow_unencrypted_http), Modifier.weight(1f))
                     Switch(checked = plain, onCheckedChange = null)
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             PrimaryButton(
-                "Connect", {
+                stringResource(Res.string.sync_connect), {
                     scope.launch {
                         busy = true
                         val hasData = runCatching { sync.hasLocalData() }.getOrDefault(true)
@@ -240,7 +342,7 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
                         if (hasData) confirmReplace = true else connect(false)
                     }
                 },
-                Modifier.fillMaxWidth(), enabled = url.isNotBlank() && code.isNotBlank(), busy = busy, busyText = "Connecting…",
+                Modifier.fillMaxWidth(), enabled = url.isNotBlank() && code.isNotBlank(), busy = busy, busyText = stringResource(Res.string.sync_connecting),
             )
         }
     }
@@ -249,16 +351,15 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
         val left = sync.status.collectAsState().value.left
         AlertDialog(
             onDismissRequest = { confirmReplace = false },
-            title = { Text("Connect this device?") },
+            title = { Text(stringResource(Res.string.sync_connect_device_title)) },
             text = {
                 Text(
-                    (if (left != null) "If this code is for ${left.workspaceName}, the workspace this device left, nothing is replaced: its kept changes are sent and numbering carries on in series ${left.series}.\n\nOtherwise: " else "") +
-                        "If the server is empty, this device's businesses are uploaded to it. If the server already holds data, " +
-                        "that data replaces what is on this device; the current data is kept as a safety copy on this device first.",
+                    (if (left != null) stringResource(Res.string.sync_confirm_replace_left, left.workspaceName, left.series) + " " else "") +
+                        stringResource(Res.string.sync_confirm_replace_text),
                 )
             },
-            confirmButton = { TextButton(onClick = { confirmReplace = false; connect(true) }) { Text("Connect") } },
-            dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { confirmReplace = false; connect(true) }) { Text(stringResource(Res.string.sync_connect)) } },
+            dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text(stringResource(Res.string.sync_cancel)) } },
         )
     }
 }
@@ -268,9 +369,9 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
 fun JoinedDialog(sync: SyncManager, name: String) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Connected to $name") },
-        text = { Text("This device now has the server's data. OpenBill restarts to open it (on a computer it closes: start it again).") },
-        confirmButton = { TextButton(onClick = { sync.restartApp() }) { Text("Restart now") } },
+        title = { Text(stringResource(Res.string.sync_connected_to_name, name)) },
+        text = { Text(stringResource(Res.string.sync_joined_dialog_text)) },
+        confirmButton = { TextButton(onClick = { sync.restartApp() }) { Text(stringResource(Res.string.sync_restart_now)) } },
     )
 }
 
@@ -278,6 +379,10 @@ fun JoinedDialog(sync: SyncManager, name: String) {
 private fun ConnectedSection(container: AppContainer, sync: SyncManager, status: SyncStatus) {
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
+    val errCouldNotLoadDevices = stringResource(Res.string.sync_could_not_load_devices)
+    val errCouldNotDownloadBackup = stringResource(Res.string.sync_could_not_download_backup)
+    val errCouldNotRemoveDevice = stringResource(Res.string.sync_could_not_remove_device)
+    val msgDisconnectedDataStays = stringResource(Res.string.sync_disconnected_data_stays)
     val connection = status.connection ?: return
     var inviting by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
@@ -289,7 +394,7 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
     LaunchedEffect(connection.workspaceId, reload, status.phase == SyncStatus.Phase.ATTENTION) {
         devicesError = null
         devices = null
-        runCatching { sync.devices() }.onSuccess { devices = it }.onFailure { devicesError = it.message ?: "Could not load devices" }
+        runCatching { sync.devices() }.onSuccess { devices = it }.onFailure { devicesError = it.message ?: errCouldNotLoadDevices }
     }
 
     OutlinedCard(Modifier.fillMaxWidth()) {
@@ -297,38 +402,38 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
             Text(connection.workspaceName, style = MaterialTheme.typography.titleMedium)
             Text(connection.url, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "This device: ${sync.deviceName}, series ${connection.series}. Every device numbers in its own series, so numbers never repeat" +
-                    if (connection.fingerprint != null) ". Certificate pinned." else ".",
+                stringResource(
+                    if (connection.fingerprint != null) Res.string.sync_device_series_info_pinned else Res.string.sync_device_series_info,
+                    sync.deviceName,
+                    connection.series,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (connection.url.startsWith("http://")) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Icon(Icons.Filled.Warning, contentDescription = "Warning", tint = MaterialTheme.colorScheme.error)
-                    Text("Not encrypted (http).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Icon(Icons.Filled.Warning, contentDescription = stringResource(Res.string.sync_warning), tint = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.sync_not_encrypted), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
             StatusLine(status, container.timeZone)
             if (status.phase == SyncStatus.Phase.ATTENTION) {
                 Text(
-                    when (status.signedOut) {
-                        SyncStatus.SignedOut.REUSED ->
-                            "The server signed this device out for safety: its sign-in was used twice, so a copy of it may exist somewhere else. " +
-                                "Nothing was lost: its data and unsent changes are still here. Disconnect it (keeping the changes), then connect again with a new code from the owner; the changes are sent then."
-                        SyncStatus.SignedOut.REMOVED ->
-                            "Signed out: the owner removed this device from the server. Its data and unsent changes are still here. " +
-                                "Disconnect it (keeping the changes), then connect again with a new code from the owner; the changes are sent then."
-                        null -> "To continue, disconnect this device and connect it again with a new code from the owner. Everything here stays as it is."
-                    },
+                    stringResource(
+                        when (status.signedOut) {
+                            SyncStatus.SignedOut.REUSED -> Res.string.sync_signed_out_reused
+                            SyncStatus.SignedOut.REMOVED -> Res.string.sync_signed_out_removed
+                            null -> Res.string.sync_attention_needed
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (status.signedOut != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (status.mediaWaiting > 0) {
                 Text(
-                    (if (status.mediaWaiting == 1) "1 picture is" else "${status.mediaWaiting} pictures are") +
-                        " still being sent or fetched (logos, signatures, item photos); a placeholder shows until " + (if (status.mediaWaiting == 1) "it arrives." else "they arrive."),
+                    pluralStringResource(Res.plurals.sync_media_waiting, status.mediaWaiting, status.mediaWaiting),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -337,9 +442,9 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
             // Signed out: nothing below works until the device is disconnected and connected again.
             if (status.signedOut == null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FilledTonalButton(onClick = { scope.launch { sync.syncNow() } }, enabled = status.phase != SyncStatus.Phase.SYNCING) {
-                    Text(if (status.phase == SyncStatus.Phase.SYNCING) "Syncing…" else "Sync now")
+                    Text(stringResource(if (status.phase == SyncStatus.Phase.SYNCING) Res.string.sync_syncing else Res.string.sync_sync_now))
                 }
-                OutlinedButton(onClick = { inviting = true }) { Text("Add another device") }
+                OutlinedButton(onClick = { inviting = true }) { Text(stringResource(Res.string.sync_add_another_device)) }
             }
             val backupService = LocalBackupService.current
             if (backupService != null && status.signedOut == null) {
@@ -350,13 +455,13 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
                         scope.launch {
                             runCatching { sync.downloadServerBackup().let { backupService.saveFile(it.fileName, it.bytes) } }
                                 .onSuccess { saved -> saved?.let { messages?.show(it) } }
-                                .onFailure { messages?.show(it.message ?: "Could not download the backup") }
+                                .onFailure { messages?.show(it.message ?: errCouldNotDownloadBackup) }
                             downloading = false
                         }
                     },
-                ) { Text(if (downloading) "Preparing backup…" else "Download server backup") }
+                ) { Text(stringResource(if (downloading) Res.string.sync_preparing_backup else Res.string.sync_download_server_backup)) }
                 Text(
-                    "Owner only. Saves the server's copy of this business, with pictures, as a backup file. To use it without a server, choose Restore from backup in the Backup section (the app asks to leave the server first; the restored business is standalone).",
+                    stringResource(Res.string.sync_backup_instructions),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -367,7 +472,7 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Wait for Wi-Fi: no background sync on mobile data", Modifier.weight(1f))
+                    Text(stringResource(Res.string.sync_wait_for_wifi), Modifier.weight(1f))
                     Switch(checked = status.skipMetered, onCheckedChange = null)
                 }
             }
@@ -375,89 +480,90 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
     }
 
     if (status.rejected.isNotEmpty()) {
-        SectionHeader("Refused changes (${status.rejected.size})") {
-            TextButton(onClick = { sync.dismissRejected() }) { Text("Dismiss all") }
+        SectionHeader(stringResource(Res.string.sync_refused_changes, status.rejected.size)) {
+            TextButton(onClick = { sync.dismissRejected() }) { Text(stringResource(Res.string.sync_dismiss_all)) }
         }
         Text(
-            "The server did not take these changes of this device, for the reason given. The server's version was kept; check the records and enter again what is still needed.",
+            stringResource(Res.string.sync_refused_changes_description),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         status.rejected.takeLast(30).reversed().forEach { r -> RejectedRow(r, container.timeZone) { sync.dismissRejected(r.opId) } }
     }
 
-    SectionHeader("Devices on this workspace") {
-        TextButton(onClick = { reload++ }) { Text("Refresh") }
+    SectionHeader(stringResource(Res.string.sync_devices_on_workspace)) {
+        TextButton(onClick = { reload++ }) { Text(stringResource(Res.string.sync_refresh)) }
     }
     when {
-        devicesError != null && status.signedOut != null -> Text("The device list is not available while this device is signed out.", style = MaterialTheme.typography.bodyMedium)
+        devicesError != null && status.signedOut != null -> Text(stringResource(Res.string.sync_devices_not_available_signed_out), style = MaterialTheme.typography.bodyMedium)
         devicesError != null -> Text(devicesError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         devices == null -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text("Loading…", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.sync_loading), style = MaterialTheme.typography.bodyMedium)
         }
         else -> devices!!.forEach { d ->
             val mine = d.id == connection.deviceId
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Column(Modifier.weight(1f)) {
-                    Text(d.name + if (mine) " (this device)" else "", style = MaterialTheme.typography.bodyLarge)
+                    Text(if (mine) stringResource(Res.string.sync_device_mine, d.name) else d.name, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "${d.platform}, series ${d.series}, " + if (d.revokedAt != null) "removed ${fmt(d.revokedAt!!, container.timeZone)}" else "last seen ${fmt(d.lastSeenAt, container.timeZone)}",
+                        if (d.revokedAt != null) stringResource(Res.string.sync_device_item_removed, d.platform, d.series, fmt(d.revokedAt!!, container.timeZone))
+                        else stringResource(Res.string.sync_device_item_last_seen, d.platform, d.series, fmt(d.lastSeenAt, container.timeZone)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (d.revokedAt == null) TextButton(onClick = { if (mine) confirmDisconnect = true else removing = d }) { Text(if (mine) "Disconnect" else "Remove") }
+                if (d.revokedAt == null) TextButton(onClick = { if (mine) confirmDisconnect = true else removing = d }) { Text(stringResource(if (mine) Res.string.sync_disconnect else Res.string.sync_remove)) }
             }
         }
     }
 
     Spacer(Modifier.height(Spacing.md))
-    OutlinedButton(onClick = { confirmDisconnect = true }, Modifier.fillMaxWidth()) { Text("Disconnect this device") }
+    OutlinedButton(onClick = { confirmDisconnect = true }, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.sync_disconnect_this_device)) }
 
     if (inviting) InviteDialog(container, sync) { inviting = false }
     removing?.let { d ->
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Remove ${d.name}?") },
+            title = { Text(stringResource(Res.string.sync_remove_device_title, d.name)) },
             text = {
-                Text("${d.name} is signed out of the server at once and stops syncing. Its own copy of the data stays on it; changes it has not sent yet are not lost, but cannot be sent until it is paired again.")
+                Text(stringResource(Res.string.sync_remove_device_text, d.name))
             },
             confirmButton = {
                 TextButton(onClick = {
                     removing = null
                     scope.launch {
-                        runCatching { sync.revoke(d.id) }.onFailure { messages?.show(it.message ?: "Could not remove the device") }.onSuccess { reload++ }
+                        runCatching { sync.revoke(d.id) }.onFailure { messages?.show(it.message ?: errCouldNotRemoveDevice) }.onSuccess { reload++ }
                     }
-                }) { Text("Remove") }
+                }) { Text(stringResource(Res.string.sync_remove)) }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.sync_cancel)) } },
         )
     }
     if (confirmDisconnect) {
         var keepChanges by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { confirmDisconnect = false },
-            title = { Text("Disconnect this device?") },
+            title = { Text(stringResource(Res.string.sync_disconnect_device_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("All data stays on this device and it works on its own again. Numbering carries on from where it stands, so no number is repeated.")
+                    Text(stringResource(Res.string.sync_disconnect_device_text))
                     Row(
                         Modifier.fillMaxWidth().toggleable(keepChanges, role = Role.Switch, onValueChange = { keepChanges = it }),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
                         Text(
-                            "Keep my changes for ${connection.workspaceName}: ones not sent yet, and new ones made while disconnected, are sent when this device connects to it again",
+                            stringResource(Res.string.sync_keep_changes_for_workspace, connection.workspaceName),
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Switch(checked = keepChanges, onCheckedChange = null)
                     }
                     Text(
-                        if (keepChanges) "Connecting to another workspace later replaces this device's data with it (a safety copy is kept) and drops these changes."
-                        else "These changes stay in this device's data but are never sent. Connecting later starts from the server's data" +
-                            (if (status.pending > 0) " (${status.pending} unsent ${if (status.pending == 1L) "change" else "changes"} now)." else "."),
+                        if (keepChanges) stringResource(Res.string.sync_disconnect_keep_changes_info)
+                        else if (status.pending > 0) pluralStringResource(Res.plurals.sync_disconnect_drop_changes_pending, status.pending.toInt(), status.pending)
+                        else stringResource(Res.string.sync_disconnect_drop_changes),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -466,10 +572,10 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
             confirmButton = {
                 TextButton(onClick = {
                     confirmDisconnect = false
-                    scope.launch { sync.disconnect(keepChanges); messages?.show("Disconnected. Your data stays on this device.") }
-                }) { Text("Disconnect") }
+                    scope.launch { sync.disconnect(keepChanges); messages?.show(msgDisconnectedDataStays) }
+                }) { Text(stringResource(Res.string.sync_disconnect)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text(stringResource(Res.string.sync_cancel)) } },
         )
     }
 }
@@ -479,30 +585,31 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
 private fun LeftCard(sync: SyncManager, left: LeftWorkspace, pending: Long) {
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
+    val msgNoLongerRemembers = stringResource(Res.string.sync_no_longer_remembers, left.workspaceName)
     var confirm by remember { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("Disconnected from ${left.workspaceName}", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.sync_disconnected_from_workspace, left.workspaceName), style = MaterialTheme.typography.titleMedium)
             Text(
-                (if (pending > 0) "${changes(pending)} kept, to be sent when you connect to ${left.workspaceName} again. " else "") +
-                    "This device keeps numbering in series ${left.series}. Ask the owner for a new code to connect again.",
+                (if (pending > 0) pluralStringResource(Res.plurals.sync_changes_kept, pending.toInt(), pending, left.workspaceName) + " " else "") +
+                    stringResource(Res.string.sync_left_card_numbering_series, left.series),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            TextButton(onClick = { confirm = true }) { Text("Forget ${left.workspaceName}") }
+            TextButton(onClick = { confirm = true }) { Text(stringResource(Res.string.sync_forget_workspace, left.workspaceName)) }
         }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Forget ${left.workspaceName}?") },
-            text = { Text("Changes not sent yet stay in this device's data but are never sent, and connecting later starts from the server's data.") },
+            title = { Text(stringResource(Res.string.sync_forget_workspace_title, left.workspaceName)) },
+            text = { Text(stringResource(Res.string.sync_forget_dialog_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
-                    scope.launch { sync.leave(); messages?.show("This device no longer remembers ${left.workspaceName}.") }
-                }) { Text("Forget") }
+                    scope.launch { sync.leave(); messages?.show(msgNoLongerRemembers) }
+                }) { Text(stringResource(Res.string.sync_forget)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(Res.string.sync_cancel)) } },
         )
     }
 }
@@ -512,21 +619,21 @@ private fun changes(n: Long) = if (n == 1L) "1 change" else "$n changes"
 /** One line of state: always an icon and words, never colour alone. */
 @Composable
 private fun StatusLine(status: SyncStatus, zone: TimeZone) {
-    val (icon, text) = when (status.phase) {
-        SyncStatus.Phase.SYNCING -> null to "Syncing…"
-        SyncStatus.Phase.IDLE -> Icons.Filled.Check to if (status.pending == 0L) "Up to date" else "Connected"
-        SyncStatus.Phase.OFFLINE -> Icons.Filled.Warning to "Offline: changes wait on this device"
-        SyncStatus.Phase.ATTENTION -> Icons.Filled.Warning to if (status.signedOut != null) "Signed out" else "Needs attention"
-        SyncStatus.Phase.OFF -> Icons.Filled.Info to "Not connected"
+    val (icon, textRes) = when (status.phase) {
+        SyncStatus.Phase.SYNCING -> null to Res.string.sync_syncing
+        SyncStatus.Phase.IDLE -> Icons.Filled.Check to if (status.pending == 0L) Res.string.sync_status_up_to_date else Res.string.sync_status_connected
+        SyncStatus.Phase.OFFLINE -> Icons.Filled.Warning to Res.string.sync_status_offline
+        SyncStatus.Phase.ATTENTION -> Icons.Filled.Warning to if (status.signedOut != null) Res.string.sync_status_signed_out else Res.string.sync_status_needs_attention
+        SyncStatus.Phase.OFF -> Icons.Filled.Info to Res.string.sync_status_not_connected
     }
     val bad = status.phase == SyncStatus.Phase.OFFLINE || status.phase == SyncStatus.Phase.ATTENTION
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (icon == null) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(icon, contentDescription = null, tint = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-        Text(text, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(textRes), style = MaterialTheme.typography.titleSmall)
     }
     Text(
-        (status.lastSyncAt?.let { "Last sync ${fmt(it, zone)}" } ?: "Not synced yet") +
-            if (status.pending > 0) " · ${changes(status.pending)} waiting to be sent" else "",
+        (status.lastSyncAt?.let { stringResource(Res.string.sync_last_sync, fmt(it, zone)) } ?: stringResource(Res.string.sync_not_synced_yet)) +
+            if (status.pending > 0) " · " + pluralStringResource(Res.plurals.sync_changes_waiting_to_be_sent, status.pending.toInt(), status.pending) else "",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -539,10 +646,10 @@ private fun RejectedRow(r: RejectedOp, zone: TimeZone, onDismiss: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Column(Modifier.weight(1f)) {
             Text("${r.entity.replace('_', ' ')} ${r.entityId.takeLast(8)}: ${r.action ?: r.kind}", style = MaterialTheme.typography.bodyMedium)
-            Text(r.reason ?: "No reason given", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(r.reason ?: stringResource(Res.string.sync_no_reason_given), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(fmt(r.at, zone), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onDismiss) { Text("Dismiss") }
+        TextButton(onClick = onDismiss) { Text(stringResource(Res.string.sync_dismiss)) }
     }
 }
 
@@ -552,10 +659,12 @@ private fun InviteDialog(container: AppContainer, sync: SyncManager, onClose: ()
     var invite by remember { mutableStateOf<PairingLink?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { sync.invite() }.onSuccess { invite = it }.onFailure { failure = it.message ?: "Could not create a code" } }
+    val errCouldNotCreateCode = stringResource(Res.string.sync_could_not_create_code)
+    val shareLinkTitle = stringResource(Res.string.sync_share_pairing_link_title)
+    LaunchedEffect(Unit) { runCatching { sync.invite() }.onSuccess { invite = it }.onFailure { failure = it.message ?: errCouldNotCreateCode } }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Add another device") },
+        title = { Text(stringResource(Res.string.sync_add_another_device)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 val link = invite
@@ -564,20 +673,20 @@ private fun InviteDialog(container: AppContainer, sync: SyncManager, onClose: ()
                     link == null -> CircularProgressIndicator()
                     else -> {
                         val text = link.toLink()
-                        Text("On the other device open OpenBill > More > Sync server and scan this, or type the address and code. It works once, for ten minutes.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(Res.string.sync_invite_instructions), style = MaterialTheme.typography.bodySmall)
                         QrImage(text, Modifier.align(Alignment.CenterHorizontally))
-                        Text("Server address", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(Res.string.sync_server_address), style = MaterialTheme.typography.labelMedium)
                         SelectionContainer { Text(link.url, style = MaterialTheme.typography.bodyLarge) }
-                        Text("Pairing code", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(Res.string.sync_pairing_code), style = MaterialTheme.typography.labelMedium)
                         SelectionContainer { Text(link.code, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace) }
-                        Text("Link", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(Res.string.sync_link), style = MaterialTheme.typography.labelMedium)
                         SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
-                        OutlinedButton(onClick = { scope.launch { container.platform.shareText("OpenBill pairing link", text) } }) { Text("Share link") }
+                        OutlinedButton(onClick = { scope.launch { container.platform.shareText(shareLinkTitle, text) } }) { Text(stringResource(Res.string.sync_share_link)) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.sync_done)) } },
     )
 }
 
@@ -585,13 +694,14 @@ private fun InviteDialog(container: AppContainer, sync: SyncManager, onClose: ()
 @Composable
 private fun QrImage(text: String, modifier: Modifier = Modifier) {
     val matrix = remember(text) { encodeQr(text) }
+    val qrContentDescription = stringResource(Res.string.sync_qr_content_description)
     if (matrix == null) {
-        Text("The link is too long for a QR code; use the address and code.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(Res.string.sync_qr_too_long), style = MaterialTheme.typography.bodySmall)
         return
     }
     val quiet = 4
     Canvas(
-        modifier.size(240.dp).background(Color.White).semantics { contentDescription = "QR code with the pairing link. The same information is written below." },
+        modifier.size(240.dp).background(Color.White).semantics { contentDescription = qrContentDescription },
     ) {
         val modules = matrix.size + quiet * 2
         val cell = size.minDimension / modules

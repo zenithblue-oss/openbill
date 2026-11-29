@@ -109,6 +109,133 @@ import app.openbill.ui.theme.LocalReducedMotion
 import app.openbill.ui.theme.Motion
 import app.openbill.ui.theme.Spacing
 import app.openbill.ui.theme.motionTween
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.ied_add_customer_without_leaving
+import app.openbill.ui.res.ied_add_item
+import app.openbill.ui.res.ied_add_line
+import app.openbill.ui.res.ied_add_supplier_without_leaving
+import app.openbill.ui.res.ied_added_party
+import app.openbill.ui.res.ied_alt_unit_conversion
+import app.openbill.ui.res.ied_as_printed_on_supplier_invoice
+import app.openbill.ui.res.ied_batch_exp
+import app.openbill.ui.res.ied_batch_fefo
+import app.openbill.ui.res.ied_batch_number_required
+import app.openbill.ui.res.ied_bill_to
+import app.openbill.ui.res.ied_bill_to_required
+import app.openbill.ui.res.ied_bonus_units_supporting
+import app.openbill.ui.res.ied_breakdown_hidden
+import app.openbill.ui.res.ied_breakdown_shown
+import app.openbill.ui.res.ied_cess
+import app.openbill.ui.res.ied_change
+import app.openbill.ui.res.ied_check_gst_rates
+import app.openbill.ui.res.ied_choose_a_party
+import app.openbill.ui.res.ied_could_not_update_item
+import app.openbill.ui.res.ied_credit_limit_warning_invoice
+import app.openbill.ui.res.ied_credit_limit_warning_sale
+import app.openbill.ui.res.ied_customer_this_doc_is_for
+import app.openbill.ui.res.ied_custom_line
+import app.openbill.ui.res.ied_debit_note_against
+import app.openbill.ui.res.ied_description_required
+import app.openbill.ui.res.ied_discard_changes_message
+import app.openbill.ui.res.ied_discount
+import app.openbill.ui.res.ied_discount_supporting
+import app.openbill.ui.res.ied_discount_supporting_in_currency
+import app.openbill.ui.res.ied_doc_date
+import app.openbill.ui.res.ied_doc_issued
+import app.openbill.ui.res.ied_doc_posted
+import app.openbill.ui.res.ied_done
+import app.openbill.ui.res.ied_draft_saved
+import app.openbill.ui.res.ied_due_date_with_credit
+import app.openbill.ui.res.ied_edit_draft
+import app.openbill.ui.res.ied_edit_line
+import app.openbill.ui.res.ied_expiry
+import app.openbill.ui.res.ied_export_sez_igst
+import app.openbill.ui.res.ied_export_sez_igst_zero_rated
+import app.openbill.ui.res.ied_free_quantity
+import app.openbill.ui.res.ied_go_back
+import app.openbill.ui.res.ied_godown
+import app.openbill.ui.res.ied_gst_on_reverse_charge
+import app.openbill.ui.res.ied_gst_rate
+import app.openbill.ui.res.ied_gst_rate_incl
+import app.openbill.ui.res.ied_gst_rate_label
+import app.openbill.ui.res.ied_gst_zero_rated
+import app.openbill.ui.res.ied_gstin_value
+import app.openbill.ui.res.ied_hide_tax_breakdown
+import app.openbill.ui.res.ied_hsn_code
+import app.openbill.ui.res.ied_hsn_sac
+import app.openbill.ui.res.ied_igst
+import app.openbill.ui.res.ied_incl_gst
+import app.openbill.ui.res.ied_in_rupees_at_rate
+import app.openbill.ui.res.ied_input_tax_credit
+import app.openbill.ui.res.ied_inter_state_igst
+import app.openbill.ui.res.ied_intra_state_cgst_sgst
+import app.openbill.ui.res.ied_issue_anyway
+import app.openbill.ui.res.ied_itc_claimed
+import app.openbill.ui.res.ied_itc_not_claimable
+import app.openbill.ui.res.ied_items
+import app.openbill.ui.res.ied_items_count
+import app.openbill.ui.res.ied_items_taxable_value
+import app.openbill.ui.res.ied_last_charged
+import app.openbill.ui.res.ied_less_gst_on_reverse_charge
+import app.openbill.ui.res.ied_line_total
+import app.openbill.ui.res.ied_new_doc
+import app.openbill.ui.res.ied_new_party
+import app.openbill.ui.res.ied_no_item_has_barcode
+import app.openbill.ui.res.ied_no_items_picker
+import app.openbill.ui.res.ied_no_items_yet
+import app.openbill.ui.res.ied_no_input_credit
+import app.openbill.ui.res.ied_no_parties_yet
+import app.openbill.ui.res.ied_not_a_gst_slab_on_date
+import app.openbill.ui.res.ied_not_now
+import app.openbill.ui.res.ied_notes
+import app.openbill.ui.res.ied_notes_terms_printed
+import app.openbill.ui.res.ied_number_assigned_when_issue
+import app.openbill.ui.res.ied_number_assigned_when_post
+import app.openbill.ui.res.ied_does_not_affect_stock_or_accounts
+import app.openbill.ui.res.ied_ok
+import app.openbill.ui.res.ied_party_rate_hint
+import app.openbill.ui.res.ied_past_gst_filing_period
+import app.openbill.ui.res.ied_place_of_supply
+import app.openbill.ui.res.ied_post_anyway
+import app.openbill.ui.res.ied_posting_blocked_credit_limit
+import app.openbill.ui.res.ied_posting_updates_stock
+import app.openbill.ui.res.ied_purchase_price_updated
+import app.openbill.ui.res.ied_qty_free
+import app.openbill.ui.res.ied_qty_left
+import app.openbill.ui.res.ied_quantity
+import app.openbill.ui.res.ied_rate
+import app.openbill.ui.res.ied_rate_includes_gst
+import app.openbill.ui.res.ied_rate_includes_gst_supporting
+import app.openbill.ui.res.ied_rate_not_a_slab_on_date
+import app.openbill.ui.res.ied_rate_on_date
+import app.openbill.ui.res.ied_remove_line
+import app.openbill.ui.res.ied_round_off
+import app.openbill.ui.res.ied_sale_price_updated
+import app.openbill.ui.res.ied_save_and_issue
+import app.openbill.ui.res.ied_save_and_post
+import app.openbill.ui.res.ied_save_draft
+import app.openbill.ui.res.ied_saving
+import app.openbill.ui.res.ied_scan_or_type_barcode
+import app.openbill.ui.res.ied_serials_required
+import app.openbill.ui.res.ied_serials_supporting
+import app.openbill.ui.res.ied_cgst
+import app.openbill.ui.res.ied_sgst
+import app.openbill.ui.res.ied_show_tax_breakdown
+import app.openbill.ui.res.ied_stock_is_received_here
+import app.openbill.ui.res.ied_stock_moves_from_here
+import app.openbill.ui.res.ied_supplier
+import app.openbill.ui.res.ied_supplier_bill_number
+import app.openbill.ui.res.ied_supplier_required
+import app.openbill.ui.res.ied_supplier_you_are_buying_from
+import app.openbill.ui.res.ied_taxable_value
+import app.openbill.ui.res.ied_total
+import app.openbill.ui.res.ied_unregistered_no_gstin
+import app.openbill.ui.res.ied_update_item
+import app.openbill.ui.res.ied_update_item_price_title
+import app.openbill.ui.res.ied_update_purchase_price_prompt
+import app.openbill.ui.res.ied_update_sale_price_prompt
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun InvoiceEditorScreen(
@@ -144,8 +271,9 @@ fun InvoiceEditorScreen(
         val special = partyId?.let { runCatching { container.repositories.parties.findPrice(it, item.id) }.getOrNull()?.price }
         val last = partyId?.let { runCatching { container.repositories.vouchers.lastSaleRates(it, item.id) }.getOrNull() }.orEmpty()
         val hint = listOfNotNull(
-            special?.let { "Party rate ${Fmt.inr(it)} (item price ${Fmt.inr(item.salePrice)})" },
-            last.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Last charged: ") { (d, r) -> "${Fmt.inr(r)} on ${Fmt.date(d)}" },
+            special?.let { getString(Res.string.ied_party_rate_hint, Fmt.inr(it), Fmt.inr(item.salePrice)) },
+            last.takeIf { it.isNotEmpty() }?.map { (d, r) -> getString(Res.string.ied_rate_on_date, Fmt.inr(r), Fmt.date(d)) }
+                ?.joinToString(", ", prefix = getString(Res.string.ied_last_charged) + " "),
         ).joinToString("\n").ifEmpty { null }
         val form = LineRules.fromItem(item, unitSymbol[item.unitId], purchaseSide, item.alternateUnitId?.let { unitSymbol[it] }, special, hint)
         return if (fxRate == null) form else LineRules.inCurrency(form, fxRate)
@@ -176,15 +304,18 @@ fun InvoiceEditorScreen(
         // Save/post failures render below the notes, off-screen on most windows.
         if (state.failure != null) scroll.animateScrollTo(scroll.maxValue)
     }
+    val docIssuedText = stringResource(Res.string.ied_doc_issued, doc.title)
+    val docPostedText = stringResource(Res.string.ied_doc_posted, doc.title)
+    val draftSavedText = stringResource(Res.string.ied_draft_saved)
     val finished: (String, Boolean) -> Unit = { id, posted ->
-        messages?.show(if (posted) "${doc.title} ${if (state.type.isIssueOnly()) "issued" else "posted"}" else "Draft saved")
+        messages?.show(if (posted) (if (state.type.isIssueOnly()) docIssuedText else docPostedText) else draftSavedText)
         onFinished(id, posted)
     }
     val wide = LocalWidthClass.current != WidthClass.COMPACT
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
-            topBar = { AppTopBar(if (voucherId == null) "New ${doc.noun}" else "Edit draft", onBack = requestClose) },
+            topBar = { AppTopBar(if (voucherId == null) stringResource(Res.string.ied_new_doc, doc.noun) else stringResource(Res.string.ied_edit_draft), onBack = requestClose) },
             bottomBar = {
                 if (state.loaded) {
                     TotalsBar(
@@ -208,47 +339,52 @@ fun InvoiceEditorScreen(
             }
             CenteredContent(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                 FormColumn(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = pageGutter, vertical = Spacing.sm)) {
-                    PartyCard(state.party, state.errors["party"], if (purchaseSide) "Supplier *" else "Bill to *", if (purchaseSide) "Supplier you are buying from" else "Customer this ${doc.noun} is for") { pickParty = true }
+                    PartyCard(
+                        state.party,
+                        state.errors["party"],
+                        if (purchaseSide) stringResource(Res.string.ied_supplier_required) else stringResource(Res.string.ied_bill_to_required),
+                        if (purchaseSide) stringResource(Res.string.ied_supplier_you_are_buying_from) else stringResource(Res.string.ied_customer_this_doc_is_for, doc.noun),
+                    ) { pickParty = true }
                     if (state.type == VoucherType.SALE) CreditTermsNote(container, session, state.party, model.parsedDate(), state.summary?.grandTotal)
                     if (purchaseSide && state.type != VoucherType.PURCHASE_ORDER) {
                         FormField(
-                            if (state.type == VoucherType.PURCHASE) "Supplier bill number" else "Debit note against",
+                            if (state.type == VoucherType.PURCHASE) stringResource(Res.string.ied_supplier_bill_number) else stringResource(Res.string.ied_debit_note_against),
                             state.referenceNumber,
                             model::setReferenceNumber,
-                            supporting = if (state.type == VoucherType.PURCHASE) "As printed on the supplier's invoice" else null,
+                            supporting = if (state.type == VoucherType.PURCHASE) stringResource(Res.string.ied_as_printed_on_supplier_invoice) else null,
                         )
                     }
                     if (godowns.size > 1 && !state.type.isIssueOnly()) {
                         PickerField(
-                            "Godown",
+                            stringResource(Res.string.ied_godown),
                             godowns.firstOrNull { it.id == state.godownId }?.name.orEmpty(),
                             { pickGodown = true },
-                            supporting = if (purchaseSide && state.type == VoucherType.PURCHASE) "Stock is received here" else "Stock moves from here",
+                            supporting = if (purchaseSide && state.type == VoucherType.PURCHASE) stringResource(Res.string.ied_stock_is_received_here) else stringResource(Res.string.ied_stock_moves_from_here),
                         )
                     }
 
                     val date = Parse.date(state.dateText)
                     val supplyNote = when {
-                        state.fields.exportType != null && DocFieldRules.supportsExport(state.type) -> "Export/SEZ: IGST" + if (state.fields.exportType?.withTax == false) " (zero-rated)" else ""
-                        state.placeOfSupply == session.firm.stateCode -> "Intra-state: CGST + SGST"
-                        else -> "Inter-state: IGST"
+                        state.fields.exportType != null && DocFieldRules.supportsExport(state.type) -> if (state.fields.exportType?.withTax == false) stringResource(Res.string.ied_export_sez_igst_zero_rated) else stringResource(Res.string.ied_export_sez_igst)
+                        state.placeOfSupply == session.firm.stateCode -> stringResource(Res.string.ied_intra_state_cgst_sgst)
+                        else -> stringResource(Res.string.ied_inter_state_igst)
                     }
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            DateField("${doc.title} date", date, { model.setDate(it.toString()) }, Modifier.weight(1f), error = state.errors["date"])
-                            PickerField("Place of supply", Fmt.stateName(state.placeOfSupply), { pickPos = true }, Modifier.weight(1f), supporting = supplyNote)
+                            DateField(stringResource(Res.string.ied_doc_date, doc.title), date, { model.setDate(it.toString()) }, Modifier.weight(1f), error = state.errors["date"])
+                            PickerField(stringResource(Res.string.ied_place_of_supply), Fmt.stateName(state.placeOfSupply), { pickPos = true }, Modifier.weight(1f), supporting = supplyNote)
                         }
                     } else {
                         // Stacked on phones so a long state name never wraps inside a half-width field.
-                        DateField("${doc.title} date", date, { model.setDate(it.toString()) }, error = state.errors["date"])
-                        PickerField("Place of supply", Fmt.stateName(state.placeOfSupply), { pickPos = true }, supporting = supplyNote)
+                        DateField(stringResource(Res.string.ied_doc_date, doc.title), date, { model.setDate(it.toString()) }, error = state.errors["date"])
+                        PickerField(stringResource(Res.string.ied_place_of_supply), Fmt.stateName(state.placeOfSupply), { pickPos = true }, supporting = supplyNote)
                     }
 
-                    SectionHeader(if (state.lines.isEmpty()) "Items" else "Items (${state.lines.size})")
+                    SectionHeader(if (state.lines.isEmpty()) stringResource(Res.string.ied_items) else stringResource(Res.string.ied_items_count, state.lines.size))
                     Column(Modifier.animateContentSize(motionTween(Motion.MEDIUM1, Motion.Emphasized)), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         if (state.lines.isEmpty()) {
                             Text(
-                                "No items yet. Add one from your item list, or type a custom line.",
+                                stringResource(Res.string.ied_no_items_yet),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -271,9 +407,9 @@ fun InvoiceEditorScreen(
                         FilledTonalButton(onClick = { pickItem = true }) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                             Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                            Text("Add item")
+                            Text(stringResource(Res.string.ied_add_item))
                         }
-                        OutlinedButton(onClick = { lineForm = LineForm() }) { Text("Custom line") }
+                        OutlinedButton(onClick = { lineForm = LineForm() }) { Text(stringResource(Res.string.ied_custom_line)) }
                     }
                     // Barcode entry: HID scanners type the code and press Enter here; on Android the
                     // camera button scans with ZXing.
@@ -281,7 +417,7 @@ fun InvoiceEditorScreen(
                         scope.launch {
                             val item = container.repositories.catalog.findItemByBarcode(session.firm.id, code)
                             if (item == null) {
-                                scanError = "No item has barcode \"${code.trim()}\". Add it to an item first."
+                                scanError = getString(Res.string.ied_no_item_has_barcode, code.trim())
                             } else {
                                 scanError = null
                                 scanText = ""
@@ -291,7 +427,7 @@ fun InvoiceEditorScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FormField(
-                            "Scan or type barcode",
+                            stringResource(Res.string.ied_scan_or_type_barcode),
                             scanText,
                             { scanText = it; scanError = null },
                             Modifier.weight(1f),
@@ -306,14 +442,14 @@ fun InvoiceEditorScreen(
 
                     DocumentFieldsSection(state.type, state.fields, state.errors, model::setFields, model::setCustomLabels)
 
-                    SectionHeader("Notes")
-                    FormField("Notes / terms (printed on ${doc.noun})", state.notes, model::setNotes, singleLine = false)
+                    SectionHeader(stringResource(Res.string.ied_notes))
+                    FormField(stringResource(Res.string.ied_notes_terms_printed, doc.noun), state.notes, model::setNotes, singleLine = false)
                     state.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Text(
-                        "The ${doc.noun} number is assigned when you ${if (state.type.isIssueOnly()) "issue" else "post"}." +
+                        (if (state.type.isIssueOnly()) stringResource(Res.string.ied_number_assigned_when_issue, doc.noun) else stringResource(Res.string.ied_number_assigned_when_post, doc.noun)) +
                             when {
-                                state.type.isIssueOnly() -> " It does not affect stock or accounts."
-                                state.type != VoucherType.SALE || godowns.isNotEmpty() -> " Posting updates stock."
+                                state.type.isIssueOnly() -> " " + stringResource(Res.string.ied_does_not_affect_stock_or_accounts)
+                                state.type != VoucherType.SALE || godowns.isNotEmpty() -> " " + stringResource(Res.string.ied_posting_updates_stock)
                                 else -> ""
                             },
                         style = MaterialTheme.typography.bodySmall,
@@ -396,7 +532,7 @@ fun InvoiceEditorScreen(
             onCreated = { party ->
                 model.setParty(party)
                 quickAddName = null
-                messages?.show("Added ${party.name}")
+                scope.launch { messages?.show(getString(Res.string.ied_added_party, party.name)) }
             },
         )
     }
@@ -407,43 +543,44 @@ fun InvoiceEditorScreen(
 
     if (confirmDiscard) {
         DiscardChangesDialog(
-            message = "Your changes to this ${doc.noun} have not been saved.",
+            message = stringResource(Res.string.ied_discard_changes_message, doc.noun),
             onDiscard = { confirmDiscard = false; onClose() },
             onKeepEditing = { confirmDiscard = false },
             onSave = { confirmDiscard = false; model.save(post = false, onDone = finished) },
-            saveLabel = "Save draft",
+            saveLabel = stringResource(Res.string.ied_save_draft),
         )
     }
     filingWarning?.let { text ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { filingWarning = null },
-            title = { Text("Past GST filing period") },
+            title = { Text(stringResource(Res.string.ied_past_gst_filing_period)) },
             text = { Text(text) },
             confirmButton = {
                 TextButton(onClick = {
                     filingWarning = null
                     model.acknowledgeFilingPeriod(state.voucherId, "post")
                     model.save(post = true, onDone = finished)
-                }) { Text(if (state.type.isIssueOnly()) "Issue anyway" else "Post anyway") }
+                }) { Text(if (state.type.isIssueOnly()) stringResource(Res.string.ied_issue_anyway) else stringResource(Res.string.ied_post_anyway)) }
             },
-            dismissButton = { TextButton(onClick = { filingWarning = null }) { Text("Go back") } },
+            dismissButton = { TextButton(onClick = { filingWarning = null }) { Text(stringResource(Res.string.ied_go_back)) } },
         )
     }
     state.rateNotice?.let { text ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = model::dismissRateNotice,
-            title = { Text("Check GST rates") },
+            title = { Text(stringResource(Res.string.ied_check_gst_rates)) },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = model::dismissRateNotice) { Text("OK") } },
+            confirmButton = { TextButton(onClick = model::dismissRateNotice) { Text(stringResource(Res.string.ied_ok)) } },
         )
     }
     priceChange?.let { (item, rate) ->
         val which = if (purchaseSide) "purchase" else "sale"
+        val priceUpdatedMsg = if (purchaseSide) stringResource(Res.string.ied_purchase_price_updated, item.name) else stringResource(Res.string.ied_sale_price_updated, item.name)
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { priceChange = null },
-            title = { Text("Update item price?") },
+            title = { Text(stringResource(Res.string.ied_update_item_price_title)) },
             text = {
-                Text("${item.name} has a $which price of ${Fmt.inr(if (purchaseSide) item.purchasePrice else item.salePrice)}. This line uses ${Fmt.inr(rate)}. Save ${Fmt.inr(rate)} as the item's $which price for future bills?")
+                Text(if (purchaseSide) stringResource(Res.string.ied_update_purchase_price_prompt, item.name, Fmt.inr(item.purchasePrice), Fmt.inr(rate)) else stringResource(Res.string.ied_update_sale_price_prompt, item.name, Fmt.inr(item.salePrice), Fmt.inr(rate)))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -460,30 +597,30 @@ fun InvoiceEditorScreen(
                                     action = "${which}_price_changed", detailsJson = "{\"from\":\"${old.format()}\",\"to\":\"${rate.format()}\"}", createdAt = now,
                                 ),
                             )
-                        }.onSuccess { messages?.show("${item.name}: $which price updated") }
-                            .onFailure { messages?.show("Could not update the item: ${it.message}") }
+                        }.onSuccess { messages?.show(priceUpdatedMsg) }
+                            .onFailure { err -> scope.launch { messages?.show(getString(Res.string.ied_could_not_update_item, err.message.orEmpty())) } }
                     }
-                }) { Text("Update item") }
+                }) { Text(stringResource(Res.string.ied_update_item)) }
             },
-            dismissButton = { TextButton(onClick = { priceChange = null }) { Text("Not now") } },
+            dismissButton = { TextButton(onClick = { priceChange = null }) { Text(stringResource(Res.string.ied_not_now)) } },
         )
     }
     if (pickParty) {
         PickerSheet(
-            title = if (purchaseSide) "Supplier" else "Bill to",
+            title = if (purchaseSide) stringResource(Res.string.ied_supplier) else stringResource(Res.string.ied_bill_to),
             options = parties,
             label = { it.name },
             supporting = { it.summaryLine() },
             selected = { it.id == state.party?.id },
             key = { it.id },
             searchable = true,
-            emptyText = "No parties yet. Add one above.",
+            emptyText = stringResource(Res.string.ied_no_parties_yet),
             onSelect = { model.setParty(it); pickParty = false },
             onDismiss = { pickParty = false },
             header = {
                 ListItem(
-                    headlineContent = { Text("New party") },
-                    supportingContent = { Text("Add a ${if (purchaseSide) "supplier" else "customer"} without leaving the ${doc.noun}") },
+                    headlineContent = { Text(stringResource(Res.string.ied_new_party)) },
+                    supportingContent = { Text(if (purchaseSide) stringResource(Res.string.ied_add_supplier_without_leaving, doc.noun) else stringResource(Res.string.ied_add_customer_without_leaving, doc.noun)) },
                     leadingContent = { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier.clickable(role = Role.Button) {
@@ -496,13 +633,13 @@ fun InvoiceEditorScreen(
     }
     if (pickItem) {
         PickerSheet(
-            title = "Add item",
+            title = stringResource(Res.string.ied_add_item),
             options = items,
             label = { it.name },
             supporting = { "${Fmt.inr(it.salePrice)} · GST ${Fmt.percent(it.taxRate)}%" + (it.hsnSac?.let { h -> " · HSN $h" } ?: "") },
             key = { it.id },
             searchable = true,
-            emptyText = "No items yet. Add them from the Items tab, or use a custom line.",
+            emptyText = stringResource(Res.string.ied_no_items_picker),
             leading = { app.openbill.ui.items.ItemThumbnail(container, it.id, it.name) },
             onSelect = { item ->
                 pickItem = false
@@ -513,7 +650,7 @@ fun InvoiceEditorScreen(
     }
     if (pickGodown) {
         PickerSheet(
-            title = "Godown",
+            title = stringResource(Res.string.ied_godown),
             options = godowns,
             label = { it.name },
             selected = { it.id == state.godownId },
@@ -539,12 +676,12 @@ private fun PartyCard(party: Party?, error: String?, label: String, hint: String
         ListItem(
             overlineContent = { Text(label) },
             headlineContent = {
-                Text(party?.name ?: "Choose a party", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(party?.name ?: stringResource(Res.string.ied_choose_a_party), maxLines = 2, overflow = TextOverflow.Ellipsis)
             },
             supportingContent = {
                 if (party != null) {
                     Column {
-                        Text(party.gstin?.let { "GSTIN $it" } ?: "Unregistered (no GSTIN)")
+                        Text(party.gstin?.let { stringResource(Res.string.ied_gstin_value, it) } ?: stringResource(Res.string.ied_unregistered_no_gstin))
                         party.stateCode?.let { Text(Fmt.stateName(it)) }
                     }
                 } else {
@@ -552,7 +689,7 @@ private fun PartyCard(party: Party?, error: String?, label: String, hint: String
                 }
             },
             leadingContent = { Icon(Icons.Outlined.Person, contentDescription = null) },
-            trailingContent = { if (party != null) Text("Change", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) },
+            trailingContent = { if (party != null) Text(stringResource(Res.string.ied_change), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) },
             colors = ListItemDefaults.colors(
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 supportingColor = if (error != null && party == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -571,25 +708,30 @@ private fun DraftLineCard(line: DraftLine, total: Money?, retiredRate: Boolean, 
             }
             Text(
                 "${Fmt.qtyUnit(line.quantity, line.unit)} × ${Fmt.money(line.rate, currency)}" +
-                    if (line.freeQuantity.scaledUnits > 0) " · ${Fmt.qtyUnit(line.freeQuantity, line.unit)} free" else "",
+                    if (line.freeQuantity.scaledUnits > 0) " · " + stringResource(Res.string.ied_qty_free, Fmt.qtyUnit(line.freeQuantity, line.unit)) else "",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            val discountLabel = stringResource(Res.string.ied_discount)
+            val gstZeroRatedText = stringResource(Res.string.ied_gst_zero_rated)
+            val gstRateInclText = stringResource(Res.string.ied_gst_rate_incl, Fmt.percent(line.gstRate))
+            val gstRateText = stringResource(Res.string.ied_gst_rate, Fmt.percent(line.gstRate))
+            val noInputCreditText = stringResource(Res.string.ied_no_input_credit)
             Text(
                 buildList {
                     if (line.discount.paise != 0L) {
-                        add("Discount " + (line.discountPercent?.let { "${Fmt.percent(it)}% " } ?: "") + if (currency == null) Fmt.inrDeduction(line.discount) else "−" + Fmt.money(line.discount, currency))
+                        add(discountLabel + " " + (line.discountPercent?.let { "${Fmt.percent(it)}% " } ?: "") + if (currency == null) Fmt.inrDeduction(line.discount) else "−" + Fmt.money(line.discount, currency))
                     }
-                    add(if (zeroRated) "GST 0% (zero-rated)" else "GST ${Fmt.percent(line.gstRate)}%" + if (line.taxMode == TaxMode.INCLUSIVE) " incl." else "")
-                    line.hsnSac?.let { add("HSN $it") }
-                    if (!line.itcEligible) add("No input credit")
+                    add(if (zeroRated) gstZeroRatedText else if (line.taxMode == TaxMode.INCLUSIVE) gstRateInclText else gstRateText)
+                    line.hsnSac?.let { add(stringResource(Res.string.ied_hsn_code, it)) }
+                    if (!line.itcEligible) add(noInputCreditText)
                 }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (retiredRate) {
                 Text(
-                    "${Fmt.percent(line.gstRate)}% is not a GST slab on this date; check the rate",
+                    stringResource(Res.string.ied_rate_not_a_slab_on_date, Fmt.percent(line.gstRate)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -613,6 +755,8 @@ private fun TotalsBar(
     val m = { x: Money -> Fmt.money(x, cur) }
     val reduced = LocalReducedMotion.current
     val rotation by animateFloatAsState(if (open) 180f else 0f, motionTween(reduced, Motion.SHORT4), label = "chevron")
+    val breakdownShownText = stringResource(Res.string.ied_breakdown_shown)
+    val breakdownHiddenText = stringResource(Res.string.ied_breakdown_hidden)
     Surface(tonalElevation = 3.dp, shadowElevation = 3.dp) {
         Column(
             Modifier
@@ -625,15 +769,15 @@ private fun TotalsBar(
                 Modifier
                     .fillMaxWidth()
                     .toggleable(value = open, role = Role.Button, onValueChange = { onToggle() })
-                    .semantics { stateDescription = if (open) "Breakdown shown" else "Breakdown hidden" }
+                    .semantics { stateDescription = if (open) breakdownShownText else breakdownHiddenText }
                     .padding(vertical = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Total", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.ied_total), style = MaterialTheme.typography.titleMedium)
                     if (s != null) {
                         Text(
-                            (if (s.reverseCharge) "GST ${m(s.totalTax)} on reverse charge" else "incl. GST ${m(s.totalTax)}") +
+                            (if (s.reverseCharge) stringResource(Res.string.ied_gst_on_reverse_charge, m(s.totalTax)) else stringResource(Res.string.ied_incl_gst, m(s.totalTax))) +
                                 (state.inrSummary?.let { " · ${Fmt.inr(it.grandTotal)}" } ?: ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -643,50 +787,50 @@ private fun TotalsBar(
                 AnimatedMoney(s?.grandTotal, MaterialTheme.typography.headlineSmall, currency = cur)
                 Icon(
                     Icons.Filled.KeyboardArrowUp,
-                    contentDescription = if (open) "Hide tax breakdown" else "Show tax breakdown",
+                    contentDescription = if (open) stringResource(Res.string.ied_hide_tax_breakdown) else stringResource(Res.string.ied_show_tax_breakdown),
                     modifier = Modifier.padding(start = Spacing.xs).rotate(rotation),
                 )
             }
             if (open && s != null) {
                 Column(Modifier.padding(bottom = Spacing.xs)) {
                     AmountRow(s.grossLabel, m(s.gross))
-                    if (s.discount.paise != 0L) AmountRow("Discount", "−" + m(s.discount))
-                    AmountRow(if (s.chargeResults.isEmpty()) "Taxable value" else "Items taxable value", m(s.taxable))
+                    if (s.discount.paise != 0L) AmountRow(stringResource(Res.string.ied_discount), "−" + m(s.discount))
+                    AmountRow(if (s.chargeResults.isEmpty()) stringResource(Res.string.ied_taxable_value) else stringResource(Res.string.ied_items_taxable_value), m(s.taxable))
                     state.charges.forEachIndexed { i, c ->
                         s.chargeResults.getOrNull(i)?.let { AmountRow(c.name, m(it.result.totalAmount - it.result.totalTax)) }
                     }
                     if (s.isIntraState) {
-                        AmountRow("CGST", m(s.cgst))
-                        AmountRow("SGST", m(s.sgst))
+                        AmountRow(stringResource(Res.string.ied_cgst), m(s.cgst))
+                        AmountRow(stringResource(Res.string.ied_sgst), m(s.sgst))
                     } else {
-                        AmountRow("IGST", m(s.igst))
+                        AmountRow(stringResource(Res.string.ied_igst), m(s.igst))
                     }
-                    if (s.cess.paise != 0L) AmountRow("Cess", m(s.cess))
-                    if (s.reverseCharge && s.totalTax.paise != 0L) AmountRow("Less: GST on reverse charge", "−" + m(s.totalTax))
-                    if (s.roundOff.paise != 0L) AmountRow("Round off", Fmt.inrSigned(s.roundOff))
+                    if (s.cess.paise != 0L) AmountRow(stringResource(Res.string.ied_cess), m(s.cess))
+                    if (s.reverseCharge && s.totalTax.paise != 0L) AmountRow(stringResource(Res.string.ied_less_gst_on_reverse_charge), "−" + m(s.totalTax))
+                    if (s.roundOff.paise != 0L) AmountRow(stringResource(Res.string.ied_round_off), Fmt.inrSigned(s.roundOff))
                     // GST is charged and filed on the rupee value (CGST Rule 34).
                     state.inrSummary?.let { inr ->
                         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-                        Text("In rupees at ₹${state.fields.exchangeRate.trim()} per $cur (GST, ledger and returns)", style = MaterialTheme.typography.labelMedium)
-                        AmountRow("Taxable value", inr.taxable + inr.chargesTaxable)
-                        if (inr.totalTax.paise != 0L) AmountRow("IGST", inr.igst + inr.cgst + inr.sgst)
-                        if (inr.cess.paise != 0L) AmountRow("Cess", inr.cess)
-                        AmountRow("Total", inr.grandTotal, emphasize = true)
+                        Text(stringResource(Res.string.ied_in_rupees_at_rate, state.fields.exchangeRate.trim(), cur.orEmpty()), style = MaterialTheme.typography.labelMedium)
+                        AmountRow(stringResource(Res.string.ied_taxable_value), inr.taxable + inr.chargesTaxable)
+                        if (inr.totalTax.paise != 0L) AmountRow(stringResource(Res.string.ied_igst), inr.igst + inr.cgst + inr.sgst)
+                        if (inr.cess.paise != 0L) AmountRow(stringResource(Res.string.ied_cess), inr.cess)
+                        AmountRow(stringResource(Res.string.ied_total), inr.grandTotal, emphasize = true)
                     }
                     HorizontalDivider(Modifier.padding(top = Spacing.xs))
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedButton(onClick = onSaveDraft, enabled = canSave, modifier = Modifier.weight(1f)) {
-                    Text("Save draft", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(Res.string.ied_save_draft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 PrimaryButton(
-                    if (state.type.isIssueOnly()) "Save & issue" else "Save & post",
+                    if (state.type.isIssueOnly()) stringResource(Res.string.ied_save_and_issue) else stringResource(Res.string.ied_save_and_post),
                     onPost,
                     Modifier.weight(1f),
                     enabled = canSave || state.saving,
                     busy = state.saving,
-                    busyText = "Saving…",
+                    busyText = stringResource(Res.string.ied_saving),
                 )
             }
         }
@@ -703,14 +847,18 @@ private fun CreditTermsNote(container: AppContainer, session: Session, party: ap
     }
     val due = date?.let { party.dueDateFor(it) }
     if (due != null) {
-        Text("Due ${Fmt.date(due)} (${party.creditDays} days credit)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.ied_due_date_with_credit, Fmt.date(due), party.creditDays ?: 0), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val over = balance?.let { party.overCreditLimit(it, total ?: Money.ZERO) }
     if (over != null) {
         val blocks = session.settings.blockOverCreditLimit
+        val warningText = if (total == null) {
+            stringResource(Res.string.ied_credit_limit_warning_sale, party.name, Fmt.inr(balance!!), Fmt.inr(over), Fmt.inr(party.creditLimit!!))
+        } else {
+            stringResource(Res.string.ied_credit_limit_warning_invoice, party.name, Fmt.inr(balance!!), Fmt.inr(over), Fmt.inr(party.creditLimit!!))
+        }
         Text(
-            "${party.name} owes ${Fmt.inr(balance!!)}; this ${if (total == null) "sale" else "invoice"} goes ${Fmt.inr(over)} over the ${Fmt.inr(party.creditLimit!!)} credit limit." +
-                if (blocks) " Posting is blocked until a payment comes in or the limit is raised." else "",
+            warningText + if (blocks) " " + stringResource(Res.string.ied_posting_blocked_credit_limit) else "",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -740,15 +888,15 @@ internal fun LineEditor(
     val current = edit
     FullScreenEditor(
         visible = form != null,
-        title = if (current.key == null) "Add line" else "Edit line",
-        confirmLabel = "Done",
+        title = if (current.key == null) stringResource(Res.string.ied_add_line) else stringResource(Res.string.ied_edit_line),
+        confirmLabel = stringResource(Res.string.ied_done),
         onConfirm = { errors = onSave(edit) },
         onClose = onDismiss,
     ) {
         FormColumn {
-            FormField("Description *", current.description, { edit = edit.copy(description = it) }, error = errors["description"])
+            FormField(stringResource(Res.string.ied_description_required), current.description, { edit = edit.copy(description = it) }, error = errors["description"])
             FormField(
-                "HSN/SAC",
+                stringResource(Res.string.ied_hsn_sac),
                 current.hsnSac.orEmpty(),
                 { edit = edit.copy(hsnSac = it.filter(Char::isDigit).take(8)) },
                 error = errors["hsn"],
@@ -756,7 +904,7 @@ internal fun LineEditor(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FormField(
-                    "Quantity",
+                    stringResource(Res.string.ied_quantity),
                     current.quantity,
                     { edit = edit.copy(quantity = it) },
                     error = errors["quantity"],
@@ -765,7 +913,7 @@ internal fun LineEditor(
                     modifier = Modifier.weight(1f),
                 )
                 FormField(
-                    "Rate",
+                    stringResource(Res.string.ied_rate),
                     current.rate,
                     { edit = edit.copy(rate = it) },
                     error = errors["rate"],
@@ -780,38 +928,38 @@ internal fun LineEditor(
             if (alt != null && factor != null) {
                 val converted = LineRules.fromAltUnits(current.quantity, factor)
                 TextButton(enabled = converted != null, onClick = { converted?.let { edit = edit.copy(quantity = it) } }) {
-                    Text("${current.quantity.ifBlank { "0" }} $alt = ${converted ?: "?"} ${current.unit.orEmpty()} (use this)")
+                    Text(stringResource(Res.string.ied_alt_unit_conversion, current.quantity.ifBlank { "0" }, alt, converted ?: "?", current.unit.orEmpty()))
                 }
             }
             FormField(
-                "Discount",
+                stringResource(Res.string.ied_discount),
                 current.discount,
                 { edit = edit.copy(discount = it) },
                 error = errors["discount"],
-                supporting = "Amount${currency?.let { " in $it" } ?: ""}, or a percentage like 10%",
+                supporting = if (currency != null) stringResource(Res.string.ied_discount_supporting_in_currency, currency) else stringResource(Res.string.ied_discount_supporting),
                 imeAction = ImeAction.Done,
                 onImeAction = { errors = onSave(edit) },
             )
             FormField(
-                "Free quantity",
+                stringResource(Res.string.ied_free_quantity),
                 current.freeQuantity,
                 { edit = edit.copy(freeQuantity = it) },
                 error = errors["free"],
                 keyboardType = KeyboardType.Decimal,
                 suffix = current.unit,
-                supporting = "Bonus units: not charged, but they move stock",
+                supporting = stringResource(Res.string.ied_bonus_units_supporting),
             )
             PickerField(
-                "GST rate",
+                stringResource(Res.string.ied_gst_rate_label),
                 "${Fmt.percent(current.gstRate)}%",
                 { pickRate = true },
                 // Tax-rate advisory: the versioned slab schedule says this rate is not in force.
-                error = if (current.gstRate !in slabs) "${Fmt.percent(current.gstRate)}% is not a GST slab on ${Fmt.date(slabDate)}. Check the rate for this item." else null,
+                error = if (current.gstRate !in slabs) stringResource(Res.string.ied_not_a_gst_slab_on_date, Fmt.percent(current.gstRate), Fmt.date(slabDate)) else null,
             )
             if (purchase) {
                 ListItem(
-                    headlineContent = { Text("Input tax credit") },
-                    supportingContent = { Text(if (current.itcEligible) "GST on this line is claimed as ITC" else "Not claimable: the GST is added to cost") },
+                    headlineContent = { Text(stringResource(Res.string.ied_input_tax_credit)) },
+                    supportingContent = { Text(if (current.itcEligible) stringResource(Res.string.ied_itc_claimed) else stringResource(Res.string.ied_itc_not_claimable)) },
                     trailingContent = { Switch(checked = current.itcEligible, onCheckedChange = null) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.toggleable(value = current.itcEligible, role = Role.Switch) { edit = edit.copy(itcEligible = it) },
@@ -822,41 +970,41 @@ internal fun LineEditor(
                 if (first != null && edit.batchNumber.isBlank()) edit = edit.copy(batchNumber = first.batchNumber, expiryDate = first.expiryDate)
             }
             if (current.trackBatch && batches.isNotEmpty()) {
-                Text("Batch (first to expire first)", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.ied_batch_fefo), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     batches.forEach { (b, qty) ->
-                        val label = listOfNotNull(b.batchNumber, b.expiryDate?.let { "exp ${Fmt.date(it)}" }, "${Fmt.qty(qty)} left").joinToString(" · ")
+                        val label = listOfNotNull(b.batchNumber, b.expiryDate?.let { stringResource(Res.string.ied_batch_exp, Fmt.date(it)) }, stringResource(Res.string.ied_qty_left, Fmt.qty(qty))).joinToString(" · ")
                         SelectableChip(label, current.batchNumber == b.batchNumber, { edit = edit.copy(batchNumber = b.batchNumber, expiryDate = b.expiryDate) })
                     }
                 }
                 errors["batch"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             } else if (current.trackBatch) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    FormField("Batch number *", current.batchNumber, { edit = edit.copy(batchNumber = it) }, Modifier.weight(1f), error = errors["batch"])
-                    DateField("Expiry", current.expiryDate, { edit = edit.copy(expiryDate = it) }, Modifier.weight(1f), onClear = { edit = edit.copy(expiryDate = null) })
+                    FormField(stringResource(Res.string.ied_batch_number_required), current.batchNumber, { edit = edit.copy(batchNumber = it) }, Modifier.weight(1f), error = errors["batch"])
+                    DateField(stringResource(Res.string.ied_expiry), current.expiryDate, { edit = edit.copy(expiryDate = it) }, Modifier.weight(1f), onClear = { edit = edit.copy(expiryDate = null) })
                 }
             }
             if (current.trackSerial) {
                 FormField(
-                    "Serial / IMEI numbers *",
+                    stringResource(Res.string.ied_serials_required),
                     current.serials,
                     { edit = edit.copy(serials = it) },
                     error = errors["serials"],
                     singleLine = false,
-                    supporting = "One per unit, on separate lines or comma-separated (${LineRules.serialList(current.serials).size} entered)",
+                    supporting = stringResource(Res.string.ied_serials_supporting, LineRules.serialList(current.serials).size),
                 )
                 BarcodeScanButton(onScanned = { code -> edit = edit.copy(serials = (edit.serials.trim() + "\n" + code).trim()) })
             }
             ListItem(
-                headlineContent = { Text("Rate includes GST") },
-                supportingContent = { Text("Turn on when the rate above already has GST in it") },
+                headlineContent = { Text(stringResource(Res.string.ied_rate_includes_gst)) },
+                supportingContent = { Text(stringResource(Res.string.ied_rate_includes_gst_supporting)) },
                 trailingContent = { Switch(checked = current.inclusive, onCheckedChange = null) },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 modifier = Modifier.toggleable(value = current.inclusive, role = Role.Switch) { edit = edit.copy(inclusive = it) },
             )
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Line total", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.ied_line_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     AnimatedMoney(preview(current), MaterialTheme.typography.titleLarge, currency = currency)
                 }
             }
@@ -865,7 +1013,7 @@ internal fun LineEditor(
                 TextButton(onClick = { onDelete(key) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                     Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text("Remove line")
+                    Text(stringResource(Res.string.ied_remove_line))
                 }
             }
             Spacer(Modifier.height(Spacing.lg))

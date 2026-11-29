@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shortcuts -->
+    <string name="pos_shortcut_f2_key">F2 or Ctrl+F</string>
+    <string name="pos_shortcut_f2_desc">Search items (scanners type here; Enter adds)</string>
+    <string name="pos_shortcut_f3_key">F3</string>
+    <string name="pos_shortcut_f3_desc">Quantity of the selected line</string>
+    <string name="pos_shortcut_f4_key">F4</string>
+    <string name="pos_shortcut_f4_desc">Discount of the selected line</string>
+    <string name="pos_shortcut_f6_key">F6</string>
+    <string name="pos_shortcut_f6_desc">Held bills</string>
+    <string name="pos_shortcut_f8_key">F8</string>
+    <string name="pos_shortcut_f8_desc">Hold this bill</string>
+    <string name="pos_shortcut_f9_key">F9 or Ctrl+N</string>
+    <string name="pos_shortcut_f9_desc">New bill</string>
+    <string name="pos_shortcut_f12_key">F12 or Ctrl+Enter</string>
+    <string name="pos_shortcut_f12_desc">Pay</string>
+    <string name="pos_shortcut_enter_key">Enter (in Pay)</string>
+    <string name="pos_shortcut_enter_desc">Complete the sale</string>
+    <string name="pos_shortcut_esc_key">Esc</string>
+    <string name="pos_shortcut_esc_desc">Close a dialog or leave POS</string>
+    <string name="pos_shortcut_f1_key">F1</string>
+    <string name="pos_shortcut_f1_desc">This list</string>
+    <string name="pos_keyboard_shortcuts_title">POS keyboard shortcuts</string>
+    <string name="pos_shortcuts_device_hint">Shortcuts work on desktop and with a hardware keyboard on tablets.</string>
+
+    <!-- Top bar & navigation -->
+    <string name="pos_title">POS</string>
+    <string name="pos_title_held_bill">POS · held bill</string>
+    <string name="pos_held_bills_count">Held bills (%1$d)</string>
+    <string name="pos_keys">Keys</string>
+    <string name="pos_start_a_new_bill">Start a new bill</string>
+
+    <!-- Items catalog pane -->
+    <string name="pos_search_items_placeholder">Scan or search items (F2)</string>
+    <string name="pos_no_items_yet">No items yet. Add them in the Items tab to bill them here.</string>
+    <string name="pos_no_item_matches">No item matches \"%1$s\"</string>
+    <string name="pos_add_item_cd">Add %1$s, %2$s</string>
+    <string name="pos_add_item_with_stock_cd">Add %1$s, %2$s, %3$s</string>
+    <string name="pos_set_price">Set price</string>
+
+    <!-- Cart pane & lines -->
+    <string name="pos_customer">Customer</string>
+    <string name="pos_customer_choose">choose</string>
+    <string name="pos_customer_name">Customer: %1$s</string>
+    <string name="pos_scan_or_tap_to_start">Scan or tap an item to start the bill.</string>
+    <string name="pos_edit_line_cd">Edit %1$s</string>
+    <string name="pos_line_discount">· disc %1$s</string>
+    <string name="pos_one_less_cd">One less %1$s</string>
+    <string name="pos_one_more_cd">One more %1$s</string>
+    <string name="pos_party_rate_hint">Party rate %1$s (item price %2$s)</string>
+
+    <!-- Totals summary -->
+    <string name="pos_discount">Discount</string>
+    <string name="pos_taxable_value">Taxable value</string>
+    <string name="pos_cgst_sgst">CGST + SGST</string>
+    <string name="pos_igst">IGST</string>
+    <string name="pos_round_off">Round off</string>
+    <plurals name="pos_total_n_items">
+        <item quantity="one">Total (%1$d item)</item>
+        <item quantity="other">Total (%1$d items)</item>
+    </plurals>
+
+    <!-- Counter actions & messages -->
+    <string name="pos_hold">Hold (F8)</string>
+    <string name="pos_new">New (F9)</string>
+    <string name="pos_pay_amount">Pay %1$s (F12)</string>
+    <string name="pos_saving">Saving…</string>
+    <string name="pos_could_not_set_up_cash_sale_customer">Could not set up the Cash sale customer: %1$s</string>
+    <string name="pos_add_item_before_holding">Add an item before holding the bill</string>
+    <string name="pos_bill_held_resume_f6">Bill held. Resume it from Held bills (F6)</string>
+    <string name="pos_add_item_first">Add an item first</string>
+    <string name="pos_total_must_be_above_zero">The bill total must be above zero</string>
+    <string name="pos_walk_in_customer_summary">Walk-in customer, paid in full</string>
+
+    <!-- Sale complete dialog -->
+    <string name="pos_sale_complete">Sale complete</string>
+    <string name="pos_sale_complete_number">Sale complete · %1$s</string>
+    <string name="pos_change_due">Change due</string>
+    <string name="pos_paid">Paid</string>
+    <string name="pos_on_customer_account">On the customer\'s account</string>
+    <string name="pos_new_bill">New bill</string>
+    <string name="pos_open_invoice">Open invoice</string>
+    <string name="pos_print_receipt">Print receipt</string>
+
+    <!-- Held bills dialog -->
+    <string name="pos_held_bills_title">Held bills</string>
+    <string name="pos_no_bills_on_hold">No bills on hold. Hold a bill (F8) to serve the next customer and come back to it.</string>
+    <string name="pos_no_customer">No customer</string>
+    <plurals name="pos_held_bill_headline">
+        <item quantity="one">%1$s · %2$d item</item>
+        <item quantity="other">%1$s · %2$d items</item>
+    </plurals>
+    <string name="pos_held_bill_supporting">%1$s · held %2$s</string>
+    <string name="pos_held_bill_supporting_open">%1$s · held %2$s · open now</string>
+    <string name="pos_discard_held_bill_cd">Discard held bill of %1$s</string>
+    <string name="pos_resume">Resume</string>
+    <string name="pos_close">Close</string>
+
+    <!-- Discard held bill dialog -->
+    <string name="pos_discard_held_bill_title">Discard this held bill?</string>
+    <string name="pos_discard_held_bill_text">The %1$s bill moves to the recycle bin (More → Recycle bin) and can be restored from there.</string>
+    <string name="pos_held_bill_discarded">Held bill discarded</string>
+    <string name="pos_could_not_discard">Could not discard</string>
+    <string name="pos_discard">Discard</string>
+    <string name="pos_keep">Keep</string>
+
+    <!-- Unsaved bill (guard) dialog -->
+    <string name="pos_hold_bill_title">Hold this bill?</string>
+    <string name="pos_hold_bill_text">The current bill has %1$d item(s) not yet paid. Hold it to come back to it, or discard the changes.</string>
+    <string name="pos_hold_action">Hold</string>
+    <string name="pos_cancel">Cancel</string>
+    <string name="pos_discard_changes">Discard changes</string>
+
+    <!-- Pay dialog -->
+    <string name="pos_enter_amount_above_zero">Enter an amount above zero for each payment</string>
+    <string name="pos_add_cash_account_first">Add a cash account in Money first</string>
+    <string name="pos_add_bank_account_to_take">Add a bank account in Money to take %1$s payments</string>
+    <string name="pos_pay_total_title">Pay %1$s</string>
+    <string name="pos_remove_payment_cd">Remove this %1$s payment</string>
+    <string name="pos_no_cash_account">No cash account</string>
+    <string name="pos_no_bank_account_to_take">No bank account yet: add one in Money to take %1$s</string>
+    <string name="pos_method_amount">%1$s amount</string>
+    <string name="pos_optional">(optional)</string>
+    <string name="pos_add_payment_method">+ %1$s</string>
+    <string name="pos_tendered">Tendered</string>
+    <string name="pos_on_party_account">On %1$s\'s account</string>
+    <string name="pos_still_to_pay">Still to pay</string>
+    <string name="pos_complete_sale">Complete sale (Enter)</string>
+    <string name="pos_posting">Posting…</string>
+    <string name="pos_back">Back</string>
+</resources>

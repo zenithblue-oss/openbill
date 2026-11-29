@@ -183,7 +183,9 @@ fun OpenBillApp(container: AppContainer, backHandler: BackHandlerSlot? = null) {
     LaunchedEffect(Unit) {
         container.sync?.mediaVersion?.collect { if (it > 0) container.invoiceStyles.imageVersion.value++ }
     }
-    OpenBillTheme(appearance) {
+    // Keyed by language: a change reloads every string (desktop; Android recreates its window instead).
+    val language by container.language.language.collectAsState()
+    key(language) { OpenBillTheme(appearance) {
         Surface(Modifier.fillMaxSize()) {
             val locked by container.appLock.locked.collectAsState()
             if (locked) app.openbill.ui.settings.LockScreen(container) else BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -223,7 +225,7 @@ fun OpenBillApp(container: AppContainer, backHandler: BackHandlerSlot? = null) {
                 app.openbill.ui.settings.UpdateBanner(container, Modifier.align(Alignment.BottomCenter))
             }
         }
-    }
+    } }
 }
 
 private data class NavEntry(val route: Route, val depth: Int)

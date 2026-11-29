@@ -129,19 +129,125 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.pos_shortcut_f2_key
+import app.openbill.ui.res.pos_shortcut_f2_desc
+import app.openbill.ui.res.pos_shortcut_f3_key
+import app.openbill.ui.res.pos_shortcut_f3_desc
+import app.openbill.ui.res.pos_shortcut_f4_key
+import app.openbill.ui.res.pos_shortcut_f4_desc
+import app.openbill.ui.res.pos_shortcut_f6_key
+import app.openbill.ui.res.pos_shortcut_f6_desc
+import app.openbill.ui.res.pos_shortcut_f8_key
+import app.openbill.ui.res.pos_shortcut_f8_desc
+import app.openbill.ui.res.pos_shortcut_f9_key
+import app.openbill.ui.res.pos_shortcut_f9_desc
+import app.openbill.ui.res.pos_shortcut_f12_key
+import app.openbill.ui.res.pos_shortcut_f12_desc
+import app.openbill.ui.res.pos_shortcut_enter_key
+import app.openbill.ui.res.pos_shortcut_enter_desc
+import app.openbill.ui.res.pos_shortcut_esc_key
+import app.openbill.ui.res.pos_shortcut_esc_desc
+import app.openbill.ui.res.pos_shortcut_f1_key
+import app.openbill.ui.res.pos_shortcut_f1_desc
+import app.openbill.ui.res.pos_keyboard_shortcuts_title
+import app.openbill.ui.res.pos_shortcuts_device_hint
+import app.openbill.ui.res.pos_title
+import app.openbill.ui.res.pos_title_held_bill
+import app.openbill.ui.res.pos_held_bills_count
+import app.openbill.ui.res.pos_keys
+import app.openbill.ui.res.pos_start_a_new_bill
+import app.openbill.ui.res.pos_search_items_placeholder
+import app.openbill.ui.res.pos_no_items_yet
+import app.openbill.ui.res.pos_no_item_matches
+import app.openbill.ui.res.pos_add_item_cd
+import app.openbill.ui.res.pos_add_item_with_stock_cd
+import app.openbill.ui.res.pos_set_price
+import app.openbill.ui.res.pos_customer
+import app.openbill.ui.res.pos_customer_choose
+import app.openbill.ui.res.pos_customer_name
+import app.openbill.ui.res.pos_scan_or_tap_to_start
+import app.openbill.ui.res.pos_edit_line_cd
+import app.openbill.ui.res.pos_line_discount
+import app.openbill.ui.res.pos_one_less_cd
+import app.openbill.ui.res.pos_one_more_cd
+import app.openbill.ui.res.pos_party_rate_hint
+import app.openbill.ui.res.pos_discount
+import app.openbill.ui.res.pos_taxable_value
+import app.openbill.ui.res.pos_cgst_sgst
+import app.openbill.ui.res.pos_igst
+import app.openbill.ui.res.pos_round_off
+import app.openbill.ui.res.pos_total_n_items
+import app.openbill.ui.res.pos_hold
+import app.openbill.ui.res.pos_new
+import app.openbill.ui.res.pos_pay_amount
+import app.openbill.ui.res.pos_saving
+import app.openbill.ui.res.pos_could_not_set_up_cash_sale_customer
+import app.openbill.ui.res.pos_add_item_before_holding
+import app.openbill.ui.res.pos_bill_held_resume_f6
+import app.openbill.ui.res.pos_add_item_first
+import app.openbill.ui.res.pos_total_must_be_above_zero
+import app.openbill.ui.res.pos_walk_in_customer_summary
+import app.openbill.ui.res.pos_sale_complete
+import app.openbill.ui.res.pos_sale_complete_number
+import app.openbill.ui.res.pos_change_due
+import app.openbill.ui.res.pos_paid
+import app.openbill.ui.res.pos_on_customer_account
+import app.openbill.ui.res.pos_new_bill
+import app.openbill.ui.res.pos_open_invoice
+import app.openbill.ui.res.pos_print_receipt
+import app.openbill.ui.res.pos_held_bills_title
+import app.openbill.ui.res.pos_no_bills_on_hold
+import app.openbill.ui.res.pos_no_customer
+import app.openbill.ui.res.pos_held_bill_headline
+import app.openbill.ui.res.pos_held_bill_supporting
+import app.openbill.ui.res.pos_held_bill_supporting_open
+import app.openbill.ui.res.pos_discard_held_bill_cd
+import app.openbill.ui.res.pos_resume
+import app.openbill.ui.res.pos_close
+import app.openbill.ui.res.pos_discard_held_bill_title
+import app.openbill.ui.res.pos_discard_held_bill_text
+import app.openbill.ui.res.pos_held_bill_discarded
+import app.openbill.ui.res.pos_could_not_discard
+import app.openbill.ui.res.pos_discard
+import app.openbill.ui.res.pos_keep
+import app.openbill.ui.res.pos_hold_bill_title
+import app.openbill.ui.res.pos_hold_bill_text
+import app.openbill.ui.res.pos_hold_action
+import app.openbill.ui.res.pos_cancel
+import app.openbill.ui.res.pos_discard_changes
+import app.openbill.ui.res.pos_enter_amount_above_zero
+import app.openbill.ui.res.pos_add_cash_account_first
+import app.openbill.ui.res.pos_add_bank_account_to_take
+import app.openbill.ui.res.pos_pay_total_title
+import app.openbill.ui.res.pos_remove_payment_cd
+import app.openbill.ui.res.pos_no_cash_account
+import app.openbill.ui.res.pos_no_bank_account_to_take
+import app.openbill.ui.res.pos_method_amount
+import app.openbill.ui.res.pos_optional
+import app.openbill.ui.res.pos_add_payment_method
+import app.openbill.ui.res.pos_tendered
+import app.openbill.ui.res.pos_on_party_account
+import app.openbill.ui.res.pos_still_to_pay
+import app.openbill.ui.res.pos_complete_sale
+import app.openbill.ui.res.pos_posting
+import app.openbill.ui.res.pos_back
 
 /** Keys of the POS counter, shown by F1 and the keyboard button. */
 internal val POS_SHORTCUTS = listOf(
-    "F2 or Ctrl+F" to "Search items (scanners type here; Enter adds)",
-    "F3" to "Quantity of the selected line",
-    "F4" to "Discount of the selected line",
-    "F6" to "Held bills",
-    "F8" to "Hold this bill",
-    "F9 or Ctrl+N" to "New bill",
-    "F12 or Ctrl+Enter" to "Pay",
-    "Enter (in Pay)" to "Complete the sale",
-    "Esc" to "Close a dialog or leave POS",
-    "F1" to "This list",
+    Res.string.pos_shortcut_f2_key to Res.string.pos_shortcut_f2_desc,
+    Res.string.pos_shortcut_f3_key to Res.string.pos_shortcut_f3_desc,
+    Res.string.pos_shortcut_f4_key to Res.string.pos_shortcut_f4_desc,
+    Res.string.pos_shortcut_f6_key to Res.string.pos_shortcut_f6_desc,
+    Res.string.pos_shortcut_f8_key to Res.string.pos_shortcut_f8_desc,
+    Res.string.pos_shortcut_f9_key to Res.string.pos_shortcut_f9_desc,
+    Res.string.pos_shortcut_f12_key to Res.string.pos_shortcut_f12_desc,
+    Res.string.pos_shortcut_enter_key to Res.string.pos_shortcut_enter_desc,
+    Res.string.pos_shortcut_esc_key to Res.string.pos_shortcut_esc_desc,
+    Res.string.pos_shortcut_f1_key to Res.string.pos_shortcut_f1_desc,
 )
 
 /** One payment line in the pay dialog, as typed. */
@@ -224,6 +330,15 @@ fun PosScreen(
         else container.repositories.parties.observePrices(id).map { l -> l.associate { p -> p.itemId to p.price } }
     }.collectAsState(initial = emptyMap<String, app.openbill.core.model.Money>())
 
+    val msgAddItemBeforeHolding = stringResource(Res.string.pos_add_item_before_holding)
+    val msgBillHeldResumeF6 = stringResource(Res.string.pos_bill_held_resume_f6)
+    val partyRateHintTemplate = stringResource(Res.string.pos_party_rate_hint)
+    val msgAddItemFirst = stringResource(Res.string.pos_add_item_first)
+    val msgTotalMustBeAboveZero = stringResource(Res.string.pos_total_must_be_above_zero)
+    val walkInCustomerSummary = stringResource(Res.string.pos_walk_in_customer_summary)
+    val msgHeldBillDiscarded = stringResource(Res.string.pos_held_bill_discarded)
+    val msgCouldNotDiscard = stringResource(Res.string.pos_could_not_discard)
+
     // New bills start on the walk-in "Cash sale" customer.
     LaunchedEffect(model) {
         if (billId != null) return@LaunchedEffect
@@ -231,7 +346,7 @@ fun PosScreen(
             val (party, isNew) = PosCheckout.cashSaleParty(repos.parties.observeParties(firm.id).first(), firm.id, firm.stateCode, container.now())
             if (isNew) repos.parties.saveParty(party)
             party
-        }.onSuccess { model.setParty(it) }.onFailure { messages?.show("Could not set up the Cash sale customer: ${it.message}") }
+        }.onSuccess { model.setParty(it) }.onFailure { messages?.show(getString(Res.string.pos_could_not_set_up_cash_sale_customer, it.message ?: "")) }
     }
 
     fun newBill() {
@@ -246,11 +361,11 @@ fun PosScreen(
 
     fun hold(then: () -> Unit = ::newBill) {
         if (state.lines.isEmpty()) {
-            messages?.show("Add an item before holding the bill")
+            messages?.show(msgAddItemBeforeHolding)
             return
         }
         model.save(post = false, hold = true) { _, _ ->
-            messages?.show("Bill held. Resume it from Held bills (F6)")
+            messages?.show(msgBillHeldResumeF6)
             then()
         }
     }
@@ -278,7 +393,14 @@ fun PosScreen(
         query = ""
         val alt = item.alternateUnitId?.let { unitSymbol[it] }
         val special = partyPrices[item.id]
-        val form = LineRules.fromItem(item, unitSymbol[item.unitId], false, alt, special, special?.let { "Party rate ${Fmt.inr(it)} (item price ${Fmt.inr(item.salePrice)})" })
+        val form = LineRules.fromItem(
+            item,
+            unitSymbol[item.unitId],
+            false,
+            alt,
+            special,
+            special?.let { partyRateHintTemplate.replace("%1\$s", Fmt.inr(it)).replace("%2\$s",Fmt.inr(item.salePrice)) },
+        )
         if (item.trackInventory && !item.isService && (item.trackBatch || item.trackSerial)) {
             lineForm = form
             return
@@ -305,25 +427,25 @@ fun PosScreen(
             val item = items.firstOrNull { it.barcode.equals(q, true) || it.sku.equals(q, true) }
                 ?: runCatching { repos.catalog.findItemByBarcode(firm.id, q) }.getOrNull()
                 ?: shown.firstOrNull()
-            if (item == null) searchError = "No item matches \"$q\"" else addItem(item)
+            if (item == null) searchError = getString(Res.string.pos_no_item_matches, q) else addItem(item)
         }
     }
 
     fun selectedLine(): DraftLine? = state.lines.firstOrNull { it.key == selectedKey } ?: state.lines.lastOrNull()
 
     fun editSelected() {
-        val line = selectedLine() ?: run { messages?.show("Add an item first"); return }
+        val line = selectedLine() ?: run { messages?.show(msgAddItemFirst); return }
         val item = items.firstOrNull { it.id == line.itemId }
         lineForm = LineRules.fromDraft(line, item, item?.alternateUnitId?.let { unitSymbol[it] })
     }
 
     fun pay() {
         if (state.lines.isEmpty()) {
-            messages?.show("Add an item first")
+            messages?.show(msgAddItemFirst)
             return
         }
         if (total == null || total <= Money.ZERO) {
-            messages?.show(state.calcError ?: "The bill total must be above zero")
+            messages?.show(state.calcError ?: msgTotalMustBeAboveZero)
             return
         }
         paying = true
@@ -382,11 +504,11 @@ fun PosScreen(
         modifier = keys.focusRequester(rootFocus).focusable(),
         topBar = {
             AppTopBar(
-                if (billId == null) "POS" else "POS · held bill",
+                if (billId == null) stringResource(Res.string.pos_title) else stringResource(Res.string.pos_title_held_bill),
                 onBack = requestClose,
                 actions = {
-                    TextButton(onClick = { showHeld = true }) { Text("Held bills (${held.size})") }
-                    TextButton(onClick = { showHelp = true }) { Text("Keys") }
+                    TextButton(onClick = { showHeld = true }) { Text(stringResource(Res.string.pos_held_bills_count, held.size)) }
+                    TextButton(onClick = { showHelp = true }) { Text(stringResource(Res.string.pos_keys)) }
                 },
             )
         },
@@ -400,7 +522,7 @@ fun PosScreen(
             // A held bill that can no longer be opened (posted or deleted elsewhere).
             Column(Modifier.padding(padding).padding(Spacing.lg)) {
                 Text(state.failure!!, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = ::newBill) { Text("Start a new bill") }
+                TextButton(onClick = ::newBill) { Text(stringResource(Res.string.pos_start_a_new_bill)) }
             }
             return@Scaffold
         }
@@ -412,7 +534,7 @@ fun PosScreen(
                         OutlinedTextField(
                             value = query,
                             onValueChange = { query = it; searchError = null },
-                            label = { Text("Scan or search items (F2)") },
+                            label = { Text(stringResource(Res.string.pos_search_items_placeholder)) },
                             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                             singleLine = true,
                             isError = searchError != null,
@@ -427,9 +549,9 @@ fun PosScreen(
                         BarcodeScanButton(onScanned = { code -> query = code; enter() })
                     }
                     if (items.isEmpty()) {
-                        Text("No items yet. Add them in the Items tab to bill them here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.pos_no_items_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else if (shown.isEmpty()) {
-                        Text("No item matches \"$q\"", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.pos_no_item_matches, q), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     LazyVerticalGrid(
                         GridCells.Adaptive(150.dp),
@@ -439,17 +561,20 @@ fun PosScreen(
                     ) {
                         items(shown, key = { it.id }) { item ->
                             val stock = posStockLabel(item, positions[item.id], state.godownId, unitSymbol[item.unitId])
+                            val addCd = if (stock != null) {
+                                stringResource(Res.string.pos_add_item_with_stock_cd, item.name, Fmt.inr(item.salePrice), stock.first)
+                            } else {
+                                stringResource(Res.string.pos_add_item_cd, item.name, Fmt.inr(item.salePrice))
+                            }
                             OutlinedCard(
                                 onClick = { addItem(item) },
-                                modifier = Modifier.heightIn(min = 76.dp).semantics {
-                                    contentDescription = "Add ${item.name}, ${Fmt.inr(item.salePrice)}" + (stock?.let { ", ${it.first}" } ?: "")
-                                },
+                                modifier = Modifier.heightIn(min = 76.dp).semantics { contentDescription = addCd },
                             ) {
                                 Column(Modifier.padding(Spacing.sm)) {
                                     app.openbill.ui.items.ItemThumbnail(container, item.id, item.name, Modifier.padding(bottom = Spacing.xs), size = 56.dp, monogram = false)
                                     Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        if (item.salePrice.paise == 0L) "Set price" else Fmt.inr(item.salePrice),
+                                        if (item.salePrice.paise == 0L) stringResource(Res.string.pos_set_price) else Fmt.inr(item.salePrice),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -472,13 +597,13 @@ fun PosScreen(
             val cartPane: @Composable (Modifier) -> Unit = { m ->
                 Column(m.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     OutlinedButton(onClick = { pickParty = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text("Customer: ${state.party?.name ?: "choose"}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(Res.string.pos_customer_name, state.party?.name ?: stringResource(Res.string.pos_customer_choose)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     val listState = rememberLazyListState()
                     LaunchedEffect(state.lines.size) { if (state.lines.isNotEmpty()) listState.animateScrollToItem(state.lines.lastIndex) }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
                         if (state.lines.isEmpty()) {
-                            item { Text("Scan or tap an item to start the bill.", Modifier.padding(Spacing.md), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            item { Text(stringResource(Res.string.pos_scan_or_tap_to_start), Modifier.padding(Spacing.md), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         items(state.lines, key = { it.key }) { line ->
                             val idx = state.lines.indexOf(line)
@@ -487,7 +612,7 @@ fun PosScreen(
                             Row(
                                 Modifier.fillMaxWidth()
                                     .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-                                    .clickable(onClickLabel = "Edit ${line.description}") {
+                                    .clickable(onClickLabel = stringResource(Res.string.pos_edit_line_cd, line.description)) {
                                         selectedKey = line.key
                                         val item = items.firstOrNull { it.id == line.itemId }
                                         lineForm = LineRules.fromDraft(line, item, item?.alternateUnitId?.let { unitSymbol[it] })
@@ -499,17 +624,18 @@ fun PosScreen(
                                     Text(line.description, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         "${Fmt.qtyUnit(line.quantity, line.unit)} × ${Fmt.inr(line.rate)}" +
-                                            if (line.discount.paise != 0L) " · disc ${Fmt.inr(line.discount)}" else "",
+                                            if (line.discount.paise != 0L) " " + stringResource(Res.string.pos_line_discount, Fmt.inr(line.discount)) else "",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 IconButton(onClick = { bump(line, -1) }) {
-                                    Text("−", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = "One less ${line.description}" })
+                                    val oneLessCd = stringResource(Res.string.pos_one_less_cd, line.description)
+                                    Text("−", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = oneLessCd })
                                 }
                                 Text(line.quantity.format(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.widthIn(min = 28.dp))
                                 IconButton(onClick = { bump(line, 1) }) {
-                                    Icon(Icons.Filled.Add, contentDescription = "One more ${line.description}")
+                                    Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.pos_one_more_cd, line.description))
                                 }
                                 Text(lineTotal?.let { Fmt.inr(it) } ?: "", style = MaterialTheme.typography.titleSmall, modifier = Modifier.widthIn(min = 88.dp))
                             }
@@ -519,19 +645,19 @@ fun PosScreen(
                     val errors = (state.errors.values + listOfNotNull(state.calcError, state.failure)).distinct()
                     errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     state.summary?.let { s ->
-                        if (s.discount.paise != 0L) AmountRow("Discount", s.discount, negative = true)
-                        AmountRow("Taxable value", s.taxable + s.chargesTaxable)
-                        if (s.isIntraState) AmountRow("CGST + SGST", s.cgst + s.sgst) else AmountRow("IGST", s.igst)
-                        if (s.roundOff.paise != 0L) AmountRow("Round off", Fmt.inrSigned(s.roundOff))
-                        AmountRow("Total (${state.lines.size} item${if (state.lines.size == 1) "" else "s"})", s.grandTotal, emphasize = true)
+                        if (s.discount.paise != 0L) AmountRow(stringResource(Res.string.pos_discount), s.discount, negative = true)
+                        AmountRow(stringResource(Res.string.pos_taxable_value), s.taxable + s.chargesTaxable)
+                        if (s.isIntraState) AmountRow(stringResource(Res.string.pos_cgst_sgst), s.cgst + s.sgst) else AmountRow(stringResource(Res.string.pos_igst), s.igst)
+                        if (s.roundOff.paise != 0L) AmountRow(stringResource(Res.string.pos_round_off), Fmt.inrSigned(s.roundOff))
+                        AmountRow(pluralStringResource(Res.plurals.pos_total_n_items, state.lines.size, state.lines.size), s.grandTotal, emphasize = true)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        OutlinedButton(onClick = { hold() }, enabled = !state.saving, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Hold (F8)") }
-                        OutlinedButton(onClick = { guarded(::newBill) }, enabled = !state.saving, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("New (F9)") }
+                        OutlinedButton(onClick = { hold() }, enabled = !state.saving, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(Res.string.pos_hold)) }
+                        OutlinedButton(onClick = { guarded(::newBill) }, enabled = !state.saving, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(Res.string.pos_new)) }
                         PrimaryButton(
-                            "Pay ${total?.let { Fmt.inr(it) } ?: ""} (F12)", ::pay,
+                            stringResource(Res.string.pos_pay_amount, total?.let { Fmt.inr(it) } ?: ""), ::pay,
                             Modifier.weight(1.6f).heightIn(min = 56.dp),
-                            enabled = state.lines.isNotEmpty(), busy = state.saving, busyText = "Saving…",
+                            enabled = state.lines.isNotEmpty(), busy = state.saving, busyText = stringResource(Res.string.pos_saving),
                         )
                     }
                 }
@@ -582,10 +708,10 @@ fun PosScreen(
 
     if (pickParty) {
         PickerSheet(
-            title = "Customer",
+            title = stringResource(Res.string.pos_customer),
             options = parties.filter { it.deletedAt == null },
             label = { it.name },
-            supporting = { if (PosCheckout.isCashSale(it)) "Walk-in customer, paid in full" else it.summaryLine() },
+            supporting = { if (PosCheckout.isCashSale(it)) walkInCustomerSummary else it.summaryLine() },
             selected = { it.id == state.party?.id },
             key = { it.id },
             searchable = true,
@@ -624,22 +750,27 @@ fun PosScreen(
         val finish = { done = null; newBill() }
         AlertDialog(
             onDismissRequest = finish,
-            title = { Text("Sale complete${d.number?.let { " · $it" } ?: ""}") },
+            title = {
+                Text(
+                    if (d.number != null) stringResource(Res.string.pos_sale_complete_number, d.number)
+                    else stringResource(Res.string.pos_sale_complete),
+                )
+            },
             text = {
                 Column(Modifier.onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) { finish(); true } else false }) {
                     if (d.settlement.change > Money.ZERO) {
-                        Text("Change due", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(Res.string.pos_change_due), style = MaterialTheme.typography.titleMedium)
                         Text(Fmt.inr(d.settlement.change), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
                     }
-                    AmountRow("Paid", d.settlement.paid)
-                    if (d.settlement.credit > Money.ZERO) AmountRow("On the customer's account", d.settlement.credit)
+                    AmountRow(stringResource(Res.string.pos_paid), d.settlement.paid)
+                    if (d.settlement.credit > Money.ZERO) AmountRow(stringResource(Res.string.pos_on_customer_account), d.settlement.credit)
                 }
             },
-            confirmButton = { Button(onClick = finish) { Text("New bill") } },
+            confirmButton = { Button(onClick = finish) { Text(stringResource(Res.string.pos_new_bill)) } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { done = null; newBill(); onOpenInvoice(d.voucherId) }) { Text("Open invoice") }
-                    TextButton(onClick = { done = null; newBill(); onReceipt(d.voucherId) }) { Text("Print receipt") }
+                    TextButton(onClick = { done = null; newBill(); onOpenInvoice(d.voucherId) }) { Text(stringResource(Res.string.pos_open_invoice)) }
+                    TextButton(onClick = { done = null; newBill(); onReceipt(d.voucherId) }) { Text(stringResource(Res.string.pos_print_receipt)) }
                 }
             },
         )
@@ -648,22 +779,27 @@ fun PosScreen(
     if (showHeld) {
         AlertDialog(
             onDismissRequest = { showHeld = false },
-            title = { Text("Held bills") },
+            title = { Text(stringResource(Res.string.pos_held_bills_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (held.isEmpty()) Text("No bills on hold. Hold a bill (F8) to serve the next customer and come back to it.")
+                    if (held.isEmpty()) Text(stringResource(Res.string.pos_no_bills_on_hold))
                     held.forEach { v ->
                         val at = v.heldAt!!.toLocalDateTime(container.timeZone)
                         val time = "${at.hour.toString().padStart(2, '0')}:${at.minute.toString().padStart(2, '0')}" + if (at.date != today) " ${Fmt.date(at.date)}" else ""
-                        val who = parties.firstOrNull { it.id == v.partyId }?.name ?: "No customer"
+                        val who = parties.firstOrNull { it.id == v.partyId }?.name ?: stringResource(Res.string.pos_no_customer)
                         ListItem(
-                            headlineContent = { Text("${Fmt.inr(v.total)} · ${v.lines.size} item${if (v.lines.size == 1) "" else "s"}") },
-                            supportingContent = { Text("$who · held $time" + if (v.id == billId) " · open now" else "") },
+                            headlineContent = { Text(pluralStringResource(Res.plurals.pos_held_bill_headline, v.lines.size, Fmt.inr(v.total), v.lines.size)) },
+                            supportingContent = {
+                                Text(
+                                    if (v.id == billId) stringResource(Res.string.pos_held_bill_supporting_open, who, time)
+                                    else stringResource(Res.string.pos_held_bill_supporting, who, time),
+                                )
+                            },
                             trailingContent = {
-                                IconButton(onClick = { discarding = v }) { Icon(Icons.Filled.Delete, contentDescription = "Discard held bill of ${Fmt.inr(v.total)}") }
+                                IconButton(onClick = { discarding = v }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.pos_discard_held_bill_cd, Fmt.inr(v.total))) }
                             },
                             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Resume") {
+                            modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.pos_resume)) {
                                 showHeld = false
                                 if (v.id != billId) guarded { billId = v.id; billSeq++ }
                             },
@@ -671,42 +807,42 @@ fun PosScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showHeld = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showHeld = false }) { Text(stringResource(Res.string.pos_close)) } },
         )
     }
 
     discarding?.let { v ->
         AlertDialog(
             onDismissRequest = { discarding = null },
-            title = { Text("Discard this held bill?") },
-            text = { Text("The ${Fmt.inr(v.total)} bill moves to the recycle bin (More → Recycle bin) and can be restored from there.") },
+            title = { Text(stringResource(Res.string.pos_discard_held_bill_title)) },
+            text = { Text(stringResource(Res.string.pos_discard_held_bill_text, Fmt.inr(v.total))) },
             confirmButton = {
                 TextButton(onClick = {
                     discarding = null
                     scope.launch {
                         runCatching { repos.vouchers.softDeleteDraft(v.id, container.now()) }
                             .onSuccess {
-                                messages?.show("Held bill discarded")
+                                messages?.show(msgHeldBillDiscarded)
                                 if (v.id == billId) newBill()
                             }
-                            .onFailure { messages?.show(it.message ?: "Could not discard") }
+                            .onFailure { messages?.show(it.message ?: msgCouldNotDiscard) }
                     }
-                }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.pos_discard), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { discarding = null }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { discarding = null }) { Text(stringResource(Res.string.pos_keep)) } },
         )
     }
 
     pending?.let { action ->
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text("Hold this bill?") },
-            text = { Text("The current bill has ${state.lines.size} item(s) not yet paid. Hold it to come back to it, or discard the changes.") },
-            confirmButton = { TextButton(onClick = { pending = null; hold(then = action) }) { Text("Hold") } },
+            title = { Text(stringResource(Res.string.pos_hold_bill_title)) },
+            text = { Text(stringResource(Res.string.pos_hold_bill_text, state.lines.size)) },
+            confirmButton = { TextButton(onClick = { pending = null; hold(then = action) }) { Text(stringResource(Res.string.pos_hold_action)) } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { pending = null }) { Text("Cancel") }
-                    TextButton(onClick = { pending = null; action() }) { Text("Discard changes", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { pending = null }) { Text(stringResource(Res.string.pos_cancel)) }
+                    TextButton(onClick = { pending = null; action() }) { Text(stringResource(Res.string.pos_discard_changes), color = MaterialTheme.colorScheme.error) }
                 }
             },
         )
@@ -715,14 +851,14 @@ fun PosScreen(
     if (showHelp) {
         AlertDialog(
             onDismissRequest = { showHelp = false },
-            title = { Text("POS keyboard shortcuts") },
+            title = { Text(stringResource(Res.string.pos_keyboard_shortcuts_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    POS_SHORTCUTS.forEach { (k, what) -> AmountRow(what, k) }
-                    Text("Shortcuts work on desktop and with a hardware keyboard on tablets.", style = MaterialTheme.typography.bodySmall)
+                    POS_SHORTCUTS.forEach { (k, what) -> AmountRow(stringResource(what), stringResource(k)) }
+                    Text(stringResource(Res.string.pos_shortcuts_device_hint), style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { showHelp = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showHelp = false }) { Text(stringResource(Res.string.pos_close)) } },
         )
     }
 }
@@ -747,6 +883,10 @@ private fun PayDialog(
     val firstField = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstField.requestFocus() } }
 
+    val msgEnterAmountAboveZero = stringResource(Res.string.pos_enter_amount_above_zero)
+    val msgAddCashAccountFirst = stringResource(Res.string.pos_add_cash_account_first)
+    val msgAddBankAccountTemplate = stringResource(Res.string.pos_add_bank_account_to_take)
+
     val amounts = rows.map { Parse.money(it.amount) }
     val tendered = amounts.fold(Money.ZERO) { t, a -> t + (a ?: Money.ZERO) }
 
@@ -760,9 +900,9 @@ private fun PayDialog(
         if (busy) return
         error = null
         val tenders = rows.mapIndexed { i, r ->
-            val amount = amounts[i]?.takeIf { it > Money.ZERO } ?: run { error = "Enter an amount above zero for each payment"; return }
+            val amount = amounts[i]?.takeIf { it > Money.ZERO } ?: run { error = msgEnterAmountAboveZero; return }
             val account = r.accountId ?: run {
-                error = if (r.method == PaymentMethod.CASH) "Add a cash account in Money first" else "Add a bank account in Money to take ${r.method.label()} payments"
+                error = if (r.method == PaymentMethod.CASH) msgAddCashAccountFirst else msgAddBankAccountTemplate.replace("%1\$s",r.method.label())
                 return
             }
             PosTender(r.method, account, amount, r.reference.trim().ifEmpty { null })
@@ -774,7 +914,7 @@ private fun PayDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pay ${Fmt.inr(total)}") },
+        title = { Text(stringResource(Res.string.pos_pay_total_title, Fmt.inr(total))) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).onPreviewKeyEvent { e ->
@@ -792,7 +932,7 @@ private fun PayDialog(
                                 })
                             }
                             if (rows.size > 1) {
-                                IconButton(onClick = { rows.removeAt(i) }) { Icon(Icons.Filled.Delete, contentDescription = "Remove this ${r.method.label()} payment") }
+                                IconButton(onClick = { rows.removeAt(i) }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.pos_remove_payment_cd, r.method.label())) }
                             }
                         }
                         val choices = accountsFor(r.method)
@@ -802,14 +942,15 @@ private fun PayDialog(
                             }
                         } else if (choices.isEmpty()) {
                             Text(
-                                if (r.method == PaymentMethod.CASH) "No cash account" else "No bank account yet: add one in Money to take ${r.method.label()}",
+                                if (r.method == PaymentMethod.CASH) stringResource(Res.string.pos_no_cash_account)
+                                else stringResource(Res.string.pos_no_bank_account_to_take, r.method.label()),
                                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             OutlinedTextField(
                                 r.amount, { v -> rows[i] = r.copy(amount = v); error = null },
-                                label = { Text("${r.method.label()} amount") },
+                                label = { Text(stringResource(Res.string.pos_method_amount, r.method.label())) },
                                 prefix = { Text("₹") },
                                 singleLine = true,
                                 isError = amounts[i] == null && r.amount.isNotBlank(),
@@ -819,7 +960,7 @@ private fun PayDialog(
                             if (r.method != PaymentMethod.CASH) {
                                 OutlinedTextField(
                                     r.reference, { v -> rows[i] = r.copy(reference = v.take(40)); error = null },
-                                    label = { Text(refLabel(r.method) + if (r.method.needsReference(referenceRequired)) " *" else " (optional)") },
+                                    label = { Text(refLabel(r.method) + if (r.method.needsReference(referenceRequired)) " *" else " " + stringResource(Res.string.pos_optional)) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -830,21 +971,21 @@ private fun PayDialog(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     listOf(PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.BANK).forEach { m ->
-                        TextButton(onClick = { add(m) }) { Text("+ ${m.label()}") }
+                        TextButton(onClick = { add(m) }) { Text(stringResource(Res.string.pos_add_payment_method, m.label())) }
                     }
                 }
-                AmountRow("Tendered", tendered)
+                AmountRow(stringResource(Res.string.pos_tendered), tendered)
                 when {
-                    tendered > total -> AmountRow("Change due", tendered - total, emphasize = true)
-                    tendered < total && creditParty != null -> AmountRow("On ${creditParty.name}'s account", total - tendered, emphasize = true)
-                    tendered < total -> AmountRow("Still to pay", total - tendered, emphasize = true)
+                    tendered > total -> AmountRow(stringResource(Res.string.pos_change_due), tendered - total, emphasize = true)
+                    tendered < total && creditParty != null -> AmountRow(stringResource(Res.string.pos_on_party_account, creditParty.name), total - tendered, emphasize = true)
+                    tendered < total -> AmountRow(stringResource(Res.string.pos_still_to_pay), total - tendered, emphasize = true)
                 }
                 (error ?: failure)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            PrimaryButton("Complete sale (Enter)", ::submit, busy = busy, busyText = "Posting…")
+            PrimaryButton(stringResource(Res.string.pos_complete_sale), ::submit, busy = busy, busyText = stringResource(Res.string.pos_posting))
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Back") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.pos_back)) } },
     )
 }

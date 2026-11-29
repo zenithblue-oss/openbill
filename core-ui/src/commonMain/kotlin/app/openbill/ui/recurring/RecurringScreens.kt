@@ -50,6 +50,65 @@ import app.openbill.ui.format.Fmt
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.rec_action_copy_latest
+import app.openbill.ui.res.rec_action_copy_original
+import app.openbill.ui.res.rec_action_delete
+import app.openbill.ui.res.rec_action_keep
+import app.openbill.ui.res.rec_action_pause
+import app.openbill.ui.res.rec_action_resume
+import app.openbill.ui.res.rec_cancel
+import app.openbill.ui.res.rec_copies_latest
+import app.openbill.ui.res.rec_copies_original
+import app.openbill.ui.res.rec_copy_from
+import app.openbill.ui.res.rec_copy_latest
+import app.openbill.ui.res.rec_copy_latest_explainer
+import app.openbill.ui.res.rec_copy_original
+import app.openbill.ui.res.rec_copy_original_explainer
+import app.openbill.ui.res.rec_could_not_delete
+import app.openbill.ui.res.rec_could_not_save_schedule
+import app.openbill.ui.res.rec_could_not_update_schedule
+import app.openbill.ui.res.rec_delete_confirm
+import app.openbill.ui.res.rec_delete_title
+import app.openbill.ui.res.rec_dialog_description
+import app.openbill.ui.res.rec_empty_message
+import app.openbill.ui.res.rec_empty_title
+import app.openbill.ui.res.rec_end_after
+import app.openbill.ui.res.rec_end_never
+import app.openbill.ui.res.rec_end_on_date
+import app.openbill.ui.res.rec_ends
+import app.openbill.ui.res.rec_every
+import app.openbill.ui.res.rec_first_invoice_date
+import app.openbill.ui.res.rec_frequency_unit_s
+import app.openbill.ui.res.rec_last_invoice_date
+import app.openbill.ui.res.rec_missed_dates_explainer
+import app.openbill.ui.res.rec_monthly_invoice
+import app.openbill.ui.res.rec_msg_copies_latest
+import app.openbill.ui.res.rec_msg_copies_original
+import app.openbill.ui.res.rec_msg_paused
+import app.openbill.ui.res.rec_msg_resumed
+import app.openbill.ui.res.rec_name
+import app.openbill.ui.res.rec_number_of_invoices
+import app.openbill.ui.res.rec_open_invoice_it_copies
+import app.openbill.ui.res.rec_post_auto_supporting
+import app.openbill.ui.res.rec_post_automatically
+import app.openbill.ui.res.rec_post_manual_supporting
+import app.openbill.ui.res.rec_repeat_invoice_title
+import app.openbill.ui.res.rec_repeats
+import app.openbill.ui.res.rec_save_schedule
+import app.openbill.ui.res.rec_schedule_deleted
+import app.openbill.ui.res.rec_status_drafts
+import app.openbill.ui.res.rec_status_finished
+import app.openbill.ui.res.rec_status_line
+import app.openbill.ui.res.rec_status_next
+import app.openbill.ui.res.rec_status_paused
+import app.openbill.ui.res.rec_status_posted
+import app.openbill.ui.res.rec_this_draft
+import app.openbill.ui.res.rec_title
+import app.openbill.ui.res.rec_update_success_with_invoices
 
 /** Makes every invoice the firm's schedules owe up to today; safe to call any number of times. */
 suspend fun generateRecurring(container: AppContainer, session: Session): Int =
@@ -64,10 +123,11 @@ fun RecurringSchedule.describe(): String = buildString {
     maxCount?.let { append(", ").append(if (it == 1) "1 invoice" else "$it invoices") }
 }
 
-private const val COPY_ORIGINAL = "Original invoice"
-private const val COPY_LATEST = "Latest generated invoice"
-
-internal enum class EndKind(val label: String) { NEVER("No end"), ON_DATE("On a date"), AFTER("After a number") }
+internal enum class EndKind(val labelRes: StringResource) {
+    NEVER(Res.string.rec_end_never),
+    ON_DATE(Res.string.rec_end_on_date),
+    AFTER(Res.string.rec_end_after),
+}
 
 /** Inputs of the schedule form, checked by [validate]. */
 internal data class ScheduleForm(
@@ -100,56 +160,58 @@ fun RecurringScheduleDialog(
     onSaved: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var form by remember { mutableStateOf(ScheduleForm(name = listOfNotNull(partyName, "monthly invoice").joinToString(" "), start = container.today())) }
+    val defaultNameSuffix = stringResource(Res.string.rec_monthly_invoice)
+    var form by remember { mutableStateOf(ScheduleForm(name = listOfNotNull(partyName, defaultNameSuffix).joinToString(" "), start = container.today())) }
     var endKind by remember { mutableStateOf(EndKind.NEVER) }
     var errors by remember { mutableStateOf(emptyMap<String, String>()) }
     var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    val defaultSaveFailure = stringResource(Res.string.rec_could_not_save_schedule)
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Repeat this invoice") },
+        title = { Text(stringResource(Res.string.rec_repeat_invoice_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("A copy of ${template.number ?: "this draft"} is made on each date, with the same party, items and prices.", style = MaterialTheme.typography.bodyMedium)
-                FormField("Name", form.name, { form = form.copy(name = it.take(60)) }, error = errors["name"])
-                Text("Repeats", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.rec_dialog_description, template.number ?: stringResource(Res.string.rec_this_draft)), style = MaterialTheme.typography.bodyMedium)
+                FormField(stringResource(Res.string.rec_name), form.name, { form = form.copy(name = it.take(60)) }, error = errors["name"])
+                Text(stringResource(Res.string.rec_repeats), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     RecurrenceFrequency.entries.forEach { f -> SelectableChip(f.label, form.frequency == f, { form = form.copy(frequency = f) }) }
                 }
                 FormField(
-                    "Every", form.every, { form = form.copy(every = it.filter(Char::isDigit).take(3)) },
-                    error = errors["every"], keyboardType = KeyboardType.Number, suffix = form.frequency.unit + "(s)",
+                    stringResource(Res.string.rec_every), form.every, { form = form.copy(every = it.filter(Char::isDigit).take(3)) },
+                    error = errors["every"], keyboardType = KeyboardType.Number, suffix = stringResource(Res.string.rec_frequency_unit_s, form.frequency.unit),
                 )
-                DateField("First invoice date", form.start, { form = form.copy(start = it) }, error = errors["start"])
-                Text("Ends", style = MaterialTheme.typography.labelLarge)
+                DateField(stringResource(Res.string.rec_first_invoice_date), form.start, { form = form.copy(start = it) }, error = errors["start"])
+                Text(stringResource(Res.string.rec_ends), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    EndKind.entries.forEach { k -> SelectableChip(k.label, endKind == k, { endKind = k }) }
+                    EndKind.entries.forEach { k -> SelectableChip(stringResource(k.labelRes), endKind == k, { endKind = k }) }
                 }
                 when (endKind) {
-                    EndKind.ON_DATE -> DateField("Last invoice on or before", form.end, { form = form.copy(end = it) }, error = errors["end"])
-                    EndKind.AFTER -> FormField("Number of invoices", form.count, { form = form.copy(count = it.filter(Char::isDigit).take(4)) }, error = errors["count"], keyboardType = KeyboardType.Number)
+                    EndKind.ON_DATE -> DateField(stringResource(Res.string.rec_last_invoice_date), form.end, { form = form.copy(end = it) }, error = errors["end"])
+                    EndKind.AFTER -> FormField(stringResource(Res.string.rec_number_of_invoices), form.count, { form = form.copy(count = it.filter(Char::isDigit).take(4)) }, error = errors["count"], keyboardType = KeyboardType.Number)
                     EndKind.NEVER -> {}
                 }
                 ListItem(
-                    headlineContent = { Text("Post automatically") },
-                    supportingContent = { Text(if (form.autoPost) "Invoices are numbered and posted on their date" else "Invoices are saved as drafts for you to check and post") },
+                    headlineContent = { Text(stringResource(Res.string.rec_post_automatically)) },
+                    supportingContent = { Text(if (form.autoPost) stringResource(Res.string.rec_post_auto_supporting) else stringResource(Res.string.rec_post_manual_supporting)) },
                     trailingContent = { Switch(checked = form.autoPost, onCheckedChange = null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.toggleable(value = form.autoPost, role = Role.Switch) { form = form.copy(autoPost = it) },
                 )
-                Text("Copy from", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.rec_copy_from), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SelectableChip(COPY_ORIGINAL, !form.copyLatest, { form = form.copy(copyLatest = false) })
-                    SelectableChip(COPY_LATEST, form.copyLatest, { form = form.copy(copyLatest = true) })
+                    SelectableChip(stringResource(Res.string.rec_copy_original), !form.copyLatest, { form = form.copy(copyLatest = false) })
+                    SelectableChip(stringResource(Res.string.rec_copy_latest), form.copyLatest, { form = form.copy(copyLatest = true) })
                 }
                 Text(
-                    if (form.copyLatest) "Each invoice copies the last one this schedule made, so price or item changes you make there carry on. Until one exists, or if it is deleted, the original is copied."
-                    else "Each invoice copies ${template.number ?: "this draft"} as it is now.",
+                    if (form.copyLatest) stringResource(Res.string.rec_copy_latest_explainer)
+                    else stringResource(Res.string.rec_copy_original_explainer, template.number ?: stringResource(Res.string.rec_this_draft)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Missed dates (while the app was closed) are made the next time it opens, once each.",
+                    stringResource(Res.string.rec_missed_dates_explainer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -174,12 +236,12 @@ fun RecurringScheduleDialog(
                             ),
                         )
                         generateRecurring(container, session)
-                    }.onSuccess { onSaved() }.onFailure { failure = it.message ?: "Could not save the schedule" }
+                    }.onSuccess { onSaved() }.onFailure { failure = it.message ?: defaultSaveFailure }
                     saving = false
                 }
-            }) { Text("Save schedule") }
+            }) { Text(stringResource(Res.string.rec_save_schedule)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(Res.string.rec_cancel)) } },
     )
 }
 
@@ -195,53 +257,57 @@ fun RecurringListScreen(container: AppContainer, session: Session, onBack: () ->
             runCatching {
                 repos.recurring.saveSchedule(s)
                 generateRecurring(container, session)
-            }.onSuccess { made -> messages?.show(if (made > 0) "$message; $made invoice(s) made" else message) }
-                .onFailure { messages?.show(it.message ?: "Could not update the schedule") }
+            }.onSuccess { made -> messages?.show(if (made > 0) getString(Res.string.rec_update_success_with_invoices, message, made) else message) }
+                .onFailure { messages?.show(it.message ?: getString(Res.string.rec_could_not_update_schedule)) }
         }
     }
-    Scaffold(topBar = { AppTopBar("Recurring invoices", onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.rec_title), onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
         CenteredContent(Modifier.padding(padding)) {
             val list = schedules
             if (list != null && list.isEmpty()) {
                 EmptyState(
                     Icons.Filled.DateRange,
-                    "No recurring invoices",
-                    "Open an invoice and choose \"Repeat on a schedule\" to bill a customer every day, week, month or year.",
+                    stringResource(Res.string.rec_empty_title),
+                    stringResource(Res.string.rec_empty_message),
                 )
             }
             LazyColumn {
                 items(list.orEmpty(), key = { it.id }) { s ->
                     val status = when {
-                        s.finished -> "Finished"
-                        s.paused -> "Paused"
-                        else -> "Next ${Fmt.date(s.nextDate!!)}"
+                        s.finished -> stringResource(Res.string.rec_status_finished)
+                        s.paused -> stringResource(Res.string.rec_status_paused)
+                        else -> stringResource(Res.string.rec_status_next, Fmt.date(s.nextDate!!))
                     }
                     ListItem(
                         headlineContent = { Text(s.name) },
                         supportingContent = {
                             Column {
                                 Text(s.describe())
-                                Text("$status · ${s.generatedCount} made · ${if (s.autoPost) "posted" else "drafts"}")
-                                Text("Copies: ${if (s.copyLatest) COPY_LATEST.lowercase() else COPY_ORIGINAL.lowercase()}")
+                                Text(stringResource(Res.string.rec_status_line, status, s.generatedCount, if (s.autoPost) stringResource(Res.string.rec_status_posted) else stringResource(Res.string.rec_status_drafts)))
+                                Text(stringResource(if (s.copyLatest) Res.string.rec_copies_latest else Res.string.rec_copies_original))
                                 s.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             }
                         },
                         trailingContent = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                                 if (!s.finished) {
+                                    val msgResumed = stringResource(Res.string.rec_msg_resumed)
+                                    val msgPaused = stringResource(Res.string.rec_msg_paused)
                                     TextButton(onClick = {
                                         val now = container.now()
-                                        if (s.paused) update(GenerateRecurring.resumed(s, container.today(), now), "Resumed")
-                                        else update(s.copy(paused = true, updatedAt = now), "Paused")
-                                    }) { Text(if (s.paused) "Resume" else "Pause") }
+                                        if (s.paused) update(GenerateRecurring.resumed(s, container.today(), now), msgResumed)
+                                        else update(s.copy(paused = true, updatedAt = now), msgPaused)
+                                    }) { Text(if (s.paused) stringResource(Res.string.rec_action_resume) else stringResource(Res.string.rec_action_pause)) }
+                                    val msgCopiesOriginal = stringResource(Res.string.rec_msg_copies_original)
+                                    val msgCopiesLatest = stringResource(Res.string.rec_msg_copies_latest)
                                     TextButton(onClick = {
-                                        update(s.copy(copyLatest = !s.copyLatest, updatedAt = container.now()), if (s.copyLatest) "Copies the original invoice" else "Copies the latest invoice")
-                                    }) { Text(if (s.copyLatest) "Copy original" else "Copy latest") }
+                                        update(s.copy(copyLatest = !s.copyLatest, updatedAt = container.now()), if (s.copyLatest) msgCopiesOriginal else msgCopiesLatest)
+                                    }) { Text(if (s.copyLatest) stringResource(Res.string.rec_action_copy_original) else stringResource(Res.string.rec_action_copy_latest)) }
                                 }
-                                TextButton(onClick = { deleting = s }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                                TextButton(onClick = { deleting = s }) { Text(stringResource(Res.string.rec_action_delete), color = MaterialTheme.colorScheme.error) }
                             }
                         },
-                        modifier = Modifier.clickable(onClickLabel = "Open the invoice it copies") { onOpenInvoice(s.templateVoucherId) },
+                        modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.rec_open_invoice_it_copies)) { onOpenInvoice(s.templateVoucherId) },
                     )
                 }
             }
@@ -250,19 +316,19 @@ fun RecurringListScreen(container: AppContainer, session: Session, onBack: () ->
     deleting?.let { s ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete ${s.name}?") },
-            text = { Text("No more invoices are made from it. The ${s.generatedCount} invoice(s) it already made are kept.") },
+            title = { Text(stringResource(Res.string.rec_delete_title, s.name)) },
+            text = { Text(stringResource(Res.string.rec_delete_confirm, s.generatedCount)) },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null
                     scope.launch {
                         runCatching { repos.recurring.deleteSchedule(s.id) }
-                            .onSuccess { messages?.show("Schedule deleted") }
-                            .onFailure { messages?.show(it.message ?: "Could not delete") }
+                            .onSuccess { messages?.show(getString(Res.string.rec_schedule_deleted)) }
+                            .onFailure { messages?.show(it.message ?: getString(Res.string.rec_could_not_delete)) }
                     }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.rec_action_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.rec_action_keep)) } },
         )
     }
 }

@@ -92,6 +92,65 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.rep_apply_range
+import app.openbill.ui.res.rep_audit_log
+import app.openbill.ui.res.rep_books
+import app.openbill.ui.res.rep_ca_pack
+import app.openbill.ui.res.rep_ca_pack_description
+import app.openbill.ui.res.rep_ca_pack_dialog_hint
+import app.openbill.ui.res.rep_cancel
+import app.openbill.ui.res.rep_choose_a_party
+import app.openbill.ui.res.rep_choose_reports
+import app.openbill.ui.res.rep_could_not_run_report
+import app.openbill.ui.res.rep_custom
+import app.openbill.ui.res.rep_download_zip
+import app.openbill.ui.res.rep_email
+import app.openbill.ui.res.rep_email_csv
+import app.openbill.ui.res.rep_every_post_cancel_restore_lock
+import app.openbill.ui.res.rep_export
+import app.openbill.ui.res.rep_export_cancelled
+import app.openbill.ui.res.rep_export_csv
+import app.openbill.ui.res.rep_export_failed
+import app.openbill.ui.res.rep_export_json
+import app.openbill.ui.res.rep_exporting
+import app.openbill.ui.res.rep_exports_accountant
+import app.openbill.ui.res.rep_from
+import app.openbill.ui.res.rep_gstr1_json
+import app.openbill.ui.res.rep_gstr1_start_date_hint
+import app.openbill.ui.res.rep_hint_batch_expiry
+import app.openbill.ui.res.rep_hint_cash_bank_book
+import app.openbill.ui.res.rep_hint_day_book
+import app.openbill.ui.res.rep_hint_day_book_by_user
+import app.openbill.ui.res.rep_hint_day_summary
+import app.openbill.ui.res.rep_hint_expenses
+import app.openbill.ui.res.rep_hint_gstr1
+import app.openbill.ui.res.rep_hint_gstr2
+import app.openbill.ui.res.rep_hint_gstr3b
+import app.openbill.ui.res.rep_hint_hsn_summary
+import app.openbill.ui.res.rep_hint_item_profit
+import app.openbill.ui.res.rep_hint_low_stock
+import app.openbill.ui.res.rep_hint_outstanding
+import app.openbill.ui.res.rep_hint_party_statement
+import app.openbill.ui.res.rep_hint_profit_loss
+import app.openbill.ui.res.rep_hint_purchase_register
+import app.openbill.ui.res.rep_hint_sales_by_user
+import app.openbill.ui.res.rep_hint_sales_register
+import app.openbill.ui.res.rep_hint_stock_summary
+import app.openbill.ui.res.rep_lock_books_and_close_year
+import app.openbill.ui.res.rep_nothing_in_this_period
+import app.openbill.ui.res.rep_pdf_action
+import app.openbill.ui.res.rep_preparing
+import app.openbill.ui.res.rep_reports
+import app.openbill.ui.res.rep_several_reports
+import app.openbill.ui.res.rep_several_reports_description
+import app.openbill.ui.res.rep_share
+import app.openbill.ui.res.rep_share_csv
+import app.openbill.ui.res.rep_stop_changes_to_filed_periods
+import app.openbill.ui.res.rep_tally_xml
+import app.openbill.ui.res.rep_to
 
 private fun periodLabel(p: ReportPeriod) = "${Fmt.date(p.from)} to ${Fmt.date(p.to)}"
 
@@ -106,16 +165,16 @@ fun PeriodPicker(period: ReportPeriod, today: kotlinx.datetime.LocalDate, startM
             val r = p.resolve(today, startMonth)
             SelectableChip(p.label, !custom && r == period, { custom = false; onChange(r) })
         }
-        SelectableChip("Custom", custom, { custom = true })
+        SelectableChip(stringResource(Res.string.rep_custom), custom, { custom = true })
     }
     if (custom) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            FormField("From", from, { from = it }, Modifier.weight(1f), placeholder = "dd-mm-yyyy")
-            FormField("To", to, { to = it }, Modifier.weight(1f), placeholder = "dd-mm-yyyy")
+            FormField(stringResource(Res.string.rep_from), from, { from = it }, Modifier.weight(1f), placeholder = "dd-mm-yyyy")
+            FormField(stringResource(Res.string.rep_to), to, { to = it }, Modifier.weight(1f), placeholder = "dd-mm-yyyy")
         }
         val f = Parse.date(from)
         val t = Parse.date(to)
-        TextButton(enabled = f != null && t != null && f <= t, onClick = { onChange(ReportPeriod(f!!, t!!)) }) { Text("Apply range") }
+        TextButton(enabled = f != null && t != null && f <= t, onClick = { onChange(ReportPeriod(f!!, t!!)) }) { Text(stringResource(Res.string.rep_apply_range)) }
     }
 }
 
@@ -143,19 +202,22 @@ fun ReportsScreen(
     var bundle by remember { mutableStateOf<BundleChoice?>(null) }
     var selected by remember { mutableStateOf(setOf(ReportKind.SALES_REGISTER, ReportKind.PURCHASE_REGISTER, ReportKind.DAY_SUMMARY)) }
 
+    val exportCancelled = stringResource(Res.string.rep_export_cancelled)
+    val exportFailed = stringResource(Res.string.rep_export_failed)
+
     fun export(block: suspend (OnProgress) -> String?) {
         busy = true
         progress = null
         job = scope.launch {
             val msg = runCatching { block { progress = it } }
-                .getOrElse { if (it is CancellationException) "Export cancelled" else it.message ?: "Export failed" }
+                .getOrElse { if (it is CancellationException) exportCancelled else it.message ?: exportFailed }
             busy = false
             job = null
             msg?.let { messages?.show(it) }
         }
     }
 
-    Scaffold(topBar = { AppTopBar("Reports", onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.rep_reports), onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
       Box {
         CenteredContent(Modifier.padding(padding)) {
             LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl)) {
@@ -170,13 +232,13 @@ fun ReportsScreen(
                     items(ReportKind.entries.filter { it.group == group }, key = { it.key }) { kind ->
                         ListItem(
                             headlineContent = { Text(kind.title) },
-                            supportingContent = { Text(REPORT_HINTS[kind].orEmpty()) },
+                            supportingContent = { REPORT_HINTS[kind]?.let { Text(stringResource(it)) } },
                             modifier = Modifier.clickable { if (kind.needsParty) pickParty = true else onOpen(kind, period, null) },
                         )
                     }
                 }
                 item(key = "exports") {
-                    SectionHeader("Exports for your accountant", Modifier.padding(horizontal = pageGutter))
+                    SectionHeader(stringResource(Res.string.rep_exports_accountant), Modifier.padding(horizontal = pageGutter))
                     Column(Modifier.padding(horizontal = pageGutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             FilledTonalButton(enabled = !busy, onClick = {
@@ -185,41 +247,41 @@ fun ReportsScreen(
                                     val g = withContext(Dispatchers.Default) { Gstr1.build(repos.loadReportData(session.firm.id, month, ReportKind.GSTR1, onProgress = onProgress)) }
                                     container.platform.saveTextFile("GSTR1-${session.firm.gstin.orEmpty()}-${month.returnPeriod}.json", g.toJson())
                                 }
-                            }) { Text("GSTR-1 JSON") }
+                            }) { Text(stringResource(Res.string.rep_gstr1_json)) }
                             FilledTonalButton(enabled = !busy, onClick = {
                                 export { onProgress ->
                                     val xml = withContext(Dispatchers.Default) { buildString { repos.writeTallyXml(session.firm.id, period, this, onProgress) } }
                                     container.platform.saveTextFile("Tally-${period.from}-${period.to}.xml", xml)
                                 }
-                            }) { Text("Tally XML") }
+                            }) { Text(stringResource(Res.string.rep_tally_xml)) }
                         }
                         Text(
-                            "GSTR-1 uses the month of the start date (${Fmt.date(period.from)}). Check the summary before uploading.",
+                            stringResource(Res.string.rep_gstr1_start_date_hint, Fmt.date(period.from)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (canExport) {
                         ListItem(
-                            headlineContent = { Text("CA pack") },
-                            supportingContent = { Text("Registers, day book, GSTR-1, GSTR-2, GSTR-3B, HSN, outstanding, party ledgers and Tally XML in one ZIP") },
+                            headlineContent = { Text(stringResource(Res.string.rep_ca_pack)) },
+                            supportingContent = { Text(stringResource(Res.string.rep_ca_pack_description)) },
                             modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { bundle = BundleChoice.CA_PACK },
                         )
                         ListItem(
-                            headlineContent = { Text("Several reports") },
-                            supportingContent = { Text("Choose reports to download as a ZIP, share or email together") },
+                            headlineContent = { Text(stringResource(Res.string.rep_several_reports)) },
+                            supportingContent = { Text(stringResource(Res.string.rep_several_reports_description)) },
                             modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { bundle = BundleChoice.SELECTED },
                         )
                     }
                 }
                 item(key = "admin") {
-                    SectionHeader("Books", Modifier.padding(horizontal = pageGutter))
-                    ListItem(headlineContent = { Text("Lock books and close year") }, supportingContent = { Text("Stop changes to filed periods") }, modifier = Modifier.clickable(onClick = onBooks))
-                    ListItem(headlineContent = { Text("Audit log") }, supportingContent = { Text("Every post, cancel, restore and lock") }, modifier = Modifier.clickable(onClick = onAudit))
+                    SectionHeader(stringResource(Res.string.rep_books), Modifier.padding(horizontal = pageGutter))
+                    ListItem(headlineContent = { Text(stringResource(Res.string.rep_lock_books_and_close_year)) }, supportingContent = { Text(stringResource(Res.string.rep_stop_changes_to_filed_periods)) }, modifier = Modifier.clickable(onClick = onBooks))
+                    ListItem(headlineContent = { Text(stringResource(Res.string.rep_audit_log)) }, supportingContent = { Text(stringResource(Res.string.rep_every_post_cancel_restore_lock)) }, modifier = Modifier.clickable(onClick = onAudit))
                 }
             }
         }
-        if (busy) ProgressOverlay(progress, "Exporting", Modifier.padding(padding), onCancel = { job?.cancel() })
+        if (busy) ProgressOverlay(progress, stringResource(Res.string.rep_exporting), Modifier.padding(padding), onCancel = { job?.cancel() })
       }
     }
     bundle?.let { choice ->
@@ -243,12 +305,12 @@ fun ReportsScreen(
         }
         AlertDialog(
             onDismissRequest = { bundle = null },
-            title = { Text(if (ca) "CA pack" else "Choose reports") },
+            title = { Text(stringResource(if (ca) Res.string.rep_ca_pack else Res.string.rep_choose_reports)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(periodLabel(period), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ca) {
-                        Text("Every file matches the single report of the same name. GSTR-1 JSON is made per calendar month.")
+                        Text(stringResource(Res.string.rep_ca_pack_dialog_hint))
                     } else {
                         ReportPack.BUNDLE_KINDS.forEach { kind ->
                             val on = kind in selected
@@ -266,16 +328,16 @@ fun ReportsScreen(
             },
             confirmButton = {
                 Row {
-                    BundleAction.entries.forEach { a -> TextButton(enabled = ca || selected.isNotEmpty(), onClick = { deliver(a) }) { Text(a.label) } }
+                    BundleAction.entries.forEach { a -> TextButton(enabled = ca || selected.isNotEmpty(), onClick = { deliver(a) }) { Text(stringResource(a.labelRes)) } }
                 }
             },
-            dismissButton = { TextButton(onClick = { bundle = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { bundle = null }) { Text(stringResource(Res.string.rep_cancel)) } },
         )
     }
     if (pickParty) {
         AlertDialog(
             onDismissRequest = { pickParty = false },
-            title = { Text("Choose a party") },
+            title = { Text(stringResource(Res.string.rep_choose_a_party)) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(parties.sortedBy { it.name.lowercase() }, key = { it.id }) { p ->
@@ -283,35 +345,35 @@ fun ReportsScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickParty = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { pickParty = false }) { Text(stringResource(Res.string.rep_cancel)) } },
         )
     }
 }
 
 private enum class BundleChoice { CA_PACK, SELECTED }
 
-private enum class BundleAction(val label: String) { ZIP("Download ZIP"), SHARE("Share"), EMAIL("Email") }
+private enum class BundleAction(val labelRes: StringResource) { ZIP(Res.string.rep_download_zip), SHARE(Res.string.rep_share), EMAIL(Res.string.rep_email) }
 
-private val REPORT_HINTS = mapOf(
-    ReportKind.DAY_SUMMARY to "Sales, cash in and cash out per day",
-    ReportKind.BATCH_EXPIRY to "Stock by batch with expiry dates",
-    ReportKind.GSTR2 to "Purchases by supplier and rate with input credit and reverse charge",
-    ReportKind.SALES_REGISTER to "Invoices and credit notes with tax heads",
-    ReportKind.PURCHASE_REGISTER to "Supplier bills and debit notes",
-    ReportKind.DAY_BOOK to "Every voucher by date",
-    ReportKind.SALES_BY_USER to "Sales and credit notes per user who posted them",
-    ReportKind.DAY_BOOK_BY_USER to "Every voucher, grouped by who posted it",
-    ReportKind.CASH_BANK_BOOK to "Receipts, payments and running balance per account",
-    ReportKind.EXPENSES to "Expenses by category",
-    ReportKind.OUTSTANDING to "Receivables and payables with ageing",
-    ReportKind.PARTY_STATEMENT to "One party's ledger with running balance",
-    ReportKind.STOCK_SUMMARY to "Opening, in, out, closing and value",
-    ReportKind.LOW_STOCK to "Items at or below their low-stock level, with what to reorder",
-    ReportKind.ITEM_PROFIT to "Sales, weighted-average cost and margin per item",
-    ReportKind.PROFIT_LOSS to "Trading and profit and loss from the ledger",
-    ReportKind.GSTR1 to "B2B, B2CL, B2CS, credit notes, HSN and documents",
-    ReportKind.GSTR3B to "Outward tax (3.1) and input credit (4)",
-    ReportKind.HSN_SUMMARY to "Outward quantity and tax by HSN/SAC",
+private val REPORT_HINTS: Map<ReportKind, StringResource> = mapOf(
+    ReportKind.DAY_SUMMARY to Res.string.rep_hint_day_summary,
+    ReportKind.BATCH_EXPIRY to Res.string.rep_hint_batch_expiry,
+    ReportKind.GSTR2 to Res.string.rep_hint_gstr2,
+    ReportKind.SALES_REGISTER to Res.string.rep_hint_sales_register,
+    ReportKind.PURCHASE_REGISTER to Res.string.rep_hint_purchase_register,
+    ReportKind.DAY_BOOK to Res.string.rep_hint_day_book,
+    ReportKind.SALES_BY_USER to Res.string.rep_hint_sales_by_user,
+    ReportKind.DAY_BOOK_BY_USER to Res.string.rep_hint_day_book_by_user,
+    ReportKind.CASH_BANK_BOOK to Res.string.rep_hint_cash_bank_book,
+    ReportKind.EXPENSES to Res.string.rep_hint_expenses,
+    ReportKind.OUTSTANDING to Res.string.rep_hint_outstanding,
+    ReportKind.PARTY_STATEMENT to Res.string.rep_hint_party_statement,
+    ReportKind.STOCK_SUMMARY to Res.string.rep_hint_stock_summary,
+    ReportKind.LOW_STOCK to Res.string.rep_hint_low_stock,
+    ReportKind.ITEM_PROFIT to Res.string.rep_hint_item_profit,
+    ReportKind.PROFIT_LOSS to Res.string.rep_hint_profit_loss,
+    ReportKind.GSTR1 to Res.string.rep_hint_gstr1,
+    ReportKind.GSTR3B to Res.string.rep_hint_gstr3b,
+    ReportKind.HSN_SUMMARY to Res.string.rep_hint_hsn_summary,
 )
 
 /** One report as a scrollable table with CSV, JSON and PDF export. */
@@ -370,9 +432,11 @@ fun ReportScreen(
     suspend fun fullTable(t: ReportTable) =
         if (paged) withContext(Dispatchers.Default) { Reports.run(kind, container.repositories.loadReportData(session.firm.id, period, kind, today = container.today()), partyId) } else t
 
+    val exportFailed = stringResource(Res.string.rep_export_failed)
+
     fun act(block: suspend (ReportTable) -> String?) {
         val t = table ?: return
-        scope.launch { (runCatching { block(fullTable(t)) }.getOrElse { it.message ?: "Export failed" })?.let { messages?.show(it) } }
+        scope.launch { (runCatching { block(fullTable(t)) }.getOrElse { it.message ?: exportFailed })?.let { messages?.show(it) } }
     }
     // A register's CSV is streamed from the database rather than built from the whole period in memory.
     fun csvAct(block: suspend (title: String, csv: String) -> String?) {
@@ -382,7 +446,7 @@ fun ReportScreen(
                 val text = if (paged) withContext(Dispatchers.Default) { buildString { container.repositories.writeRegisterCsv(session.firm.id, period, kind == ReportKind.SALES_REGISTER, this) } }
                 else t.toCsv()
                 block(t.title, text)
-            }.getOrElse { it.message ?: "Export failed" })?.let { messages?.show(it) }
+            }.getOrElse { it.message ?: exportFailed })?.let { messages?.show(it) }
         }
     }
     fun pdf(action: PdfAction) = act { t ->
@@ -392,16 +456,16 @@ fun ReportScreen(
     Scaffold(
         topBar = {
             AppTopBar(table?.title ?: kind.title, onBack = onBack) {
-                IconButton(onClick = { menu = true }, enabled = table != null) { Icon(Icons.Filled.MoreVert, contentDescription = "Export") }
+                IconButton(onClick = { menu = true }, enabled = table != null) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.rep_export)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Export CSV") }, onClick = { menu = false; csvAct { _, csv -> container.platform.saveTextFile("$stem.csv", csv) } })
-                    DropdownMenuItem(text = { Text("Share CSV") }, onClick = { menu = false; csvAct { title, csv -> container.platform.shareFiles(title, listOf("$stem.csv" to csv.encodeToByteArray())) } })
-                    DropdownMenuItem(text = { Text("Email CSV") }, onClick = { menu = false; csvAct { title, csv -> container.platform.shareFiles(title, listOf("$stem.csv" to csv.encodeToByteArray()), email = true) } })
-                    DropdownMenuItem(text = { Text("Export JSON") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.rep_export_csv)) }, onClick = { menu = false; csvAct { _, csv -> container.platform.saveTextFile("$stem.csv", csv) } })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.rep_share_csv)) }, onClick = { menu = false; csvAct { title, csv -> container.platform.shareFiles(title, listOf("$stem.csv" to csv.encodeToByteArray())) } })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.rep_email_csv)) }, onClick = { menu = false; csvAct { title, csv -> container.platform.shareFiles(title, listOf("$stem.csv" to csv.encodeToByteArray()), email = true) } })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.rep_export_json)) }, onClick = {
                         menu = false
                         act { container.platform.saveTextFile("$stem.json", it.toJson(mapOf("from" to period.from.toString(), "to" to period.to.toString()))) }
                     })
-                    PdfAction.entries.forEach { a -> DropdownMenuItem(text = { Text("PDF: ${a.label}") }, onClick = { menu = false; pdf(a) }) }
+                    PdfAction.entries.forEach { a -> DropdownMenuItem(text = { Text(stringResource(Res.string.rep_pdf_action, a.label)) }, onClick = { menu = false; pdf(a) }) }
                 }
             }
         },
@@ -414,8 +478,8 @@ fun ReportScreen(
             }
             val r = result
             when {
-                r == null -> ProgressOverlay(progress, "Preparing ${kind.title.lowercase()}", onCancel = onBack)
-                r.isFailure -> Text(r.exceptionOrNull()?.message ?: "Could not run the report", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(pageGutter))
+                r == null -> ProgressOverlay(progress, stringResource(Res.string.rep_preparing, kind.title.lowercase()), onCancel = onBack)
+                r.isFailure -> Text(r.exceptionOrNull()?.message ?: stringResource(Res.string.rep_could_not_run_report), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(pageGutter))
                 else -> ReportTableView(table ?: r.getOrThrow(), onEnd = if (paged) ::loadMore else null)
             }
         }
@@ -462,7 +526,7 @@ fun ReportTableView(table: ReportTable, modifier: Modifier = Modifier, onEnd: ((
       Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
         LazyColumn(Modifier.width(maxOf(total, 360.dp)), listState, contentPadding = PaddingValues(bottom = Spacing.xl)) {
             item { line(table.columns.map { it.label }, bold = true, shade = true) }
-            if (cells.isEmpty()) item { Text("Nothing in this period", Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium) }
+            if (cells.isEmpty()) item { Text(stringResource(Res.string.rep_nothing_in_this_period), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium) }
             items(cells.size) { i ->
                 line(cells[i], bold = false, shade = false)
                 HorizontalDivider()

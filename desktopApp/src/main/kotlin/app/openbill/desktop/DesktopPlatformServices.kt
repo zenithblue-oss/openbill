@@ -42,6 +42,13 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
 
     override val pdfFontMetrics: FontMetrics get() = PdfFonts.metrics
 
+    // The app language is the JVM default locale: Compose resources and the platform follow it.
+    private val systemLocale: java.util.Locale = java.util.Locale.getDefault()
+    init { applyLanguage(app.openbill.ui.settings.AppLanguage.read(settingsStore)) }
+    override fun applyLanguage(language: app.openbill.ui.settings.AppLanguage) {
+        java.util.Locale.setDefault(if (language.tag.isEmpty()) systemLocale else java.util.Locale.forLanguageTag(language.tag))
+    }
+
     override val supportsUpdateCheck: Boolean get() = true
 
     override suspend fun httpGet(url: String): String? = withContext(Dispatchers.IO) {

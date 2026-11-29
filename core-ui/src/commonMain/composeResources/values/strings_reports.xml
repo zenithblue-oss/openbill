@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Report picker & hub -->
+    <string name="rep_custom">Custom</string>
+    <string name="rep_from">From</string>
+    <string name="rep_to">To</string>
+    <string name="rep_apply_range">Apply range</string>
+    <string name="rep_export_cancelled">Export cancelled</string>
+    <string name="rep_export_failed">Export failed</string>
+    <string name="rep_reports">Reports</string>
+    <string name="rep_exports_accountant">Exports for your accountant</string>
+    <string name="rep_gstr1_json">GSTR-1 JSON</string>
+    <string name="rep_tally_xml">Tally XML</string>
+    <string name="rep_gstr1_start_date_hint">GSTR-1 uses the month of the start date (%1$s). Check the summary before uploading.</string>
+    <string name="rep_ca_pack">CA pack</string>
+    <string name="rep_ca_pack_description">Registers, day book, GSTR-1, GSTR-2, GSTR-3B, HSN, outstanding, party ledgers and Tally XML in one ZIP</string>
+    <string name="rep_several_reports">Several reports</string>
+    <string name="rep_several_reports_description">Choose reports to download as a ZIP, share or email together</string>
+    <string name="rep_books">Books</string>
+    <string name="rep_lock_books_and_close_year">Lock books and close year</string>
+    <string name="rep_stop_changes_to_filed_periods">Stop changes to filed periods</string>
+    <string name="rep_audit_log">Audit log</string>
+    <string name="rep_every_post_cancel_restore_lock">Every post, cancel, restore and lock</string>
+    <string name="rep_exporting">Exporting</string>
+    <string name="rep_choose_reports">Choose reports</string>
+    <string name="rep_ca_pack_dialog_hint">Every file matches the single report of the same name. GSTR-1 JSON is made per calendar month.</string>
+    <string name="rep_download_zip">Download ZIP</string>
+    <string name="rep_share">Share</string>
+    <string name="rep_email">Email</string>
+    <string name="rep_cancel">Cancel</string>
+    <string name="rep_choose_a_party">Choose a party</string>
+
+    <!-- Report hints -->
+    <string name="rep_hint_day_summary">Sales, cash in and cash out per day</string>
+    <string name="rep_hint_batch_expiry">Stock by batch with expiry dates</string>
+    <string name="rep_hint_gstr2">Purchases by supplier and rate with input credit and reverse charge</string>
+    <string name="rep_hint_sales_register">Invoices and credit notes with tax heads</string>
+    <string name="rep_hint_purchase_register">Supplier bills and debit notes</string>
+    <string name="rep_hint_day_book">Every voucher by date</string>
+    <string name="rep_hint_sales_by_user">Sales and credit notes per user who posted them</string>
+    <string name="rep_hint_day_book_by_user">Every voucher, grouped by who posted it</string>
+    <string name="rep_hint_cash_bank_book">Receipts, payments and running balance per account</string>
+    <string name="rep_hint_expenses">Expenses by category</string>
+    <string name="rep_hint_outstanding">Receivables and payables with ageing</string>
+    <string name="rep_hint_party_statement">One party\'s ledger with running balance</string>
+    <string name="rep_hint_stock_summary">Opening, in, out, closing and value</string>
+    <string name="rep_hint_low_stock">Items at or below their low-stock level, with what to reorder</string>
+    <string name="rep_hint_item_profit">Sales, weighted-average cost and margin per item</string>
+    <string name="rep_hint_profit_loss">Trading and profit and loss from the ledger</string>
+    <string name="rep_hint_gstr1">B2B, B2CL, B2CS, credit notes, HSN and documents</string>
+    <string name="rep_hint_gstr3b">Outward tax (3.1) and input credit (4)</string>
+    <string name="rep_hint_hsn_summary">Outward quantity and tax by HSN/SAC</string>
+
+    <!-- Report viewer & export actions -->
+    <string name="rep_export">Export</string>
+    <string name="rep_export_csv">Export CSV</string>
+    <string name="rep_share_csv">Share CSV</string>
+    <string name="rep_email_csv">Email CSV</string>
+    <string name="rep_export_json">Export JSON</string>
+    <string name="rep_pdf_action">PDF: %1$s</string>
+    <string name="rep_preparing">Preparing %1$s</string>
+    <string name="rep_could_not_run_report">Could not run the report</string>
+    <string name="rep_nothing_in_this_period">Nothing in this period</string>
+
+    <!-- Books lock & financial years -->
+    <string name="books_not_allowed">Not allowed</string>
+    <string name="books_lock_books_and_close_year">Lock books and close year</string>
+    <string name="books_lock_date">Lock date</string>
+    <string name="books_locked_up_to">Books are locked up to %1$s. Vouchers on or before it cannot be posted, cancelled or restored.</string>
+    <string name="books_not_locked_by_date">Books are not locked by date.</string>
+    <string name="books_lock_up_to">Lock up to</string>
+    <string name="books_lock_up_to_supporting">Usually the last day of a filed return period</string>
+    <string name="books_locked">Books locked</string>
+    <string name="books_lock">Lock</string>
+    <string name="books_lock_removed">Lock removed</string>
+    <string name="books_unlock">Unlock</string>
+    <string name="books_financial_years">Financial years</string>
+    <string name="books_financial_years_description">Closing a year locks it. Balances carry forward automatically. A closed year can be reopened until a voucher of a later year is posted.</string>
+    <string name="books_fy_supporting">%1$s to %2$s · %3$s</string>
+    <string name="books_closed_on">closed %1$s</string>
+    <string name="books_open">open</string>
+    <string name="books_close">Close</string>
+    <string name="books_year_reopened">Year reopened</string>
+    <string name="books_reopen">Reopen</string>
+    <string name="books_close_year_title">Close %1$s?</string>
+    <string name="books_close_year_warning">Vouchers dated %1$s to %2$s will be locked. Take a backup first.</string>
+    <string name="books_year_closed">Year closed</string>
+    <string name="books_close_year_confirm">Close year</string>
+    <string name="books_cancel">Cancel</string>
+
+    <!-- Audit log -->
+    <string name="books_activity_log">Activity log</string>
+    <string name="books_export_csv">Export CSV</string>
+    <string name="books_filter_everyone">Everyone</string>
+    <string name="books_no_activity_yet">No activity yet</string>
+</resources>

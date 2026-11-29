@@ -95,12 +95,104 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import app.openbill.ui.components.GrowLimitOnScroll
 import app.openbill.ui.components.PAGE_SIZE
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.party_add_shipping_address
+import app.openbill.ui.res.party_add_special_rate
+import app.openbill.ui.res.party_added
+import app.openbill.ui.res.party_amount
+import app.openbill.ui.res.party_any_group
+import app.openbill.ui.res.party_billing_address
+import app.openbill.ui.res.party_blank_for_no_limit
+import app.openbill.ui.res.party_cancel
+import app.openbill.ui.res.party_change_rate
+import app.openbill.ui.res.party_choose_a_state
+import app.openbill.ui.res.party_city
+import app.openbill.ui.res.party_could_not_read_contact
+import app.openbill.ui.res.party_could_not_remove_rate
+import app.openbill.ui.res.party_could_not_save_rate
+import app.openbill.ui.res.party_cr
+import app.openbill.ui.res.party_credit_and_group
+import app.openbill.ui.res.party_credit_days
+import app.openbill.ui.res.party_credit_limit
+import app.openbill.ui.res.party_currency_placeholder
+import app.openbill.ui.res.party_days
+import app.openbill.ui.res.party_default_currency
+import app.openbill.ui.res.party_default_currency_supporting
+import app.openbill.ui.res.party_default_delivery_site
+import app.openbill.ui.res.party_delivery_site_n
+import app.openbill.ui.res.party_discard_changes_message
+import app.openbill.ui.res.party_dr
+import app.openbill.ui.res.party_edit_party
+import app.openbill.ui.res.party_email
+import app.openbill.ui.res.party_export
+import app.openbill.ui.res.party_fill_from_contacts
+import app.openbill.ui.res.party_filter_all
+import app.openbill.ui.res.party_filter_customers
+import app.openbill.ui.res.party_filter_suppliers
+import app.openbill.ui.res.party_group
+import app.openbill.ui.res.party_group_supporting
+import app.openbill.ui.res.party_group_title
+import app.openbill.ui.res.party_gstin
+import app.openbill.ui.res.party_gstin_offline_supporting
+import app.openbill.ui.res.party_gstin_optional_supporting
+import app.openbill.ui.res.party_i_owe_them_cr
+import app.openbill.ui.res.party_item_price
+import app.openbill.ui.res.party_keep
+import app.openbill.ui.res.party_ledger
+import app.openbill.ui.res.party_leave_blank_unregistered
+import app.openbill.ui.res.party_name_required
+import app.openbill.ui.res.party_new_party
+import app.openbill.ui.res.party_no_items_special_rate
+import app.openbill.ui.res.party_no_match
+import app.openbill.ui.res.party_no_match_description
+import app.openbill.ui.res.party_no_parties_description
+import app.openbill.ui.res.party_no_parties_yet
+import app.openbill.ui.res.party_notes
+import app.openbill.ui.res.party_open_party_ledger
+import app.openbill.ui.res.party_opening_balance
+import app.openbill.ui.res.party_parties
+import app.openbill.ui.res.party_phone
+import app.openbill.ui.res.party_pin_code
+import app.openbill.ui.res.party_quick_add_description
+import app.openbill.ui.res.party_rate_for_this_party
+import app.openbill.ui.res.party_rate_supporting
+import app.openbill.ui.res.party_remove
+import app.openbill.ui.res.party_remove_confirm_message
+import app.openbill.ui.res.party_remove_confirm_title
+import app.openbill.ui.res.party_remove_delivery_site
+import app.openbill.ui.res.party_remove_party
+import app.openbill.ui.res.party_removed
+import app.openbill.ui.res.party_save
+import app.openbill.ui.res.party_save_party
+import app.openbill.ui.res.party_saved
+import app.openbill.ui.res.party_saving
+import app.openbill.ui.res.party_search_placeholder
+import app.openbill.ui.res.party_set_by_owner_or_manager
+import app.openbill.ui.res.party_sets_invoice_due_date
+import app.openbill.ui.res.party_ship_to_gstin
+import app.openbill.ui.res.party_shipping_addresses
+import app.openbill.ui.res.party_special_rate_for
+import app.openbill.ui.res.party_special_rate_removed
+import app.openbill.ui.res.party_special_rates
+import app.openbill.ui.res.party_special_rates_description
+import app.openbill.ui.res.party_state
+import app.openbill.ui.res.party_state_place_of_supply
+import app.openbill.ui.res.party_street_address
+import app.openbill.ui.res.party_they_owe_me_dr
+import app.openbill.ui.res.party_type_both
+import app.openbill.ui.res.party_type_customer
+import app.openbill.ui.res.party_type_supplier
+import app.openbill.ui.res.party_undo
+import app.openbill.ui.res.party_unknown_state
 
 /** List filter by party role; "Both" parties appear under customers and suppliers. */
-enum class PartyFilter(val label: String) {
-    ALL("All"),
-    CUSTOMERS("Customers"),
-    SUPPLIERS("Suppliers");
+enum class PartyFilter(val labelRes: StringResource) {
+    ALL(Res.string.party_filter_all),
+    CUSTOMERS(Res.string.party_filter_customers),
+    SUPPLIERS(Res.string.party_filter_suppliers);
 
     val types: Set<PartyType> get() = when (this) {
         ALL -> PartyType.entries.toSet()
@@ -145,7 +237,7 @@ fun PartyListScreen(
     val canEdit = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.EDIT_PARTIES)
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = { CollapsingTopBar("Parties", scrollBehavior) },
+        topBar = { CollapsingTopBar(stringResource(Res.string.party_parties), scrollBehavior) },
         snackbarHost = { AppSnackbarHost() },
         floatingActionButton = {
             // With a navigation rail, its header FAB is the screen's one create action.
@@ -153,7 +245,7 @@ fun PartyListScreen(
                 onClick = { onOpen(null) },
                 expanded = !listState.lastScrolledForward || !listState.canScrollBackward,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("New party") },
+                text = { Text(stringResource(Res.string.party_new_party)) },
             )
         },
     ) { padding ->
@@ -166,26 +258,27 @@ fun PartyListScreen(
             if (anyParty.isNullOrEmpty()) {
                 EmptyState(
                     Icons.Outlined.Person,
-                    "No parties yet",
-                    "Add the customers and suppliers you bill, with their GSTIN so tax is split correctly.",
+                    stringResource(Res.string.party_no_parties_yet),
+                    stringResource(Res.string.party_no_parties_description),
                     Modifier.align(androidx.compose.ui.Alignment.Center),
                 )
                 return@CenteredContent
             }
             GrowLimitOnScroll(listState, filtered.size, limit)
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Spacing.fabClearance)) {
-                item(key = "search") { AppSearchBar(query, { query = it; limit.intValue = PAGE_SIZE }, "Search name, phone or GSTIN") }
+                item(key = "search") { AppSearchBar(query, { query = it; limit.intValue = PAGE_SIZE }, stringResource(Res.string.party_search_placeholder)) }
                 item(key = "filters") {
+                    val anyGroupLabel = stringResource(Res.string.party_any_group)
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = pageGutter),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        PartyFilter.entries.forEach { f -> SelectableChip(f.label, filter == f, { filterName = f.name; limit.intValue = PAGE_SIZE }) }
-                        if (groups.isNotEmpty() || group != null) SelectableChip(group ?: "Any group", group != null, { pickGroup = true })
+                        PartyFilter.entries.forEach { f -> SelectableChip(stringResource(f.labelRes), filter == f, { filterName = f.name; limit.intValue = PAGE_SIZE }) }
+                        if (groups.isNotEmpty() || group != null) SelectableChip(group ?: anyGroupLabel, group != null, { pickGroup = true })
                     }
                 }
                 if (filtered.isEmpty()) {
-                    item(key = "empty") { EmptyState(Icons.Outlined.Search, "No match", "No party matches your search or filter.") }
+                    item(key = "empty") { EmptyState(Icons.Outlined.Search, stringResource(Res.string.party_no_match), stringResource(Res.string.party_no_match_description)) }
                 }
                 items(filtered, key = { it.id }) { party ->
                     ListItem(
@@ -195,8 +288,8 @@ fun PartyListScreen(
                         trailingContent = if (party.openingBalance.paise != 0L) {
                             {
                                 Text(
-                                    Fmt.inr(party.openingBalance) +
-                                        if (party.openingBalanceType == OpeningBalanceType.DEBIT) " Dr" else " Cr",
+                                    Fmt.inr(party.openingBalance) + " " +
+                                        stringResource(if (party.openingBalanceType == OpeningBalanceType.DEBIT) Res.string.party_dr else Res.string.party_cr),
                                     style = MaterialTheme.typography.labelLarge,
                                     maxLines = 1,
                                     softWrap = false,
@@ -211,17 +304,18 @@ fun PartyListScreen(
                                 placementSpec = if (reduced) null else motionTween(false, Motion.MEDIUM1, Motion.Emphasized),
                                 fadeOutSpec = if (reduced) null else motionTween(false, Motion.SHORT3),
                             )
-                            .clickable(onClickLabel = if (canEdit) "Edit party" else "Open party ledger") { onOpen(party.id) },
+                            .clickable(onClickLabel = stringResource(if (canEdit) Res.string.party_edit_party else Res.string.party_open_party_ledger)) { onOpen(party.id) },
                     )
                 }
             }
         }
     }
     if (pickGroup) {
+        val anyGroupLabel = stringResource(Res.string.party_any_group)
         app.openbill.ui.components.PickerSheet(
-            title = "Party group",
+            title = stringResource(Res.string.party_group_title),
             options = listOf<String?>(null) + groups,
-            label = { it ?: "Any group" },
+            label = { it ?: anyGroupLabel },
             selected = { it == group },
             onSelect = { group = it; pickGroup = false; limit.intValue = PAGE_SIZE },
             onDismiss = { pickGroup = false },
@@ -459,10 +553,14 @@ class PartyEditorModel(
 @Composable
 fun rememberPartyRemovedMessage(container: AppContainer): (Party?) -> Unit {
     val messages = LocalAppMessages.current
+    val scope = rememberCoroutineScope()
+    val undoLabel = stringResource(Res.string.party_undo)
     return { removed ->
         if (removed != null && messages != null) {
-            messages.show("Removed ${removed.name}", actionLabel = "Undo") {
-                container.repositories.parties.saveParty(removed.copy(deletedAt = null, updatedAt = container.now()))
+            scope.launch {
+                messages.show(getString(Res.string.party_removed, removed.name), actionLabel = undoLabel) {
+                    container.repositories.parties.saveParty(removed.copy(deletedAt = null, updatedAt = container.now()))
+                }
             }
         }
     }
@@ -493,7 +591,9 @@ fun PartyEditScreen(
     backHandler(dirty) { confirmDiscard = true }
     val save = {
         model.save { saved ->
-            messages?.show(if (partyId == null) "Added ${saved.name}" else "Saved ${saved.name}")
+            scope.launch {
+                messages?.show(getString(if (partyId == null) Res.string.party_added else Res.string.party_saved, saved.name))
+            }
             onDone()
         }
     }
@@ -501,13 +601,13 @@ fun PartyEditScreen(
     Scaffold(
         snackbarHost = { AppSnackbarHost() },
         topBar = {
-            AppTopBar(if (partyId == null) "New party" else "Edit party", onBack = requestClose) {
+            AppTopBar(stringResource(if (partyId == null) Res.string.party_new_party else Res.string.party_edit_party), onBack = requestClose) {
                 if (partyId != null && onLedger != null) {
-                    androidx.compose.material3.TextButton(onClick = { onLedger(partyId) }) { Text("Ledger") }
+                    androidx.compose.material3.TextButton(onClick = { onLedger(partyId) }) { Text(stringResource(Res.string.party_ledger)) }
                 }
                 if (partyId != null && app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.CANCEL_DELETE)) {
                     IconButton(onClick = { confirmRemove = true }, enabled = !form.saving) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Remove party")
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.party_remove_party))
                     }
                 }
             }
@@ -524,41 +624,41 @@ fun PartyEditScreen(
                         scope.launch {
                             runCatching { container.platform.pickContact() }
                                 .onSuccess { c -> if (c != null) model.edit { it.copy(name = it.name.ifBlank { c.name }, phone = c.phone ?: it.phone) } }
-                                .onFailure { messages?.show("Could not read the contact: ${it.message}") }
+                                .onFailure { messages?.show(getString(Res.string.party_could_not_read_contact, it.message.orEmpty())) }
                         }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Fill from contacts") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.party_fill_from_contacts)) }
                 }
                 PartyCoreFields(form, model::edit, onPickState = { pickState = true })
 
-                SectionHeader("Billing address")
-                FormField("Street address", form.addressLine1, { v -> model.edit { it.copy(addressLine1 = v) } }, error = form.errors["address"])
-                FormField("City", form.city, { v -> model.edit { it.copy(city = v) } }, error = form.errors["city"], capitalization = KeyboardCapitalization.Words)
-                FormField("PIN code", form.pincode, { v -> model.edit { it.copy(pincode = v.filter(Char::isDigit).take(6)) } }, keyboardType = KeyboardType.Number)
+                SectionHeader(stringResource(Res.string.party_billing_address))
+                FormField(stringResource(Res.string.party_street_address), form.addressLine1, { v -> model.edit { it.copy(addressLine1 = v) } }, error = form.errors["address"])
+                FormField(stringResource(Res.string.party_city), form.city, { v -> model.edit { it.copy(city = v) } }, error = form.errors["city"], capitalization = KeyboardCapitalization.Words)
+                FormField(stringResource(Res.string.party_pin_code), form.pincode, { v -> model.edit { it.copy(pincode = v.filter(Char::isDigit).take(6)) } }, keyboardType = KeyboardType.Number)
 
-                SectionHeader("Shipping addresses")
+                SectionHeader(stringResource(Res.string.party_shipping_addresses))
                 form.shipping.forEachIndexed { i, s ->
                     fun ship(change: (ShipForm) -> ShipForm) = model.edit { f -> f.copy(shipping = f.shipping.toMutableList().also { it[i] = change(it[i]) }) }
-                    Text(if (i == 0) "Default delivery site" else "Delivery site ${i + 1}", style = MaterialTheme.typography.labelLarge)
-                    FormField("Street address", s.line1, { v -> ship { it.copy(line1 = v) } }, error = form.errors["ship$i.address"])
-                    FormField("City", s.city, { v -> ship { it.copy(city = v) } }, error = form.errors["ship$i.city"], capitalization = KeyboardCapitalization.Words)
-                    FormField("PIN code", s.pincode, { v -> ship { it.copy(pincode = v.filter(Char::isDigit).take(6)) } }, keyboardType = KeyboardType.Number)
+                    Text(if (i == 0) stringResource(Res.string.party_default_delivery_site) else stringResource(Res.string.party_delivery_site_n, i + 1), style = MaterialTheme.typography.labelLarge)
+                    FormField(stringResource(Res.string.party_street_address), s.line1, { v -> ship { it.copy(line1 = v) } }, error = form.errors["ship$i.address"])
+                    FormField(stringResource(Res.string.party_city), s.city, { v -> ship { it.copy(city = v) } }, error = form.errors["ship$i.city"], capitalization = KeyboardCapitalization.Words)
+                    FormField(stringResource(Res.string.party_pin_code), s.pincode, { v -> ship { it.copy(pincode = v.filter(Char::isDigit).take(6)) } }, keyboardType = KeyboardType.Number)
                     FormField(
-                        "Ship-to GSTIN", s.gstin,
+                        stringResource(Res.string.party_ship_to_gstin), s.gstin,
                         { v -> ship { it.copy(gstin = v.uppercase(), stateCode = Validation.stateFromGstin(v.uppercase()) ?: it.stateCode) } },
                         error = form.errors["ship$i.gstin"], capitalization = KeyboardCapitalization.Characters,
-                        supporting = "Leave blank for an unregistered site",
+                        supporting = stringResource(Res.string.party_leave_blank_unregistered),
                     )
-                    PickerField("State", s.stateCode?.let { Fmt.stateName(it) } ?: "", { pickShipState = i }, error = form.errors["ship$i.state"], placeholder = "Choose a state")
-                    TextButton(onClick = { model.edit { f -> f.copy(shipping = f.shipping.filterIndexed { j, _ -> j != i }) } }) { Text("Remove delivery site") }
+                    PickerField(stringResource(Res.string.party_state), s.stateCode?.let { Fmt.stateName(it) } ?: "", { pickShipState = i }, error = form.errors["ship$i.state"], placeholder = stringResource(Res.string.party_choose_a_state))
+                    TextButton(onClick = { model.edit { f -> f.copy(shipping = f.shipping.filterIndexed { j, _ -> j != i }) } }) { Text(stringResource(Res.string.party_remove_delivery_site)) }
                 }
                 androidx.compose.material3.OutlinedButton(
                     onClick = { model.edit { it.copy(shipping = it.shipping + ShipForm(stateCode = it.stateCode)) } },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Add shipping address") }
+                ) { Text(stringResource(Res.string.party_add_shipping_address)) }
 
-                SectionHeader("Opening balance")
+                SectionHeader(stringResource(Res.string.party_opening_balance))
                 FormField(
-                    "Amount",
+                    stringResource(Res.string.party_amount),
                     form.openingBalance,
                     { v -> model.edit { it.copy(openingBalance = v) } },
                     error = form.errors["opening"],
@@ -567,28 +667,28 @@ fun PartyEditScreen(
                     imeAction = ImeAction.Done,
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SelectableChip("They owe me (Dr)", form.openingType == OpeningBalanceType.DEBIT, { model.edit { it.copy(openingType = OpeningBalanceType.DEBIT) } })
-                    SelectableChip("I owe them (Cr)", form.openingType == OpeningBalanceType.CREDIT, { model.edit { it.copy(openingType = OpeningBalanceType.CREDIT) } })
+                    SelectableChip(stringResource(Res.string.party_they_owe_me_dr), form.openingType == OpeningBalanceType.DEBIT, { model.edit { it.copy(openingType = OpeningBalanceType.DEBIT) } })
+                    SelectableChip(stringResource(Res.string.party_i_owe_them_cr), form.openingType == OpeningBalanceType.CREDIT, { model.edit { it.copy(openingType = OpeningBalanceType.CREDIT) } })
                 }
-                SectionHeader("Credit and group")
+                SectionHeader(stringResource(Res.string.party_credit_and_group))
                 val canSetCredit = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     FormField(
-                        "Credit limit", form.creditLimit, { v -> model.edit { it.copy(creditLimit = v) } }, Modifier.weight(1f),
+                        stringResource(Res.string.party_credit_limit), form.creditLimit, { v -> model.edit { it.copy(creditLimit = v) } }, Modifier.weight(1f),
                         error = form.errors["creditLimit"], keyboardType = KeyboardType.Decimal, prefix = "₹", readOnly = !canSetCredit,
-                        supporting = if (canSetCredit) "Blank for no limit" else "Set by an owner or manager",
+                        supporting = stringResource(if (canSetCredit) Res.string.party_blank_for_no_limit else Res.string.party_set_by_owner_or_manager),
                     )
                     FormField(
-                        "Credit days", form.creditDays, { v -> model.edit { it.copy(creditDays = v.filter(Char::isDigit).take(3)) } }, Modifier.weight(1f),
-                        error = form.errors["creditDays"], keyboardType = KeyboardType.Number, suffix = "days", readOnly = !canSetCredit,
-                        supporting = "Sets the invoice due date",
+                        stringResource(Res.string.party_credit_days), form.creditDays, { v -> model.edit { it.copy(creditDays = v.filter(Char::isDigit).take(3)) } }, Modifier.weight(1f),
+                        error = form.errors["creditDays"], keyboardType = KeyboardType.Number, suffix = stringResource(Res.string.party_days), readOnly = !canSetCredit,
+                        supporting = stringResource(Res.string.party_sets_invoice_due_date),
                     )
                 }
                 val groups by remember { container.repositories.parties.observeCategories(session.firm.id) }.collectAsState(initial = emptyList())
                 FormField(
-                    "Group", form.category, { v -> model.edit { it.copy(category = v.take(40)) } },
+                    stringResource(Res.string.party_group), form.category, { v -> model.edit { it.copy(category = v.take(40)) } },
                     error = form.errors["category"], capitalization = KeyboardCapitalization.Words,
-                    supporting = "Optional, such as Retail or Wholesale; filter parties and reports by it",
+                    supporting = stringResource(Res.string.party_group_supporting),
                 )
                 val suggestions = groups.filter { it != form.category.trim() && (form.category.isBlank() || it.contains(form.category.trim(), true)) }
                 if (suggestions.isNotEmpty()) {
@@ -597,22 +697,22 @@ fun PartyEditScreen(
                     }
                 }
                 if (partyId != null && canSetCredit && form.type != PartyType.SUPPLIER) PartyPricesSection(container, session, partyId)
-                SectionHeader("Export")
+                SectionHeader(stringResource(Res.string.party_export))
                 FormField(
-                    "Default currency",
+                    stringResource(Res.string.party_default_currency),
                     form.defaultCurrency,
                     { v -> model.edit { it.copy(defaultCurrency = v.filter(Char::isLetter).take(3).uppercase()) } },
                     error = form.errors["currency"],
                     capitalization = KeyboardCapitalization.Characters,
-                    placeholder = "e.g. USD",
-                    supporting = "Filled in on new export or SEZ invoices for this party; you still enter the exchange rate. Leave blank for rupees.",
+                    placeholder = stringResource(Res.string.party_currency_placeholder),
+                    supporting = stringResource(Res.string.party_default_currency_supporting),
                 )
-                SectionHeader("Notes")
-                FormField("Notes", form.notes, { v -> model.edit { it.copy(notes = v) } }, singleLine = false)
+                SectionHeader(stringResource(Res.string.party_notes))
+                FormField(stringResource(Res.string.party_notes), form.notes, { v -> model.edit { it.copy(notes = v) } }, singleLine = false)
                 if (partyId != null && container.platform.supportsAttachments) app.openbill.ui.invoice.AttachmentsSection(container, partyId)
                 form.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(Spacing.sm))
-                PrimaryButton("Save party", { save() }, Modifier.fillMaxWidth(), busy = form.saving, busyText = "Saving…")
+                PrimaryButton(stringResource(Res.string.party_save_party), { save() }, Modifier.fillMaxWidth(), busy = form.saving, busyText = stringResource(Res.string.party_saving))
                 Spacer(Modifier.height(Spacing.xl))
             }
         }
@@ -620,8 +720,8 @@ fun PartyEditScreen(
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove this party?") },
-            text = { Text("It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after.") },
+            title = { Text(stringResource(Res.string.party_remove_confirm_title)) },
+            text = { Text(stringResource(Res.string.party_remove_confirm_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmRemove = false
@@ -630,19 +730,19 @@ fun PartyEditScreen(
                         onDone()
                     }
                 }) {
-                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.party_remove), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.party_keep)) } },
         )
     }
     if (confirmDiscard) {
         DiscardChangesDialog(
-            message = "Your changes to this party have not been saved.",
+            message = stringResource(Res.string.party_discard_changes_message),
             onDiscard = { confirmDiscard = false; onDone() },
             onKeepEditing = { confirmDiscard = false },
             onSave = { confirmDiscard = false; save() },
-            saveLabel = "Save party",
+            saveLabel = stringResource(Res.string.party_save_party),
         )
     }
     if (pickState) {
@@ -673,9 +773,9 @@ private fun PartyPricesSection(container: AppContainer, session: Session, partyI
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Pair<app.openbill.core.domain.model.Item, String>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    SectionHeader("Special rates")
+    SectionHeader(stringResource(Res.string.party_special_rates))
     Text(
-        "New sale lines for this party start at these rates instead of the item price; you can still change a line.",
+        stringResource(Res.string.party_special_rates_description),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -683,23 +783,24 @@ private fun PartyPricesSection(container: AppContainer, session: Session, partyI
         val item = byId[p.itemId] ?: return@forEach
         androidx.compose.material3.ListItem(
             headlineContent = { Text(item.name) },
-            supportingContent = { Text("Item price ${Fmt.inr(item.salePrice)}") },
+            supportingContent = { Text(stringResource(Res.string.party_item_price, Fmt.inr(item.salePrice))) },
             trailingContent = { Text(Fmt.inr(p.price), style = MaterialTheme.typography.labelLarge) },
             colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            modifier = Modifier.clickable(onClickLabel = "Change rate") { error = null; editing = item to p.price.format() },
+            modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.party_change_rate)) { error = null; editing = item to p.price.format() },
         )
     }
-    androidx.compose.material3.OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) { Text("Add special rate") }
+    androidx.compose.material3.OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.party_add_special_rate)) }
     if (picking) {
         val taken = prices.map { it.itemId }.toSet()
+        val itemPriceTemplate = stringResource(Res.string.party_item_price)
         app.openbill.ui.components.PickerSheet(
-            title = "Special rate for",
+            title = stringResource(Res.string.party_special_rate_for),
             options = items.filter { it.deletedAt == null && it.id !in taken },
             label = { it.name },
-            supporting = { "Item price ${Fmt.inr(it.salePrice)}" },
+            supporting = { itemPriceTemplate.replace("%1\$s",Fmt.inr(it.salePrice)) },
             key = { it.id },
             searchable = true,
-            emptyText = "Every item already has a special rate, or there are no items yet.",
+            emptyText = stringResource(Res.string.party_no_items_special_rate),
             onSelect = { picking = false; error = null; editing = it to it.salePrice.format() },
             onDismiss = { picking = false },
         )
@@ -711,8 +812,8 @@ private fun PartyPricesSection(container: AppContainer, session: Session, partyI
             title = { Text(item.name) },
             text = {
                 FormField(
-                    "Rate for this party", text, { editing = item to it }, error = error,
-                    keyboardType = KeyboardType.Decimal, prefix = "₹", supporting = "Before GST. Item price ${Fmt.inr(item.salePrice)}",
+                    stringResource(Res.string.party_rate_for_this_party), text, { editing = item to it }, error = error,
+                    keyboardType = KeyboardType.Decimal, prefix = "₹", supporting = stringResource(Res.string.party_rate_supporting, Fmt.inr(item.salePrice)),
                 )
             },
             confirmButton = {
@@ -723,21 +824,21 @@ private fun PartyPricesSection(container: AppContainer, session: Session, partyI
                         scope.launch {
                             runCatching { repos.parties.savePrice(session.firm.id, app.openbill.core.domain.model.PartyItemPrice(partyId, item.id, price)) }
                                 .onSuccess { editing = null }
-                                .onFailure { error = it.message ?: "Could not save the rate" }
+                                .onFailure { error = it.message ?: getString(Res.string.party_could_not_save_rate) }
                         }
                     }
-                }) { Text("Save") }
+                }) { Text(stringResource(Res.string.party_save)) }
             },
             dismissButton = {
                 Row {
                     if (existing) TextButton(onClick = {
                         scope.launch {
                             runCatching { repos.parties.deletePrice(partyId, item.id) }
-                                .onSuccess { editing = null; messages?.show("Special rate removed") }
-                                .onFailure { error = it.message ?: "Could not remove the rate" }
+                                .onSuccess { editing = null; messages?.show(getString(Res.string.party_special_rate_removed)) }
+                                .onFailure { error = it.message ?: getString(Res.string.party_could_not_remove_rate) }
                         }
-                    }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
-                    TextButton(onClick = { editing = null }) { Text("Cancel") }
+                    }) { Text(stringResource(Res.string.party_remove), color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { editing = null }) { Text(stringResource(Res.string.party_cancel)) }
                 }
             },
         )
@@ -752,37 +853,41 @@ fun PartyCoreFields(
     onPickState: () -> Unit,
     compact: Boolean = false,
 ) {
-    FormField("Name *", form.name, { v -> edit { it.copy(name = v) } }, error = form.errors["name"], capitalization = KeyboardCapitalization.Words)
-    FormField("Phone", form.phone, { v -> edit { it.copy(phone = v) } }, error = form.errors["phone"], keyboardType = KeyboardType.Phone)
+    FormField(stringResource(Res.string.party_name_required), form.name, { v -> edit { it.copy(name = v) } }, error = form.errors["name"], capitalization = KeyboardCapitalization.Words)
+    FormField(stringResource(Res.string.party_phone), form.phone, { v -> edit { it.copy(phone = v) } }, error = form.errors["phone"], keyboardType = KeyboardType.Phone)
     if (!compact) {
-        FormField("Email", form.email, { v -> edit { it.copy(email = v) } }, keyboardType = KeyboardType.Email, capitalization = KeyboardCapitalization.None)
+        FormField(stringResource(Res.string.party_email), form.email, { v -> edit { it.copy(email = v) } }, keyboardType = KeyboardType.Email, capitalization = KeyboardCapitalization.None)
     }
     FormField(
-        "GSTIN",
+        stringResource(Res.string.party_gstin),
         form.gstin,
         { v -> edit { it.copy(gstin = v.uppercase()) } },
         error = form.errors["gstin"],
         capitalization = KeyboardCapitalization.Characters,
         // Offline: the state code and PAN are read from the GSTIN itself; there is no GST portal lookup.
         supporting = Validation.normalizedGstin(form.gstin)?.takeIf { Validation.gstinError(form.gstin) == null }?.let { g ->
-            "PAN ${g.substring(2, 12)} · ${Validation.stateFromGstin(g)?.let { Fmt.stateName(it) } ?: "unknown state"} (read from the GSTIN offline; name and address are not looked up)"
-        } ?: "Optional. A valid GSTIN fills in the state and shows the PAN.",
+            stringResource(
+                Res.string.party_gstin_offline_supporting,
+                g.substring(2, 12),
+                Validation.stateFromGstin(g)?.let { Fmt.stateName(it) } ?: stringResource(Res.string.party_unknown_state),
+            )
+        } ?: stringResource(Res.string.party_gstin_optional_supporting),
     )
     PickerField(
-        "State (place of supply)",
+        stringResource(Res.string.party_state_place_of_supply),
         form.stateCode?.let { Fmt.stateName(it) } ?: "",
         onPickState,
         error = form.errors["state"],
-        placeholder = "Choose a state",
+        placeholder = stringResource(Res.string.party_choose_a_state),
     )
     // Role chips come after the text fields so Tab goes Name -> Phone -> ... without detours.
     if (!compact) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PartyType.entries.forEach { t ->
                 val label = when (t) {
-                    PartyType.CUSTOMER -> "Customer"
-                    PartyType.SUPPLIER -> "Supplier"
-                    PartyType.BOTH -> "Customer & supplier"
+                    PartyType.CUSTOMER -> stringResource(Res.string.party_type_customer)
+                    PartyType.SUPPLIER -> stringResource(Res.string.party_type_supplier)
+                    PartyType.BOTH -> stringResource(Res.string.party_type_both)
                 }
                 SelectableChip(label, form.type == t, { edit { it.copy(type = t) } })
             }
@@ -810,14 +915,14 @@ fun QuickAddPartyEditor(
     var pickState by remember { mutableStateOf(false) }
     app.openbill.ui.components.FullScreenEditor(
         visible = visible,
-        title = "New party",
-        confirmLabel = "Save",
+        title = stringResource(Res.string.party_new_party),
+        confirmLabel = stringResource(Res.string.party_save),
         onConfirm = { if (!form.saving) model.save(onCreated) },
         onClose = onClose,
     ) {
         FormColumn {
             Text(
-                "Add the essentials now; you can fill in the address later from Parties.",
+                stringResource(Res.string.party_quick_add_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
