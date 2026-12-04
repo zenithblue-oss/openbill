@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBill — free GST billing, on your device</title>
+<meta name="description" content="OpenBill is open-source, offline-first GST billing and invoicing for Indian MSMEs. Android, Windows and Linux from one Kotlin codebase. No accounts, no analytics, no telemetry. Apache-2.0.">
+<meta name="theme-color" content="#00677A">
+<link rel="icon" href="assets/icon.png">
+<link rel="canonical" href="https://zenithblue-oss.github.io/openbill/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OpenBill — free GST billing, on your device">
+<meta property="og:description" content="Open-source, offline-first GST billing for Indian MSMEs. Android, Windows and Linux. Your data stays on your device.">
+<meta property="og:url" content="https://zenithblue-oss.github.io/openbill/">
+<meta property="og:image" content="https://zenithblue-oss.github.io/openbill/assets/featureGraphic.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="OpenBill home"><picture><source srcset="assets/logo-full-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-full.svg" alt="OpenBill" height="34"></picture></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="nav" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/zenithblue-oss/openbill">GitHub</a>
+      <a href="privacy.html">Privacy policy</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">Open source · Apache-2.0</span>
+        <h1>Free GST billing, on your device.</h1>
+        <p class="lead">OpenBill is offline-first invoicing and GST billing for Indian MSMEs. Android, Windows and Linux from one Kotlin codebase. No accounts, no analytics, no telemetry — your books stay on the device.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/zenithblue-oss/openbill/releases/latest">Download latest release</a>
+          <a class="btn btn-ghost" href="https://github.com/zenithblue-oss/openbill">View on GitHub</a>
+          <a class="btn btn-ghost" href="privacy.html">Privacy policy</a>
+        </div>
+        <ul class="chips">
+          <li>Offline-first</li>
+          <li>GST-ready</li>
+          <li>No telemetry</li>
+          <li>Apache-2.0</li>
+        </ul>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="phone phone-back"><img src="screenshots/android/invoice-detail-dark.webp" alt="" width="540" height="1200"></div>
+        <div class="phone phone-front"><img src="screenshots/android/invoice-list-light.webp" alt="" width="540" height="1200"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>What it does today</h2>
+        <p>Invoicing, inventory, payments, reports, GST exports, backup and CSV import ship now. The data lives in a local SQLite database.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card"><div class="mark" aria-hidden="true">1</div><h3>Offline-first</h3><p>Business details, parties, items, invoices and payments are stored in SQLite on the device. OpenBill makes no network requests until you connect a sync server you run yourself.</p></article>
+        <article class="card"><div class="mark" aria-hidden="true">2</div><h3>GST invoices</h3><p>Sales invoices with CGST and SGST for intra-state supply, or IGST for inter-state, chosen from the place of supply. Export the returns files you file with.</p></article>
+        <article class="card"><div class="mark" aria-hidden="true">3</div><h3>Inventory and batches</h3><p>Track stock through purchases, sales, returns and adjustments, across godowns, with batch and expiry dates and low-stock alerts.</p></article>
+        <article class="card"><div class="mark" aria-hidden="true">4</div><h3>Payments and reports</h3><p>Record payments against invoices, see what each party owes by age, and read the reports that come out of the same ledger.</p></article>
+        <article class="card"><div class="mark" aria-hidden="true">5</div><h3>Backup, restore, CSV</h3><p>Backups are created only when you ask, and can be encrypted with a password you choose. Import parties and items from CSV.</p></article>
+        <article class="card"><div class="mark" aria-hidden="true">6</div><h3>Android, Windows, Linux</h3><p>One Kotlin codebase. Android 8.0 and newer, plus native Windows and Linux builds for keyboard-first back-office work.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="screenshots">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Screenshots</h2>
+        <p>The Android app, its settings and PDF templates. Click any image to enlarge it.</p>
+      </div>
+      <div class="filters" role="group" aria-label="Filter screenshots">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="app" aria-pressed="false">App</button>
+        <button type="button" data-filter="more" aria-pressed="false">More</button>
+        <button type="button" data-filter="pdf" aria-pressed="false">PDF templates</button>
+      </div>
+      <div class="gallery">
+        <figure class="shot" data-group="app"><button type="button"><img src="screenshots/android/invoice-list-light.webp" alt="Invoice list in light theme" loading="lazy"></button><figcaption>Invoice list</figcaption></figure>
+        <figure class="shot" data-group="app"><button type="button"><img src="screenshots/android/invoice-editor-dark.webp" alt="Invoice editor with totals in dark theme" loading="lazy"></button><figcaption>Editor and totals</figcaption></figure>
+        <figure class="shot" data-group="app"><button type="button"><img src="screenshots/android/invoice-detail-dark.webp" alt="Invoice detail showing IGST in dark theme" loading="lazy"></button><figcaption>Invoice detail</figcaption></figure>
+        <figure class="shot" data-group="app"><button type="button"><img src="screenshots/android/pdf-viewer-modern-dark.webp" alt="PDF viewer showing the Modern template" loading="lazy"></button><figcaption>PDF viewer</figcaption></figure>
+        <figure class="shot" data-group="app"><button type="button"><img src="screenshots/android/template-gallery-dark.webp" alt="Invoice template gallery in dark theme" loading="lazy"></button><figcaption>Template gallery</figcaption></figure>
+        <figure class="shot" data-group="more"><button type="button"><img src="screenshots/android/more-appearance-dark.webp" alt="Appearance settings in dark theme" loading="lazy"></button><figcaption>Appearance (dark)</figcaption></figure>
+        <figure class="shot" data-group="more"><button type="button"><img src="screenshots/android/more-appearance-light.webp" alt="Appearance settings in light theme" loading="lazy"></button><figcaption>Appearance (light)</figcaption></figure>
+        <figure class="shot pdf" data-group="pdf"><button type="button"><img src="screenshots/pdf/simple.png" alt="Simple invoice PDF template" loading="lazy"></button><figcaption>Simple template</figcaption></figure>
+        <figure class="shot pdf" data-group="pdf"><button type="button"><img src="screenshots/pdf/modern.png" alt="Modern invoice PDF template" loading="lazy"></button><figcaption>Modern template</figcaption></figure>
+        <figure class="shot pdf" data-group="pdf"><button type="button"><img src="screenshots/pdf/gst-detailed.png" alt="GST detailed invoice PDF template" loading="lazy"></button><figcaption>GST detailed template</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Download</h2>
+        <p>Every file for the latest release is listed with SHA256SUMS on GitHub. Windows and Linux builds are unsigned; back up anything you care about.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card dl-card"><h3>Android</h3><p class="file">signed .apk · Android 8.0+</p><p>Allow installs from this source, then open the APK. An F-Droid listing is being prepared; there is no Play Store listing.</p><a class="btn btn-primary" href="https://github.com/zenithblue-oss/openbill/releases/latest">Get the APK</a></article>
+        <article class="card dl-card"><h3>Windows</h3><p class="file">.exe · .msi · portable .zip</p><p>Run the installer, or unzip the portable build and run OpenBill.exe.</p><a class="btn btn-primary" href="https://github.com/zenithblue-oss/openbill/releases/latest">Get the Windows build</a></article>
+        <article class="card dl-card"><h3>Linux</h3><p class="file">.deb · portable .tar.gz</p><p>Install with apt, or extract the archive and run the OpenBill binary inside it.</p><a class="btn btn-primary" href="https://github.com/zenithblue-oss/openbill/releases/latest">Get the Linux build</a></article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot">
+  <button class="lb-close" type="button" aria-label="Close">×</button>
+  <button class="lb-prev" type="button" aria-label="Previous screenshot">‹</button>
+  <img alt="">
+  <button class="lb-next" type="button" aria-label="Next screenshot">›</button>
+  <p class="lb-cap"></p>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap foot">
+    <p class="fine">© zenithblue. OpenBill is released under the Apache License 2.0.</p>
+    <nav aria-label="Footer">
+      <a href="privacy.html">Privacy policy</a>
+      <a href="https://github.com/zenithblue-oss/openbill">GitHub</a>
+      <a href="https://github.com/zenithblue-oss/openbill/blob/main/LICENSE">License</a>
+      <a href="mailto:abhay02delhi@gmail.com">Contact</a>
+    </nav>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
