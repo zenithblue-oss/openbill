@@ -16,11 +16,15 @@
 
   var filters = document.querySelectorAll(".filters button");
   var shots = document.querySelectorAll(".shot");
+  var appGallery = document.getElementById("gallery-app");
+  var pdfBlock = document.getElementById("gallery-pdf-block");
   filters.forEach(function (btn) {
     btn.addEventListener("click", function () {
       filters.forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
       btn.setAttribute("aria-pressed", "true");
       var group = btn.getAttribute("data-filter");
+      appGallery.hidden = group === "pdf";
+      pdfBlock.hidden = group === "app" || group === "more";
       shots.forEach(function (s) {
         s.hidden = group !== "all" && s.getAttribute("data-group") !== group;
       });
@@ -33,7 +37,7 @@
   var lbCap = lb.querySelector(".lb-cap");
   var current = -1;
   var lastFocus = null;
-  var visible = function () { return Array.prototype.filter.call(shots, function (s) { return !s.hidden; }); };
+  var visible = function () { return Array.prototype.filter.call(shots, function (s) { return !s.hidden && !s.closest("[hidden]"); }); };
 
   function openAt(list, i) {
     current = i;
