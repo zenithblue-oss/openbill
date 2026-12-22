@@ -1,4 +1,4 @@
-OpenBill is free, open-source GST billing and invoicing for Indian small businesses. Everything stays on your device: no account, no internet permission, no ads, no trackers.
+OpenBill is free, open-source GST billing and invoicing for Indian small businesses. Works fully offline: no account, no ads, no trackers. Your data stays on your device unless you share it or connect your own sync server.
 
 Features
 • GST invoices with live totals: CGST/SGST or IGST by place of supply
@@ -14,9 +14,10 @@ Features
 • Payments with split tender, expenses, ageing and payment reminders
 • Reports, GSTR-1 JSON, GSTR-3B, HSN summary, Tally XML export and books lock
 • CSV import and export, voucher attachments, daily automatic backups, several businesses
+• Optional sync between devices through your own OpenBill Server
 • Material 3 design with light, dark and dynamic colour themes
 
 Privacy
-Camera is used only for barcode scanning and Bluetooth only for receipt printing. No internet permission. Your data never leaves the phone unless you share a PDF yourself.
+Camera is used only for scanning barcodes and QR codes, and Bluetooth only for receipt printing. Internet is used only if you connect a sync server that you run yourself. Your data stays on your phone unless you share or export it, or turn on sync.
 
 Please confirm GST treatment with your CA before relying on OpenBill for real books.
