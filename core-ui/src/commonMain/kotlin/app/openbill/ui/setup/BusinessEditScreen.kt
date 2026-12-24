@@ -36,6 +36,7 @@ import app.openbill.ui.components.LoadingState
 import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.PrimaryButton
 import app.openbill.ui.components.pageGutter
+import app.openbill.ui.nav.AskBeforeLeaving
 import app.openbill.ui.pdf.ImageKind
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.CoroutineScope
@@ -146,20 +147,20 @@ fun BusinessEditScreen(
     val model = remember(session.firm.id) { BusinessEditModel(container, session.firm.id, scope) }
     val state by model.state.collectAsState()
     var pickState by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    /** How the user is leaving while the discard question is open. */
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
     val scroll = rememberScrollState()
     val messages = LocalAppMessages.current
     val form = state
     LaunchedEffect(form?.rejectedSubmits) { if ((form?.rejectedSubmits ?: 0) > 0) scroll.animateScrollTo(0) }
     val dirty = form != null && !form.saving && FirmSetupRules.hasChanges(model.baseline, form)
-    val requestClose = { if (dirty) confirmDiscard = true else onDone() }
-    backHandler(dirty) { confirmDiscard = true }
+    val requestClose = { if (dirty) leaving = onDone else onDone() }
+    backHandler(dirty) { leaving = onDone }
+    AskBeforeLeaving(dirty) { go -> leaving = { onDone(); go() } }
     val savedMessage = stringResource(Res.string.biz_details_saved)
-    val save = {
-        model.save {
-            messages?.show(savedMessage)
-            onDone()
-        }
+    fun save(leave: () -> Unit = onDone) = model.save {
+        messages?.show(savedMessage)
+        leave()
     }
 
     Scaffold(topBar = { AppTopBar(stringResource(Res.string.biz_business_details), onBack = requestClose) }) { padding ->
@@ -200,12 +201,12 @@ fun BusinessEditScreen(
     if (pickState) {
         StatePickerSheet(form?.stateCode, onPick = { code -> model.edit { it.copy(stateCode = code) }; pickState = false }, onDismiss = { pickState = false })
     }
-    if (confirmDiscard) {
+    leaving?.let { leave ->
         DiscardChangesDialog(
             message = stringResource(Res.string.biz_discard_message),
-            onDiscard = { confirmDiscard = false; onDone() },
-            onKeepEditing = { confirmDiscard = false },
-            onSave = { confirmDiscard = false; save() },
+            onDiscard = { leaving = null; leave() },
+            onKeepEditing = { leaving = null },
+            onSave = { leaving = null; save(leave) },
             saveLabel = stringResource(Res.string.biz_save_details),
         )
     }

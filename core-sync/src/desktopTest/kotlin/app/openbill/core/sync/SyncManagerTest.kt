@@ -24,9 +24,11 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 
 /**
@@ -116,6 +118,10 @@ class SyncManagerTest {
         assertEquals("http://127.0.0.1:8090", PairingLink.checkServerUrl("http://127.0.0.1:8090", false))
         val plain = assertFailsWith<IllegalArgumentException> { PairingLink.checkServerUrl("http://192.168.1.10:8090", false) }
         assertTrue("unencrypted" in plain.message!!)
+        assertEquals("http://127.8.9.255", PairingLink.checkServerUrl("http://127.8.9.255", false))
+        for (host in listOf("127.evil.com", "127.0.0.1.evil.com", "127.0.0.256", "localhost.evil.com")) {
+            assertFailsWith<IllegalArgumentException>(host) { PairingLink.checkServerUrl("http://$host:8090", false) }
+        }
         assertEquals("http://192.168.1.10:8090", PairingLink.checkServerUrl("http://192.168.1.10:8090", true), "explicit LAN opt-in")
         assertFailsWith<IllegalArgumentException> { PairingLink.checkServerUrl("ftp://x", true) }
         assertFailsWith<IllegalArgumentException> { PairingLink.checkServerUrl("not a url", true) }
@@ -242,6 +248,40 @@ class SyncManagerTest {
         a.manager.disconnect()
         assertEquals("INV-A-0003", a.sale("s-a3"))
         assertEquals(1, s.app.instance.devices(WS).count { it.revokedAt != null }, "A unpaired itself on the server")
+    }
+
+    @Test
+    fun recurringInvoicesWaitForTheServerAndFollowTheChosenDevice(): Unit = runBlocking {
+        val (a, b, _) = pair()
+        suspend fun Dev.id() = db.syncDao().state()!!.deviceId
+        /** Asks while syncs go on, as the background loop does. */
+        suspend fun Dev.mine(): Boolean {
+            val turn = async { manager.makesRecurring() }
+            while (!turn.isCompleted) {
+                manager.syncNow()
+                delay(20)
+            }
+            return turn.await()
+        }
+        assertEquals(a.id(), SyncOutbox(a.db).recurringDevice(), "the device that uploaded the books")
+        assertNull(withTimeoutOrNull(300) { a.manager.makesRecurring() }, "not before it has reached the server")
+        assertTrue(a.mine())
+        assertEquals(false, b.mine())
+        assertEquals(a.id(), b.manager.recurringDevice(b.manager.devices())?.id)
+
+        assertTrue(b.manager.makeRecurringHere())
+        assertEquals(false, a.mine(), "a learns of the move before it makes anything")
+        assertTrue(b.mine())
+
+        // The chosen device disconnects: nobody makes them until one is chosen, or b forgets the workspace.
+        b.manager.disconnect()
+        assertEquals(false, b.manager.makesRecurring())
+        assertNull(a.manager.recurringDevice(a.manager.devices()))
+        assertEquals(false, a.mine())
+        b.manager.leave()
+        assertTrue(b.manager.makesRecurring(), "on its own again")
+        assertTrue(a.manager.makeRecurringHere())
+        assertEquals(a.id(), a.manager.recurringDevice(a.manager.devices())?.id)
     }
 
     /** A joined (A seeds, B joins, both caught up) pair on a TLS server. */

@@ -22,8 +22,8 @@ Before submitting: every tag listed under `Builds:` (currently `v0.3.0-alpha`, `
 6. `git add metadata/com.zenithblue.openbill.yml && git commit -m "New app: com.zenithblue.openbill"`, then
    `git push -u origin com.zenithblue.openbill`.
 7. Open the MR against fdroid/fdroiddata `master`, title `New app: OpenBill`. The default template
-   loads; fill the abstract and tick the checklist (no anti-features: no network permission,
-   no trackers, no non-free deps).
+   loads; fill the abstract and tick the checklist (no anti-features: no trackers, no
+   non-free deps; from 1.1.0 the INTERNET permission is used only for a sync server the user runs).
 8. Watch the MR pipeline (also under CI/CD in your fork): it runs lint, `checkupdates` and a build.
    Fix failures, push again, answer packager questions. Later `vX.Y.Z` tags are picked up by
    `AutoUpdateMode: Version`.

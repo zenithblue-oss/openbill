@@ -62,6 +62,99 @@ class SyncRows(private val c: Transactor) {
         AuditTriggers.statements.forEach { exec(it) }
     }
 
+    /**
+     * Server side of two devices making the "same" row under different ids (docs/10-server.md
+     * 6.2.2 c): the row accepted first keeps its key and [op] gives way. An account, godown or unit
+     * keeps its id and gets a distinct name, so everything that refers to it still resolves. A
+     * financial year is its start date: the op becomes the year already here, and a voucher
+     * of a year this server never kept goes to the year of its date. Returns the op to apply and log.
+     */
+    suspend fun giveWay(op: SyncOperation): SyncOperation {
+        if (op.kind != SyncOperation.Kind.UPSERT) return op
+        return when (op.entity) {
+            in NAMED -> if (holder(op.entity, NAME_KEY, op.payload) == null) op else op.copy(payload = renamed(op.entity, op.payload))
+            "financial_years" -> {
+                val id = holder(op.entity, YEAR_KEY, op.payload) ?: return op
+                op.copy(entityId = id, payload = read(op.entity, idKey(id)) ?: return op)
+            }
+            "vouchers" -> {
+                val year = first(
+                    "SELECT id FROM financial_years WHERE firmId = ${extract("firmId")} AND ${extract("date")} BETWEEN startDate AND endDate " +
+                        "AND NOT EXISTS (SELECT 1 FROM financial_years WHERE id = ${extract("financialYearId")}) LIMIT 1",
+                    op.payload,
+                ) ?: return op
+                op.copy(payload = JsonObject(op.payload + ("financialYearId" to JsonPrimitive(year))))
+            }
+            else -> op
+        }
+    }
+
+    /**
+     * Device side of [giveWay]: [op] is the server's row and keeps its key, so the local row holding
+     * that key gives way by the same rule, here and in the unsent ops. A posted document also
+     * replaces this device's own draft or copy of it (one recurring invoice made on two devices).
+     */
+    suspend fun makeRoom(op: SyncOperation) {
+        if (op.kind != SyncOperation.Kind.UPSERT) return
+        val old = extract("old")
+        val new = extract("new")
+        when (op.entity) {
+            in NAMED -> {
+                val id = holder(op.entity, NAME_KEY, op.payload) ?: return
+                val name = renamed(op.entity, read(op.entity, idKey(id)) ?: return).getValue("name")
+                val change = JsonObject(mapOf("id" to JsonPrimitive(id), "old" to op.payload.getValue("name"), "new" to name))
+                exec("UPDATE `${op.entity}` SET name = $new WHERE id = ${extract("id")}", change)
+                exec(
+                    "UPDATE sync_outbox SET payload = json_set(payload, '$.name', $new) " +
+                        "WHERE entity = '${op.entity}' AND entityId = ${extract("id")} AND json_extract(payload, '$.name') = $old",
+                    change,
+                )
+            }
+            "financial_years" -> {
+                val id = holder(op.entity, YEAR_KEY, op.payload) ?: return
+                val change = JsonObject(mapOf("old" to JsonPrimitive(id), "new" to op.payload.getValue("id")))
+                // The old row steps off the unique key until nothing refers to it any more.
+                exec("UPDATE financial_years SET startDate = '~' || startDate WHERE id = $old", change)
+                upsert(op.entity, op.payload)
+                exec("UPDATE vouchers SET financialYearId = $new WHERE financialYearId = $old", change)
+                exec("UPDATE voucher_number_sequences SET financialYearId = $new WHERE financialYearId = $old", change)
+                exec(
+                    "UPDATE sync_outbox SET payload = json_set(payload, '$.financialYearId', $new) " +
+                        "WHERE entity = 'vouchers' AND json_extract(payload, '$.financialYearId') = $old",
+                    change,
+                )
+                exec("DELETE FROM sync_outbox WHERE entity = 'financial_years' AND entityId = $old", change)
+                exec("DELETE FROM financial_years WHERE id = $old", change)
+            }
+            "vouchers" -> listOf("voucher_lines", "voucher_charges", "payment_details").forEach { table ->
+                exec("DELETE FROM `$table` WHERE voucherId = (SELECT id FROM vouchers WHERE id = ${extract("id")} AND status = 'draft')", op.payload)
+            }
+            in CHILD_KEYS -> holder(op.entity, CHILD_KEYS.getValue(op.entity), op.payload)?.let { id ->
+                exec("DELETE FROM `${op.entity}` WHERE id = ${extract("id")}", idKey(id))
+            }
+        }
+    }
+
+    /** The id of another row that already has [row]'s values in the unique [columns], or null. */
+    private suspend fun holder(table: String, columns: List<String>, row: JsonObject): String? =
+        first("SELECT id FROM `$table` WHERE ${columns.joinToString(" AND ") { "`$it` = ${extract(it)}" }} AND id <> ${extract("id")}", row)
+
+    /** [row] with the end of its id added to its name: the same new name wherever it is worked out. */
+    private suspend fun renamed(table: String, row: JsonObject): JsonObject {
+        val id = row.getValue("id").jsonPrimitive.content
+        val name = row.getValue("name").jsonPrimitive.content
+        fun with(suffix: String) = JsonObject(row + ("name" to JsonPrimitive("$name ($suffix)")))
+        val short = with(id.takeLast(4))
+        return if (holder(table, NAME_KEY, short) == null) short else with(id)
+    }
+
+    private fun idKey(id: String) = JsonObject(mapOf("id" to JsonPrimitive(id)))
+
+    private suspend fun first(sql: String, json: JsonObject): String? = c.usePrepared(sql) { s ->
+        s.bindText(1, json.toString())
+        if (s.step()) s.getText(0) else null
+    }
+
     /** The row's synced columns, or null when it does not exist. */
     suspend fun read(table: String, key: JsonObject): JsonObject? {
         val shape = shape(table)
@@ -111,6 +204,12 @@ class SyncRows(private val c: Transactor) {
     }
 
     companion object {
+        /** Tables with a name unique per firm, and the other unique keys two devices can both use ([giveWay], [makeRoom]). */
+        private val NAMED = setOf("accounts", "godowns", "units")
+        private val NAME_KEY = listOf("firmId", "name")
+        private val YEAR_KEY = listOf("firmId", "startDate")
+        private val CHILD_KEYS = mapOf("voucher_lines" to listOf("voucherId", "lineNumber"), "voucher_charges" to listOf("voucherId", "sortOrder"))
+
         /** Author id of ops the server writes itself (corrections, review events). */
         const val SERVER_DEVICE = "server"
 

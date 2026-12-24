@@ -11,7 +11,7 @@ enum class PdfAction(val label: String) {
     PRINT("Print"),
     SAVE("Save as"),
     OPEN("Open in another app"),
-    /** First page as a PNG, for chat apps that preview images but not PDFs. */
+    /** Every page as a PNG, for chat apps that preview images but not PDFs. */
     IMAGE("Share as image"),
 }
 
@@ -27,12 +27,7 @@ object InvoicePdf {
         val logo = if (style.options.showLogo) runCatching { platform.loadFirmImage(firmId, ImageKind.LOGO) }.getOrNull() else null
         val signature = if (style.options.showSignature) runCatching { platform.loadFirmImage(firmId, ImageKind.SIGNATURE) }.getOrNull() else null
         return withContext(Dispatchers.Default) {
-            val upi = style.options.upiId.trim()
-            val qr = if (style.options.showUpiQr && upi.isNotEmpty()) {
-                encodeQr(InvoiceLayoutEngine.upiUri(upi, doc.seller.name, doc.grandTotalPaise, doc.number))
-            } else {
-                null
-            }
+            val qr = doc.paymentLink?.takeIf { style.options.showUpiQr }?.let { encodeQr(it) }
             InvoiceLayoutEngine.layout(LayoutInput(doc, style, platform.pdfFontMetrics, logo, signature, qr))
         }
     }
@@ -40,6 +35,19 @@ object InvoicePdf {
     suspend fun share(container: AppContainer, firmId: String, doc: InvoiceDocument, style: InvoiceStyle = container.invoiceStyles.style(firmId).value): String? =
         container.platform.invoicePdfAction(doc, layout(container, firmId, doc, style), PdfAction.SHARE)
 }
+
+/** This document asking for [duePaise] by UPI; no link, so no QR either, when nothing is due or no UPI ID is set. */
+fun InvoiceDocument.withUpiLink(upiId: String, duePaise: Long = grandTotalPaise): InvoiceDocument = copy(
+    paymentLink = if (upiId.isBlank() || duePaise <= 0) null
+    else InvoiceLayoutEngine.upiUri(upiId.trim(), seller.name, minOf(duePaise, grandTotalPaise), number),
+)
+
+/** Android refuses to draw a bitmap over 100 MB (26 million pixels); an A4 page at 4096 px wide has 23.7 million. */
+private const val MAX_BITMAP_PIXELS = 24_000_000f
+
+/** Pixels per point for [page] at [widthPx] wide; less for a long receipt, whose bitmap would be too large to draw. */
+fun bitmapScale(page: PdfPage, widthPx: Int): Float =
+    minOf(widthPx / page.width, kotlin.math.sqrt(MAX_BITMAP_PIXELS / (page.width * page.height)))
 
 /** Decodes PNG/JPEG bytes for on-screen display (logo previews). */
 expect fun decodeImageBitmap(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap?

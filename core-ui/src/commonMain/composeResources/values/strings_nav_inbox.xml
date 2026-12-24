@@ -15,7 +15,7 @@
     <string name="inbox_cat_low_stock">Low stock</string>
     <string name="inbox_cat_low_stock_desc">Items at or below their low-stock level</string>
     <string name="inbox_cat_near_expiry">Near expiry</string>
-    <string name="inbox_cat_near_expiry_desc">Batches expiring within the business\'s near-expiry window</string>
+    <string name="inbox_cat_near_expiry_desc">Batches expiring within the business's near-expiry window</string>
     <string name="inbox_cat_overdue">Overdue payments</string>
     <string name="inbox_cat_overdue_desc">Customers past their credit days</string>
     <string name="inbox_cat_backup">Backups</string>

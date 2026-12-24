@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +35,7 @@ import app.openbill.core.domain.usecase.MoneyVouchers
 import app.openbill.core.model.Money
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AmountRow
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
@@ -101,9 +101,12 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
     var names by remember { mutableStateOf(emptyMap<String, String>()) }
     var open by remember { mutableStateOf<List<OutstandingInvoice>>(emptyList()) }
     var cancelOpen by remember { mutableStateOf(false) }
+    // Not the sum of [allocations]: money on a cancelled invoice is free again.
+    var allocated by remember { mutableStateOf<Money?>(null) }
     val v = voucher
 
     LaunchedEffect(v?.partyId, allocations, v?.status) {
+        allocated = runCatching { repos.payments.allocatedTotalForPayment(voucherId) }.getOrNull()
         val pid = v?.partyId ?: return@LaunchedEffect
         val m = mutableMapOf<String, String>()
         repos.parties.findParty(pid)?.let { m[pid] = it.name }
@@ -117,7 +120,7 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
     }
 
     Scaffold(
-        topBar = { AppTopBar(v?.let { (it.number ?: stringResource(Res.string.mdt_draft)) + " · " + moneyTitle(it.type) } ?: "", onBack = onBack) },
+        topBar = { AppTopBar(v?.let { (it.number ?: stringResource(Res.string.mdt_draft)) + " · " + stringResource(moneyTitle(it.type)) } ?: "", onBack = onBack) },
         snackbarHost = { AppSnackbarHost() },
     ) { padding ->
         if (v == null) {
@@ -125,8 +128,7 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
             return@Scaffold
         }
         val accountNames = accounts.associate { it.id to it.name }
-        val allocated = allocations.fold(Money.ZERO) { t, a -> t + a.amount }
-        val advance = v.total - allocated
+        val advance = v.total - (allocated ?: allocations.fold(Money.ZERO) { t, a -> t + a.amount })
         CenteredContent(Modifier.padding(padding)) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter),
@@ -187,7 +189,7 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
                         onClick = { cancelOpen = true },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(Res.string.mdt_cancel_doc, moneyTitle(v.type).lowercase())) }
+                    ) { Text(stringResource(Res.string.mdt_cancel_doc, stringResource(moneyTitle(v.type)).lowercase())) }
                 }
                 Spacer(Modifier.height(Spacing.xl))
             }

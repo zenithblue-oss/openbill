@@ -13,8 +13,7 @@ import app.openbill.core.model.Rounding
 import app.openbill.core.model.RoundingMode
 import app.openbill.core.model.Ulid
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.LocalDate
 
 class StockMovementDerivation(
     private val movementId: (Instant) -> String = {
@@ -70,12 +69,13 @@ class StockMovementDerivation(
         }
     }
 
+    /** [cancellationDate] is the user's local date of the cancellation. */
     fun deriveCancellation(
         voucher: Voucher,
         originalMovements: List<StockMovement>,
         at: Instant,
+        cancellationDate: LocalDate,
     ): List<StockMovement> {
-        val cancellationDate = at.toLocalDateTime(TimeZone.UTC).date
         return originalMovements
             .filter { it.voucherId == voucher.id }
             .map { movement ->

@@ -4,11 +4,16 @@ import app.openbill.core.model.OnProgress
 import app.openbill.core.model.Progress
 
 import app.openbill.core.backup.BackupCrypto
+import app.openbill.core.backup.BackupException
 import app.openbill.core.backup.DataLocation
 import app.openbill.core.backup.OpenBillBackup
+import app.openbill.core.backup.isDamagedBackup
 import app.openbill.core.database.OPENBILL_DATABASE_VERSION
 import app.openbill.ui.more.BackupService
 import app.openbill.ui.more.BackupSummary
+import app.openbill.ui.more.DamagedBackupException
+import app.openbill.ui.more.restoreFailedText
+import app.openbill.ui.theme.defaultSettingsStore
 import java.awt.EventQueue
 import java.awt.FileDialog
 import java.awt.Frame
@@ -29,6 +34,8 @@ internal fun desktopDataLocation(dataDir: File) = DataLocation(
 internal class DesktopBackupService(
     private val dataDir: File,
     private val appVersion: String,
+    /** See [DesktopPlatformServices.isLocked]. */
+    private val isLocked: () -> Boolean,
     private val closeDatabase: () -> Unit,
 ) : BackupService {
     override suspend fun createBackup(password: String?, onProgress: OnProgress): String? {
@@ -47,24 +54,30 @@ internal class DesktopBackupService(
         return "Saved ${out.name}"
     }
 
+    private fun verify(file: File, password: String?, onProgress: OnProgress) = try {
+        OpenBillBackup.verify(file, OPENBILL_DATABASE_VERSION, password?.toCharArray(), { stage, done, total -> onProgress(Progress(stage, done, total)) })
+    } catch (e: Exception) {
+        throw if (isDamagedBackup(e)) DamagedBackupException(e) else e
+    }
+
     override suspend fun pickBackup(askPassword: suspend () -> String?, onProgress: OnProgress): BackupSummary? {
         val file = withContext(Dispatchers.IO) { chooseFile("Choose a backup", FileDialog.LOAD, null) } ?: return null
         val password = if (withContext(Dispatchers.IO) { BackupCrypto.isEncrypted(file) }) askPassword() ?: return null else null
-        val m = withContext(Dispatchers.IO) { OpenBillBackup.verify(file, OPENBILL_DATABASE_VERSION, password?.toCharArray(), { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
+        val m = withContext(Dispatchers.IO) { verify(file, password, onProgress) }
         return BackupSummary(file, m.firms.map { it.name }, m.createdAt, m.appVersion, m.recordCounts, password)
     }
 
     override suspend fun restore(summary: BackupSummary, onProgress: OnProgress) {
         val file = summary.handle as File
         // Verify again before closing anything: a failure here leaves the app running untouched.
-        withContext(Dispatchers.IO) { OpenBillBackup.verify(file, OPENBILL_DATABASE_VERSION, summary.password?.toCharArray(), { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
+        withContext(Dispatchers.IO) { verify(file, summary.password, onProgress) }
         closeDatabase()
         val result = withContext(Dispatchers.IO) {
             runCatching { OpenBillBackup.restore(file, desktopDataLocation(dataDir), OPENBILL_DATABASE_VERSION, password = summary.password?.toCharArray(), onProgress = { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
         }
         val text = result.fold(
             { "Backup restored. The previous data is kept in\n$it\n\nOpenBill will now close; start it again." },
-            { "Restore failed and your data was left as it was:\n${it.message}\n\nOpenBill will now close; start it again." },
+            { restoreFailedText(defaultSettingsStore(), (it as? BackupException)?.userMessage, it.message ?: it.toString()) + "\n\nOpenBill will now close; start it again." },
         )
         // Off the EDT: restore() runs on the UI dispatcher, where invokeAndWait throws and the app would carry on with a closed database.
         withContext(Dispatchers.IO) { EventQueue.invokeAndWait { JOptionPane.showMessageDialog(Frame.getFrames().firstOrNull { it.isVisible }, text, "OpenBill", JOptionPane.INFORMATION_MESSAGE) } }
@@ -86,6 +99,6 @@ internal class DesktopBackupService(
                 result.complete(if (name == null || dir == null) null else File(dir, name))
             }.onFailure { result.completeExceptionally(it) }
         }
-        return result.get()
+        return result.get()?.takeUnless { isLocked() }
     }
 }

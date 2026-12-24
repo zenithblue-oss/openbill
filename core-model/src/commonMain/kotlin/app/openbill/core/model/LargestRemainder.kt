@@ -52,7 +52,8 @@ object LargestRemainder {
         return shares
     }
 
-    private fun multiplyDivideFloor(value: Long, multiplier: Long, divisor: Long): Pair<Long, Long> {
+    /** value x multiplier / divisor, rounded down, and its remainder; the product may exceed a Long. */
+    internal fun multiplyDivideFloor(value: Long, multiplier: Long, divisor: Long): Pair<Long, Long> {
         require(value >= 0L) { "value cannot be negative" }
         require(multiplier >= 0L) { "multiplier cannot be negative" }
         require(divisor > 0L) { "divisor must be positive" }

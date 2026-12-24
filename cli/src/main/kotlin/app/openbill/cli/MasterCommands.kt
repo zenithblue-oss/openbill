@@ -213,7 +213,8 @@ class PartyUpdate(private val cli: CliState) : CliktCommand("update") {
                 gstin = gstin?.uppercase() ?: old.gstin, stateCode = state ?: gstin?.take(2) ?: old.stateCode, updatedAt = now(),
             ),
         )
-        validateParty(p)
+        // A GSTIN saved before the checksum check must not block an unrelated edit.
+        validateParty(if (gstin == null) p.copy(gstin = null) else p)
         repos.parties.saveParty(p)
         if (cli.json) cli.printJson(partyJson(p)) else cli.out.println(p.id)
     }

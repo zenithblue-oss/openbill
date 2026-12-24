@@ -60,7 +60,7 @@ data class InvoiceDocument(
     val reverseCharge: Boolean = false,
     /** Transport, export, PO, e-way bill and custom header fields, label to value. */
     val details: List<Pair<String, String>> = emptyList(),
-    /** Heading over the party block when it is not the buyer, e.g. "SUPPLIER" on a purchase order. */
+    /** Heading over the party block when it is not the buyer, e.g. "SUPPLIER" on a purchase order or bill. */
     val partyLabel: String? = null,
     /** `upi://pay` link for the total (the business's UPI ID); null when none is set or nothing is payable. */
     val paymentLink: String? = null,
@@ -368,7 +368,7 @@ data class InvoiceDocument(
                 lineTotals = lineTotals,
                 reverseCharge = voucher.reverseCharge,
                 details = voucher.detailRows { Fmt.date(it) },
-                partyLabel = "SUPPLIER".takeIf { voucher.type == VoucherType.PURCHASE_ORDER },
+                partyLabel = "SUPPLIER".takeIf { voucher.type == VoucherType.PURCHASE_ORDER || voucher.type == VoucherType.PURCHASE },
             )
         }
     }

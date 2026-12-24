@@ -29,6 +29,8 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 class LedgerPaymentFakeTest {
     private val createdAt = Instant.parse("2026-05-01T00:00:00Z")
@@ -302,7 +304,23 @@ class LedgerPaymentFakeTest {
     }
 
     @Test
-    fun creditNoteDoesNotReduceInvoiceOutstanding(): Unit = runBlocking {
+    fun cancelledInvoiceFreesThePaymentAllocatedToIt(): Unit = runBlocking {
+        val fixture = fixture()
+        val first = fixture.post(fixture.voucher(VoucherType.SALE, id = "sale-1", total = 5_000L), postedAt)
+        val second = fixture.post(fixture.voucher(VoucherType.SALE, id = "sale-2", total = 5_000L), postedAt)
+        val payment = fixture.paymentIn(total = 5_000L)
+        val allocate = AllocatePayment(fixture.payments)
+        allocate(payment.id, listOf(AllocationRequest(first.id, Money.of(5_000L))), postedAt)
+
+        CancelVoucher(fixture.vouchers)(first.id, "Wrong party", cancelledAt)
+
+        assertEquals(Money.ZERO, fixture.payments.allocatedTotalForPayment(payment.id))
+        allocate(payment.id, listOf(AllocationRequest(second.id, Money.of(5_000L))), postedAt)
+        assertEquals(Money.of(5_000L), fixture.payments.allocatedTotalForPayment(payment.id))
+    }
+
+    @Test
+    fun creditNoteReducesOnlyTheInvoiceItReturns(): Unit = runBlocking {
         val fixture = fixture()
         val invoice = fixture.post(fixture.voucher(VoucherType.SALE, total = 10_000L), postedAt)
         fixture.post(
@@ -316,6 +334,14 @@ class LedgerPaymentFakeTest {
             fixture.payments.outstandingInvoices("firm-1", "party-1", VoucherType.SALE)
                 .map { it.voucherId },
         )
+
+        fixture.post(
+            fixture.voucher(VoucherType.CREDIT_NOTE, id = "credit-note-2", total = 3_000L).copy(referenceVoucherId = invoice.id),
+            postedAt,
+        )
+        assertEquals(Money.of(7_000L), fixture.payments.invoiceOutstanding(invoice.id))
+        assertEquals(Money.of(7_000L), fixture.payments.observeInvoiceOutstanding(invoice.id).first())
+        assertEquals(Money.of(7_000L), fixture.payments.outstandingInvoices("firm-1", "party-1", VoucherType.SALE).single().outstanding)
     }
 
     @Test
@@ -330,7 +356,9 @@ class LedgerPaymentFakeTest {
         val entries = fixture.ledger.journalEntriesForVoucher(sale.id)
         assertEquals(4, entries.size)
         assertEquals(original, entries.take(original.size))
-        assertTrue(entries.drop(original.size).all { it.date == LocalDate(2026, 5, 20) })
+        // The user's day: 21 May in India, 20 May in UTC.
+        val cancelledOn = cancelledAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
+        assertTrue(entries.drop(original.size).all { it.date == cancelledOn })
         assertTrue(entries.drop(original.size).all { it.narration == "Reversal of ${sale.number}" })
     }
 

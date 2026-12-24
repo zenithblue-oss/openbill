@@ -118,7 +118,7 @@ interface LedgerDao {
     )
     fun observePartyMovements(firmId: String): Flow<List<PartyMovementRow>>
 
-    /** Opening plus posted AR/AP movements through [asOf] of each active party, grouped in SQL. */
+    /** Opening plus posted AR/AP movements through [asOf] of each active party and each deleted one still owing or owed, grouped in SQL. */
     @Query(
         "SELECT p.id AS partyId, " +
             "(CASE p.openingBalanceType WHEN 'credit' THEN -p.openingBalance ELSE p.openingBalance END) " +
@@ -130,7 +130,7 @@ interface LedgerDao {
             "WHERE a.firmId = :firmId AND a.code IN ('AR', 'AP') AND j.date <= :asOf " +
             "AND v.partyId IS NOT NULL AND v.status = 'posted' AND v.deletedAt IS NULL " +
             "GROUP BY v.partyId) m ON m.partyId = p.id " +
-            "WHERE p.firmId = :firmId AND p.deletedAt IS NULL",
+            "WHERE p.firmId = :firmId AND (p.deletedAt IS NULL OR balance <> 0)",
     )
     fun observePartyBalances(firmId: String, asOf: String): Flow<List<PartyBalanceRow>>
 

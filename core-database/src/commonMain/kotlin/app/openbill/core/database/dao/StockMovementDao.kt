@@ -29,6 +29,19 @@ interface StockMovementDao {
     )
     suspend fun movementsForItem(firmId: String, itemId: String): List<StockMovementEntity>
 
+    @Query("SELECT EXISTS (SELECT 1 FROM stock_movements WHERE itemId = :itemId)")
+    suspend fun existsForItem(itemId: String): Boolean
+
+    @Query("SELECT EXISTS (SELECT 1 FROM stock_movements WHERE itemId = :itemId AND batchId IS NULL)")
+    suspend fun existsWithoutBatch(itemId: String): Boolean
+
+    /** Serial numbers are on the voucher line that made the movement. */
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM stock_movements m LEFT JOIN voucher_lines l ON l.id = m.voucherLineId " +
+            "WHERE m.itemId = :itemId AND COALESCE(l.serialNumbers, '') = '')",
+    )
+    suspend fun existsWithoutSerial(itemId: String): Boolean
+
     @Query("SELECT * FROM stock_movements WHERE firmId = :firmId")
     fun observeForFirm(firmId: String): Flow<List<StockMovementEntity>>
 

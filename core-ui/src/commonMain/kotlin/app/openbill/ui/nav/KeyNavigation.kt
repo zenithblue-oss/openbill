@@ -3,7 +3,9 @@ package app.openbill.ui.nav
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
 
@@ -78,6 +80,38 @@ class SearchFocus {
 }
 
 val LocalSearchFocus = staticCompositionLocalOf<SearchFocus?> { null }
+
+/**
+ * Lets the open form ask about unsaved input before something outside it (command palette, deep link, Ctrl+N)
+ * navigates away. [leave] runs its action at once when no form has registered.
+ */
+class LeaveGuard {
+    private var ask: ((go: () -> Unit) -> Unit)? = null
+
+    /** [ask] receives the navigation to run once the user has saved or discarded. Returns an unregister function. */
+    fun register(ask: (go: () -> Unit) -> Unit): () -> Unit {
+        this.ask = ask
+        return { if (this.ask === ask) this.ask = null }
+    }
+
+    fun leave(go: () -> Unit) {
+        val current = ask
+        if (current == null) go() else current(go)
+    }
+}
+
+val LocalLeaveGuard = staticCompositionLocalOf<LeaveGuard?> { null }
+
+/** Registers the calling form with the [LeaveGuard] while it is [dirty]. */
+@Composable
+fun AskBeforeLeaving(dirty: Boolean, ask: (go: () -> Unit) -> Unit) {
+    val guard = LocalLeaveGuard.current
+    val latest by rememberUpdatedState(ask)
+    DisposableEffect(guard, dirty) {
+        val unregister = if (dirty) guard?.register { go -> latest(go) } else null
+        onDispose { unregister?.invoke() }
+    }
+}
 
 /**
  * The focusable root that receives Escape and the Ctrl shortcuts (desktop only; null on touch).

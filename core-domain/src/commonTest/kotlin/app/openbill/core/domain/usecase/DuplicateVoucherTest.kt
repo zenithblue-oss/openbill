@@ -30,5 +30,8 @@ class DuplicateVoucherTest {
         assertEquals(emptyList(), d.lines.single().serialNumbers)
         assertEquals(v.total, d.total)
         assertEquals("P1", d.partyId)
+        listOf(VoucherType.PURCHASE, VoucherType.CREDIT_NOTE).forEach { type ->
+            assertNull(v.copy(type = type, referenceNumber = "BS/77").duplicateAsDraft("V3", v.date, "FY1", { "N$it" }, at).referenceNumber)
+        }
     }
 }

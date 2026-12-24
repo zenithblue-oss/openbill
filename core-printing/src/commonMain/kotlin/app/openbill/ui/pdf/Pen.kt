@@ -51,7 +51,7 @@ class Pen(val metrics: FontMetrics) {
 
     /**
      * One line of text anchored at [x] by [align]. When it is wider than [maxWidth] it first
-     * shrinks (down to 75 %, so figures stay whole) and then ends with an ellipsis.
+     * shrinks (down to [minScale], so figures stay whole) and then ends with an ellipsis.
      * Returns the drawn width.
      */
     fun text(
@@ -62,14 +62,17 @@ class Pen(val metrics: FontMetrics) {
         align: Align = Align.LEFT,
         maxWidth: Float = Float.MAX_VALUE,
         shrink: Boolean = false,
+        minScale: Float = 0.75f,
     ): Float {
         if (text.isEmpty()) return 0f
         var s = style
         var t = text
         var w = width(t, s)
-        if (w > maxWidth && shrink) {
-            val factor = (maxWidth / w).coerceAtLeast(0.75f)
-            s = s.sized(s.size * factor)
+        var scale = 1f
+        // Measured again after each step, 1 % below the exact fit: rounding can leave the smaller text too wide.
+        while (w > maxWidth && shrink && scale > minScale) {
+            scale = (scale * maxWidth / w * 0.99f).coerceAtLeast(minScale)
+            s = style.sized(style.size * scale)
             w = width(t, s)
         }
         if (w > maxWidth) {

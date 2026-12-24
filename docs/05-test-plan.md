@@ -149,7 +149,8 @@ Payments:
 - Cancelling a payment appends reversal entries and makes allocations dormant without
   deleting them.
 - Cancelling an invoice does not reallocate its payments automatically.
-- Credit notes do not net against invoice outstanding in this phase.
+- A posted credit or debit note reduces the outstanding of the invoice it is linked to, never
+  below zero; a note without a link reduces only the party balance.
 - Party closing balance equals opening plus all posted movements.
 - Aging buckets sum to the total outstanding.
 

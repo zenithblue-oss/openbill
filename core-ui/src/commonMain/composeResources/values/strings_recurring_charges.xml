@@ -32,7 +32,7 @@
     <string name="rec_could_not_update_schedule">Could not update the schedule</string>
     <string name="rec_title">Recurring invoices</string>
     <string name="rec_empty_title">No recurring invoices</string>
-    <string name="rec_empty_message">Open an invoice and choose \"Repeat on a schedule\" to bill a customer every day, week, month or year.</string>
+    <string name="rec_empty_message">Open an invoice and choose "Repeat on a schedule" to bill a customer every day, week, month or year.</string>
     <string name="rec_status_finished">Finished</string>
     <string name="rec_status_paused">Paused</string>
     <string name="rec_status_next">Next %1$s</string>

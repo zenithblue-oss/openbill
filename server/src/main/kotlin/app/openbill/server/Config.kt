@@ -62,7 +62,7 @@ data class ServerConfig(
     /** Deny-by-default checks; the message says what to change. */
     fun validate() {
         require(port in 0..65535) { "server.port must be 0-65535" }
-        require(loginAttemptsPerMinute in 1..1000 && maxPushOps in 1..5000 && accessTokenMinutes in 1..1440 && refreshTokenDays in 1..3650) { "A [limits] value is out of range" }
+        require(loginAttemptsPerMinute in 1..1000 && maxPushOps in MIN_PUSH_OPS..5000 && accessTokenMinutes in 1..1440 && refreshTokenDays in 1..3650) { "A [limits] value is out of range" }
         require(maxBlobBytes in (1L shl 20)..(1024L shl 20) && maxWorkspaceBlobBytes >= maxBlobBytes) { "limits.max_blob_mb is 1-1024 and limits.max_workspace_blob_mb at least that" }
         require(backupIntervalHours in 0..8760 && backupKeep in 1..1000 && blobGraceHours in 1..8760) { "backup.interval_hours is 0-8760 (0 = off), backup.keep 1-1000, backup.blob_grace_hours 1-8760" }
         backupPassphrase()?.fill(' ')
@@ -80,6 +80,9 @@ data class ServerConfig(
 
     companion object {
         const val MIN_PASSPHRASE = 8
+
+        /** What devices send at a time (the page size of `SyncClient`): a lower limit would stop them. */
+        const val MIN_PUSH_OPS = 500
 
         fun isLoopback(host: String): Boolean = runCatching { InetAddress.getByName(host).isLoopbackAddress }.getOrDefault(false)
 
@@ -109,7 +112,7 @@ data class ServerConfig(
                 keyFile = values["tls.key_file"]?.let(::File),
                 tlsHosts = values["tls.hosts"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
                 loginAttemptsPerMinute = long("limits.login_attempts_per_minute", d.loginAttemptsPerMinute.toLong()).toInt(),
-                maxPushOps = long("limits.max_push_ops", d.maxPushOps.toLong()).toInt(),
+                maxPushOps = long("limits.max_push_ops", d.maxPushOps.toLong()).toInt().coerceAtLeast(MIN_PUSH_OPS), // raised, not refused: a server set lower still starts after an update
                 maxRequestBytes = long("limits.max_request_mb", d.maxRequestBytes shr 20) shl 20,
                 maxSeedBytes = long("limits.max_seed_mb", d.maxSeedBytes shr 20) shl 20,
                 maxBlobBytes = long("limits.max_blob_mb", d.maxBlobBytes shr 20) shl 20,

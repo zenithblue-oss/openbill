@@ -49,7 +49,7 @@ object EscPos {
         row("No. ${doc.number}", doc.date)
         doc.dueDate?.let { row("Due", it) }
         doc.buyer?.let { b ->
-            wrap("To: ${b.name}").forEach(::line)
+            wrap("${if (doc.partyLabel == "SUPPLIER") "Supplier" else "To"}: ${b.name}").forEach(::line)
             b.gstin?.let { row("GSTIN", it) }
             b.phone?.let { row("Phone", it) }
         }

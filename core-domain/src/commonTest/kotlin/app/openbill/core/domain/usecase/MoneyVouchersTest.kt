@@ -99,6 +99,16 @@ class MoneyVouchersTest {
     }
 
     @Test
+    fun allocationsAboveTheAmountAreRefusedNotCut() {
+        val inv = app.openbill.core.domain.model.OutstandingInvoice("a", "INV-1", LocalDate(2026, 5, 1), null, "p1", VoucherType.SALE, Money.of(59_000), Money.ZERO)
+        fun split(allocated: Long, vararg paid: Long) =
+            MoneyVouchers.splitWithDiscount(listOf(AllocationRequest("a", Money.of(allocated))), listOf(inv), paid.map { Money.of(it) }, Money.ZERO)
+        assertFailsWith<IllegalArgumentException> { split(50_100, 50_000) }
+        assertFailsWith<IllegalArgumentException> { split(50_100, 30_000, 20_000) }
+        assertEquals(listOf(listOf(AllocationRequest("a", Money.of(50_000)))), split(50_000, 50_000))
+    }
+
+    @Test
     fun paymentInAllocatesFifoAndKeepsRemainderAsAdvance(): Unit = runBlocking {
         val (cash, _) = setup()
         sale("s1", 10_000, LocalDate(2026, 5, 1))

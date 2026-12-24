@@ -1,16 +1,27 @@
 package app.openbill.core.domain.report
 
+import app.openbill.core.domain.fake.InMemoryCatalogRepository
+import app.openbill.core.domain.fake.InMemoryFirmRepository
+import app.openbill.core.domain.fake.InMemoryLedgerRepository
+import app.openbill.core.domain.fake.InMemoryPartyRepository
+import app.openbill.core.domain.fake.InMemoryPaymentRepository
+import app.openbill.core.domain.fake.InMemoryStockRepository
+import app.openbill.core.domain.fake.InMemoryVoucherRepository
 import app.openbill.core.domain.model.AccountCode
 import app.openbill.core.domain.model.Batch
 import app.openbill.core.domain.model.StockMovement
+import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.booksLockedThrough
 import app.openbill.core.domain.model.requireBooksOpen
+import app.openbill.core.domain.repository.Repositories
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 
 class ReportsTest {
@@ -62,12 +73,32 @@ class ReportsTest {
     }
 
     @Test
+    fun costOfGoodsAgreesBetweenReportsWhenTheAverageDoesNotDivideEvenly() {
+        // Opening 10 @ Rs 40 + 20 bought @ Rs 50 = Rs 1,400 for 30; 10 sold, 1 returned.
+        val opening = f.stock[0].copy(id = "M0", voucherId = "V0", date = LocalDate(2026, 9, 30), quantity = Quantity.of(10), unitCost = Money.parse("40.00"))
+        val d = ReportData(data.firm, data.settings, data.period, data.vouchers, data.parties, data.items, data.units, data.accounts, data.journal, listOf(opening) + f.stock, data.partyMovements)
+        val pl = Reports.run(ReportKind.PROFIT_LOSS, d).rows.associate { it[0] to it[1] }
+        assertEquals(
+            listOf("400.00", "1000.00", "980.00", "420.00"),
+            listOf("Opening stock", "Purchases (net of returns)", "Closing stock", "Cost of goods sold").map { pl[it] },
+        )
+        assertEquals("420.00", Reports.run(ReportKind.ITEM_PROFIT, d).rows.single { it[0] == "Steel Bolt" }[3])
+        assertEquals("980.00", Reports.run(ReportKind.STOCK_SUMMARY, d).rows.single().last())
+    }
+
+    @Test
     fun outstandingAndStatementReconcile() {
         val out = Reports.run(ReportKind.OUTSTANDING, data)
         assertEquals(ledgerNet(AccountCode.AR), out.total("receivable"))
         assertEquals(-ledgerNet(AccountCode.AP), out.total("payable"))
         val st = Reports.run(ReportKind.PARTY_STATEMENT, data, "P1")
         assertEquals(Money.parse("1062.00"), st.total("balance"))
+    }
+
+    @Test
+    fun ageingOfAPeriodStillRunningIsMeasuredToday() {
+        val year = f.data(ReportPeriod(LocalDate(2026, 4, 1), LocalDate(2027, 3, 31)), today = LocalDate(2026, 10, 31))
+        assertEquals(Reports.run(ReportKind.OUTSTANDING, data).rows, Reports.run(ReportKind.OUTSTANDING, year).rows)
     }
 
     @Test
@@ -85,6 +116,21 @@ class ReportsTest {
         assertEquals(1, g.b2cs.size)
         assertEquals(listOf("CN-0001"), g.cdnr.map { it.voucher.number })
         assertEquals(Gstr1.DocRange(1, "INV-0001", "INV-0004", 4, 1), g.docs.first())
+    }
+
+    @Test
+    fun gstr1LeavesOutAReturnOfFreeUnitsOnly() {
+        val note = data.vouchers.single { it.number == "CN-0001" }
+        val freeLine = note.lines.single().copy(quantity = Quantity.of(0), freeQuantity = Quantity.of(1), taxable = Money.ZERO, tax = Money.ZERO, total = Money.ZERO)
+        val free = note.copy(id = "V8", number = "CN-0002", lines = listOf(freeLine), subtotal = Money.ZERO, taxable = Money.ZERO, tax = Money.ZERO, roundOff = Money.ZERO, total = Money.ZERO)
+        // Rounded down to nothing, but it has a taxable value.
+        val zeroTotal = note.copy(id = "V9", number = "CN-0003", roundOff = -note.total, total = Money.ZERO)
+        val g = Gstr1.build(
+            ReportData(data.firm, data.settings, data.period, data.vouchers + free + zeroTotal, data.parties, data.items, data.units, data.accounts, data.journal, data.stock, data.partyMovements),
+        )
+        assertEquals(listOf("CN-0001", "CN-0003"), g.cdnr.map { it.voucher.number })
+        assertTrue(g.skipped.any { it.startsWith("CN-0002:") }, g.skipped.toString())
+        assertTrue("CN-0002" !in g.toJson())
     }
 
     @Test
@@ -156,6 +202,36 @@ class ReportsTest {
             ),
             t.rows,
         )
+    }
+
+    @Test
+    fun deletedPartyAndItemStayInPastReports(): Unit = runBlocking {
+        val parties = InMemoryPartyRepository().apply { saveParty(f.parties[0]) }
+        val catalog = InMemoryCatalogRepository().apply { saveItem(f.items[0]) }
+        val ledger = InMemoryLedgerRepository(parties)
+        val vouchers = InMemoryVoucherRepository(ledger = ledger)
+        ledger.attachVouchers(vouchers)
+        val firms = InMemoryFirmRepository().apply { saveFirm(f.firm) }
+        val repos = Repositories(firms, parties, catalog, vouchers, InMemoryStockRepository(), ledger, InMemoryPaymentRepository())
+        vouchers.saveDraft(f.vouchers[0].copy(status = VoucherStatus.DRAFT, number = null, postedAt = null))
+        vouchers.post("V1", f.at)
+        parties.archiveParty("P1", f.at)
+        catalog.saveItem(f.items[0].copy(deletedAt = f.at))
+
+        val gstr1 = repos.loadReportData(f.F, data.period, ReportKind.GSTR1)
+        assertEquals("27AAAPL1234C1ZE", Gstr1.build(gstr1).b2b.single().ctin)
+        assertEquals("I1", gstr1.items.single().id)
+        parties.saveParty(f.parties[1].copy(openingBalance = Money.parse("50.00"), deletedAt = f.at))
+        // An older deleted namesake with no entries: it still decides the Tally name, whatever the period.
+        parties.saveParty(f.parties[2].copy(name = "Acme Stores", createdAt = f.at - 1.days, deletedAt = f.at))
+        assertEquals(listOf("Acme Stores", "Ravi Kumar"), Reports.run(ReportKind.OUTSTANDING, repos.loadReportData(f.F, data.period, ReportKind.OUTSTANDING)).rows.map { it[0] })
+        val register = Reports.run(ReportKind.SALES_REGISTER, repos.loadReportData(f.F, data.period, ReportKind.SALES_REGISTER))
+        assertTrue("Acme Stores" in register.rows.single())
+        assertEquals(register.rows, repos.registerPager(f.F, data.period, sales = true).next())
+        val tally = StringBuilder()
+        repos.writeTallyXml(f.F, data.period, tally)
+        assertTrue("<PARTYLEDGERNAME>Acme Stores (P1)</PARTYLEDGERNAME>" in tally)
+        assertEquals(TallyXml.export(repos.loadReportData(f.F, data.period)), tally.toString())
     }
 
     @Test

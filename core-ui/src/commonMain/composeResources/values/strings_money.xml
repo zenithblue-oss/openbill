@@ -25,6 +25,7 @@
     <string name="med_input_gst_to_claim">Input GST to claim (ITC)</string>
     <string name="med_input_gst_supporting">GST included in the amount that you can claim; leave blank if none</string>
     <string name="med_date">Date</string>
+    <string name="med_discard_message">What you entered here has not been saved.</string>
     <string name="med_received_into">Received into *</string>
     <string name="med_from_account">From account *</string>
     <string name="med_paid_from">Paid from *</string>

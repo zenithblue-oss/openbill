@@ -100,14 +100,14 @@ Owner only, in the app: More > Sync server.
    server refused, with the reason.
 5. Lost or stolen device: Sync server > Remove next to it, or
    `openbill-server device list` then `device revoke <id>`. It is cut off at once; changes it
-   made offline are held for review, not applied.
+   made offline stay on that device and are not applied (holding them for review is not built yet).
 6. Disconnect this device keeps all data and numbering on it and works on its own again.
    Connecting it again needs a new code; if the server still lists the old entry, remove it
    first (the app tells you).
 
 Plain `http` is accepted only to this PC. For a LAN server use https with the pinned
 fingerprint; the app refuses http to other addresses unless you opt in, with a warning.
-Item images and other attachments do not sync yet.
+Item photos, logos and signatures sync; voucher attachments do not sync yet.
 
 ## VPS with a domain (Docker Compose and Caddy)
 
@@ -162,7 +162,7 @@ hosts = "billing.lan, 192.168.1.10"   # extra names for the self-signed certific
 
 [limits]
 login_attempts_per_minute = 5
-max_push_ops = 500
+max_push_ops = 500            # 500-5000; a lower value counts as 500
 max_request_mb = 10
 max_seed_mb = 512
 max_blob_mb = 25              # one picture; 1-1024
@@ -181,7 +181,7 @@ blob_grace_hours = 168        # unused pictures are deleted after this long, aft
 Data directory: `instance.sqlite` (accounts, hashed tokens, workspaces, audit),
 `workspaces/<id>/projection.sqlite` and `oplog.sqlite`, `keys/` (self-signed certificate,
 mode 0600), `backups/`. Commands: `openbill-server serve | version | admin create <name> |
-audit verify | backup ...`.
+workspace ... | pair create ... | device ... | token revoke <name> | audit verify | backup ...`.
 
 ## Backups and restore
 
@@ -241,8 +241,8 @@ address; use the PC's IPv6 address in brackets, for example `https://[2409:...]:
   revokes that device, writes `token.reuse` to the audit log, and the app shows "Signed out":
   pair it again with a new code (its unsent changes are kept and sent then).
 - Pictures are stored by their SHA-256 under `workspaces/<id>/attachments/`, verified on upload
-  and limited by `max_blob_mb` and `max_workspace_blob_mb`; they are not yet cleaned up when a
-  picture is removed everywhere.
+  and limited by `max_blob_mb` and `max_workspace_blob_mb`; pictures that nothing
+  uses any more are deleted after a backup run (`blob_grace_hours`).
 - Expired throttle rows, pairing codes and spent tokens are removed at start and then daily.
 - Plain HTTP is refused except on localhost or with `allow_insecure_http`; there is no CORS.
 - Keep the data directory private (the server creates it with mode 0700) and back it up.

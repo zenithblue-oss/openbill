@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,7 +48,9 @@ import app.openbill.core.domain.model.usesPaymentAccount
 import app.openbill.core.model.Money
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
+import app.openbill.ui.components.AskToDiscard
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.CollapsingTopBar
 import app.openbill.ui.components.FormField
@@ -196,7 +197,7 @@ fun MoneyScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
                         listOf(VoucherType.PAYMENT_IN, VoucherType.PAYMENT_OUT, VoucherType.EXPENSE, VoucherType.CONTRA).forEach { t ->
-                            FilledTonalButton(onClick = { onNew(t) }) { Text(moneyTitle(t)) }
+                            FilledTonalButton(onClick = { onNew(t) }) { Text(stringResource(moneyTitle(t))) }
                         }
                     }
                 }
@@ -245,7 +246,7 @@ fun MoneyScreen(
                 if (docsOn || recurringOn && can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)) {
                     item(key = "docs-h") { SectionHeader(stringResource(Res.string.mon_documents), Modifier.padding(horizontal = pageGutter)) }
                 }
-                if (docsOn) items(DOC_LIST_TITLES.keys.toList(), key = { "doc-" + it.name }) { t ->
+                if (docsOn) items(DOC_LIST_TITLES.keys.filter { app.openbill.ui.nav.Route.Documents(it).permission?.let(can) != false }, key = { "doc-" + it.name }) { t ->
                     ListItem(
                         headlineContent = { Text(stringResource(DOC_LIST_TITLE_RES.getValue(t))) },
                         supportingContent = { val n = docCounts[t] ?: 0; Text(pluralStringResource(Res.plurals.mon_n_documents, n, n)) },
@@ -313,7 +314,7 @@ fun MoneyVoucherRow(v: Voucher, names: Map<String, String>, onClick: () -> Unit)
                 names[v.ledgerAccountId].equals(app.openbill.core.domain.model.EXCHANGE_GAIN_LOSS, ignoreCase = true) -> stringResource(Res.string.mon_exchange_difference, Fmt.inr(if (v.discount < Money.ZERO) -v.discount else v.discount))
                 else -> stringResource(Res.string.mon_discount, Fmt.inr(v.discount))
             }
-            Text(listOfNotNull(moneyTitle(v.type), v.number, Fmt.dateLong(v.date), discount).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(stringResource(moneyTitle(v.type)), v.number, Fmt.dateLong(v.date), discount).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -338,11 +339,14 @@ fun AccountDialog(container: AppContainer, session: Session, account: Account?, 
     var bank by remember { mutableStateOf(account?.type != AccountType.CASH) }
     var opening by remember { mutableStateOf(account?.openingBalance?.takeIf { it != Money.ZERO }?.format().orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
+    val opened = remember { listOf(name, bank, opening) }
+    val dirty = listOf(name, bank, opening) != opened
+    val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
     val errNameRequired = stringResource(Res.string.mon_err_name_required)
     val errEnterValidAmount = stringResource(Res.string.mon_err_enter_valid_amount)
     val errAccountExists = stringResource(Res.string.mon_err_account_exists)
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (dirty) leaving.value = onDismiss else onDismiss() },
         title = { Text(stringResource(if (account == null) Res.string.mon_new_account else Res.string.mon_edit_account)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -377,4 +381,5 @@ fun AccountDialog(container: AppContainer, session: Session, account: Account?, 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.mon_cancel)) } },
     )
+    AskToDiscard(dirty, leaving, onDismiss)
 }

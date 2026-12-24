@@ -8,13 +8,13 @@
     <string name="csv_import_from_csv">Import %1$s from CSV</string>
     <string name="csv_import_contacts_supporting">A .vcf file exported from your phone or address book; new contacts become customers, ones already here are skipped</string>
     <string name="csv_import_parties_supporting">Header: %1$s; optional %2$s. Exports from other billing software or Excel (saved as CSV) are matched by column name</string>
-    <string name="csv_import_items_supporting">Header: %1$s; optional opening stock: %2$s (expiry as YYYY-MM-DD). Other software\'s column names such as Item Name, HSN Code, GST % are recognised</string>
+    <string name="csv_import_items_supporting">Header: %1$s; optional opening stock: %2$s (expiry as YYYY-MM-DD). Other software's column names such as Item Name, HSN Code, GST % are recognised</string>
     <string name="csv_save_csv_templates">Save CSV templates</string>
     <string name="csv_save_csv_templates_supporting">Empty party and item sheets with every column and an example row, to fill in a spreadsheet and import</string>
     <string name="csv_export_csv">Export CSV</string>
     <string name="csv_export_csv_supporting">Parties, items and sales invoices, for your accountant or another app</string>
     <string name="csv_export_attachments">Export attachments</string>
-    <string name="csv_export_attachments_supporting">Every file attached to this business\'s documents and parties as one ZIP, with an index.csv of what each file belongs to</string>
+    <string name="csv_export_attachments_supporting">Every file attached to this business's documents and parties as one ZIP, with an index.csv of what each file belongs to</string>
     <string name="csv_collecting_attachments">Collecting attachments</string>
     <string name="csv_no_attachments_in">No attachments in %1$s</string>
     <string name="csv_writing_zip">Writing ZIP</string>
@@ -43,6 +43,7 @@
 
     <!-- Backup and restore -->
     <string name="bak_something_went_wrong">Something went wrong</string>
+    <string name="bak_damaged_file">This file is damaged or is not an OpenBill backup.</string>
     <string name="bak_backup_and_restore">Backup and restore</string>
     <string name="bak_create_backup">Create backup</string>
     <string name="bak_create_backup_supporting">Save all businesses, invoices and logos to a single file</string>
@@ -60,10 +61,10 @@
     <string name="bak_restore_confirm_title">Restore this backup?</string>
     <string name="bak_none">none</string>
     <string name="bak_summary_business">Business: %1$s</string>
-    <string name="bak_summary_created">Created: %1$s UTC (OpenBill %2$s)</string>
+    <string name="bak_summary_created">Created: %1$s (OpenBill %2$s)</string>
     <string name="bak_summary_counts">Invoices and vouchers: %1$d, parties: %2$d, items: %3$d</string>
     <string name="bak_summary_warning">All data on this device will be replaced. A safety copy of the current data is kept. OpenBill restarts afterwards.</string>
-    <string name="bak_summary_synced_warning">This device is synced with a server. A backup cannot be merged with the server\'s copy, so this device is disconnected from the server first and changes it has not sent yet are not sent. Afterwards it works on its own; connecting again later replaces the restored data with the server\'s (a safety copy is kept).</string>
+    <string name="bak_summary_synced_warning">This device is synced with a server. A backup cannot be merged with the server's copy, so this device is disconnected from the server first and changes it has not sent yet are not sent. Afterwards it works on its own; connecting again later replaces the restored data with the server's (a safety copy is kept).</string>
     <string name="bak_disconnect_and_replace_data">Disconnect and replace data</string>
     <string name="bak_replace_data">Replace data</string>
     <string name="bak_delete_this_business">Delete this business</string>
@@ -75,4 +76,8 @@
     <string name="bak_backup_cancelled_nothing_deleted">Backup cancelled; nothing was deleted</string>
     <string name="bak_nothing_deleted_error">Nothing was deleted: %1$s</string>
     <string name="bak_back_up_and_delete">Back up and delete</string>
+    <string name="bak_restore_failed_title">Restore failed</string>
+    <string name="bak_restore_failed_message">The backup was not restored and your data was left as it was: %1$s</string>
+    <string name="bak_recovery_failed_title">OpenBill could not put your data back</string>
+    <string name="bak_recovery_failed_message">Restoring a backup was interrupted, and the data from before it could not be moved back: %2$s. Your data is still in %1$s. Do not delete that folder. Close OpenBill and start it again to retry.</string>
 </resources>

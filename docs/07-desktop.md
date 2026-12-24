@@ -31,6 +31,14 @@ and portable tar.gz, with `SHA256SUMS`. AppImage is configured in the build but 
 published, and desktop artifacts are not yet signed (no Authenticode, no GPG signatures), so
 the signing part of D5 is still open.
 
+Not built yet (checked 2026-12-23), although this document describes them: the menu bar and
+context menus; a second launch that focuses the open window (today it prints a message and
+exits); DPAPI and libsecret secret storage (the sync token is a private plain-text file); a
+chosen printer for silent print (always the default printer); OS notifications after single
+exports and backups, and a show-in-folder action on the notification (the folder opens by itself
+after a save); searching records in the command palette (it lists commands and screens only); and
+the per-machine MSI option. The MSI is per-user only.
+
 ### Competitive baseline
 
 The competing product's Windows app (studied 2026-10-22) is a thin Electron shell around its
@@ -146,7 +154,7 @@ the environment because the mount is read-only.
 Network shares, roaming profiles, and cloud-synced live databases are unsupported. Each OS
 user has an independent database; firm-level multi-user access is post-1.0 sync. Backups
 follow [03-architecture.md](03-architecture.md); restore validates manifest, checksums,
-schema, and space, and keeps a safety copy until confirmed.
+schema, and space, and keeps a safety copy that the app never deletes.
 
 ## 6. Printing and PDF
 

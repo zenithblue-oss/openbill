@@ -95,7 +95,7 @@ object Reports {
     /** Sales (with credit notes negative) or purchases (with debit notes negative). */
     fun register(data: ReportData, sales: Boolean): ReportTable {
         val r = Register(data, sales)
-        return ReportTable(r.title, r.columns, data.posted.filter { it.type in r.types }.map(r::row), r.totals())
+        return ReportTable(r.title, r.columns, data.posted.filter { it.type in r.types }.map { r.row(it) }, r.totals())
     }
 
     /** Register rows one voucher at a time, so a streamed register ([writeRegisterCsv]) and [register] print the same. */
@@ -110,8 +110,8 @@ object Reports {
         private var roundOff = Money.ZERO
         private var total = Money.ZERO
 
-        /** Row of [v]; adds it to the totals. */
-        fun row(v: Voucher): List<String> {
+        /** Row of [v]; adds it to the totals. A streamed register passes the slice [v] came from as [data]. */
+        fun row(v: Voucher, data: ReportData = this.data): List<String> {
             val a = amounts(v, data)
             val sign = if (v.type.isReturn()) -1 else 1
             sum += a
@@ -233,7 +233,7 @@ object Reports {
         val byParty = data.partyMovements.groupBy { it.partyId }
         val rows = data.parties.mapNotNull { p ->
             val ageing = data.partyAgeing?.let { PartyAgeing.fromSums(p.signedOpening, it[p.id] ?: AgeingSums()) }
-                ?: PartyAgeing.of(p.signedOpening, byParty[p.id].orEmpty(), data.to)
+                ?: PartyAgeing.of(p.signedOpening, byParty[p.id].orEmpty(), data.to, data.ageOn)
             if (ageing.total == Money.ZERO) null else p to ageing
         }.sortedBy { it.first.name.lowercase() }
         fun pos(m: Money) = if (m > Money.ZERO) m else Money.ZERO
@@ -241,7 +241,7 @@ object Reports {
         val total = rows.fold(app.openbill.core.domain.service.AgeingBuckets()) { t, (_, a) -> t + a }
         // Past the party's credit terms; only parties with terms have a figure.
         val overdue = rows.associate { (p, _) ->
-            p.id to p.creditDays?.let { d -> PartyAgeing.overdue(p.signedOpening, byParty[p.id].orEmpty(), data.to, d, data.today ?: data.to) }
+            p.id to p.creditDays?.let { d -> PartyAgeing.overdue(p.signedOpening, byParty[p.id].orEmpty(), data.to, d, data.ageOn) }
         }
         return ReportTable(
             "Party-wise outstanding",
@@ -265,7 +265,7 @@ object Reports {
             notes = listOf(
                 "As of ${data.to}; ageing buckets are signed (negative = payable or advance).",
                 "Overdue is the receivable still open (oldest settled first) from sales older than the party's credit days; blank for parties without terms.",
-            ) + listOfNotNull(data.today?.takeIf { it < data.to }?.let { "Overdue is measured as of today ($it), before the period ends." }),
+            ) + listOfNotNull(data.today?.takeIf { it < data.to }?.let { "Ageing and overdue are measured as of today ($it), before the period ends." }),
         )
     }
 
@@ -301,9 +301,11 @@ object Reports {
     fun stockSummary(data: ReportData): ReportTable {
         val byItem = data.stock.groupBy { it.itemId }
         var totalValue = Money.ZERO
-        val rows = data.items.filter { it.trackInventory && !it.isService }.sortedBy { it.name.lowercase() }.map { item ->
+        val rows = data.items.filter { it.trackInventory && !it.isService }.sortedBy { it.name.lowercase() }.mapNotNull { item ->
             val t = data.stockTotals?.let { it[item.id] ?: StockValuation.periodTotals(emptyList(), data.from, data.to) }
                 ?: StockValuation.periodTotals(byItem[item.id].orEmpty(), data.from, data.to)
+            // A deleted item is listed only while it had stock or moved.
+            if (item.deletedAt != null && listOf(t.opening, t.inward, t.outward).all { it.scaledUnits == 0L }) return@mapNotNull null
             val opening = t.opening
             val inward = t.inward
             val outward = t.outward
@@ -323,7 +325,7 @@ object Reports {
     /** Items at or below their low-stock level as of the period end, shortest first (same rule as the dashboard card). */
     fun lowStock(data: ReportData): ReportTable {
         val byItem = data.stock.filter { it.date <= data.to }.groupBy { it.itemId }
-        val rows = data.items.filter { it.trackInventory && !it.isService && it.lowStockLevel != null }.mapNotNull { item ->
+        val rows = data.items.filter { it.deletedAt == null && it.trackInventory && !it.isService && it.lowStockLevel != null }.mapNotNull { item ->
             val level = item.lowStockLevel!!
             val onHand = data.stockTotals?.let { it[item.id]?.closing?.quantity ?: Quantity.of(0) }
                 ?: Quantity.ofScaledUnits(byItem[item.id].orEmpty().sumOf { it.quantity.scaledUnits })

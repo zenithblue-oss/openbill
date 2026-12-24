@@ -87,6 +87,11 @@ class ServerTest {
         assertEquals(ServerConfig.TlsMode.SELF_SIGNED, config.tls)
         config.validate()
 
+        // Devices send 500 changes at a time: a lower limit from an older setup is raised, not obeyed.
+        assertEquals(500, ServerConfig.load(env + ("OPENBILL_LIMITS_MAX_PUSH_OPS" to "100")).maxPushOps)
+        assertEquals(2000, ServerConfig.load(env + ("OPENBILL_LIMITS_MAX_PUSH_OPS" to "2000")).maxPushOps)
+        assertFailsWith<IllegalArgumentException> { config.copy(maxPushOps = 499).validate() }
+
         val plain = ServerConfig.load(env - "OPENBILL_TLS_MODE")
         assertTrue(assertFailsWith<IllegalArgumentException> { plain.validate() }.message!!.contains("Refusing plain HTTP"))
         plain.copy(allowInsecureHttp = true).validate()

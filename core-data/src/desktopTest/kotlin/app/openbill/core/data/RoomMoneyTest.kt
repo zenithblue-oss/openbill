@@ -130,7 +130,7 @@ class RoomMoneyTest {
         assertEquals(Money.ZERO, payments.invoiceOutstanding("s2"))
         val balances = ledger.observeAccountBalances("firm-1").first()
         assertEquals(Money.of(9_000), balances[cash.id])
-        assertEquals(Money.of(6_000), balances["disc"])
+        assertEquals(Money.of(6_000), balances[discount.id])
         assertEquals(Money.of(12_345), ledger.partyBalance("firm-1", "party-1", LocalDate(2026, 5, 31)).net, "only the opening balance is left")
 
         // A negative discount is only for an exchange difference.
@@ -184,12 +184,12 @@ class RoomMoneyTest {
         assertEquals(Money.ZERO, payments.invoiceOutstanding("usd2"))
         val entries = ledger.journalEntriesForVoucher("r2").associate { it.accountId to (it.debit to it.credit) }
         assertEquals(Money.of(10_400) to Money.ZERO, entries[cash.id])
-        assertEquals(Money.ZERO to Money.of(400), entries["fx"])
+        assertEquals(Money.ZERO to Money.of(400), entries[fx.id])
 
         val balances = ledger.observeAccountBalances("firm-1").first()
         assertEquals(Money.of(9_700 + 10_400), balances[cash.id])
         // Income account balance is credit-positive or debit-positive per the ledger; either way net 100 gain.
-        assertEquals(Money.of(100), balances["fx"]?.let { if (it < Money.ZERO) -it else it })
+        assertEquals(Money.of(100), balances[fx.id]?.let { if (it < Money.ZERO) -it else it })
         assertEquals(Money.of(12_345 + 10_000), ledger.partyBalance("firm-1", "party-1", LocalDate(2026, 5, 31)).net, "only the opening and the rupee invoice remain")
 
         // Rupee invoices, no difference and differences above 10% are refused.

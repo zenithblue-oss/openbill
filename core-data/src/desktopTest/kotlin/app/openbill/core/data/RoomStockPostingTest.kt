@@ -84,6 +84,28 @@ class RoomStockPostingTest {
 
         assertEquals(Quantity.of(5), balance())
         assertEquals(Quantity.of(5), movements(draft.id).single().quantity)
+
+        // Recorded quantities would lose their meaning, so unit and tracking are fixed from here on.
+        listOf(testItem().copy(unitId = "unit-2"), testItem().copy(trackBatch = true), testItem().copy(trackSerial = true)).forEach {
+            assertIs<IllegalArgumentException>(runCatching { catalog.saveItem(it) }.exceptionOrNull())
+        }
+        catalog.saveItem(testItem(name = "Renamed"))
+        assertEquals("Renamed", catalog.findItem(ITEM_ID)?.name)
+    }
+
+    @Test
+    fun purchaseIsAcceptedWhileStockStaysNegativeAndSalesAreNot(): Unit = runBlocking {
+        seedMasterData(negativeStockAllowed = true)
+        repository.saveDraft(voucher(VoucherType.SALE, id = "s1", line = testLine(id = "s1l", itemId = ITEM_ID, quantity = Quantity.of(10))))
+        repository.post("s1", POSTED_AT)
+        firms.saveSettings(testSettings(negativeStockAllowed = false))
+
+        repository.saveDraft(voucher(VoucherType.PURCHASE, id = "p1", line = testLine(id = "p1l", itemId = ITEM_ID, quantity = Quantity.of(5))))
+        repository.post("p1", POSTED_AT)
+        assertEquals(Quantity.of(5) * -1L, balance())
+
+        repository.saveDraft(voucher(VoucherType.SALE, id = "s2", line = testLine(id = "s2l", itemId = ITEM_ID, quantity = Quantity.of(1))))
+        assertIs<IllegalArgumentException>(runCatching { repository.post("s2", POSTED_AT) }.exceptionOrNull())
     }
 
     @Test
@@ -99,6 +121,18 @@ class RoomStockPostingTest {
 
         assertEquals(Quantity.of(3), balance())
         assertEquals(Quantity.of(3), movements(draft.id).single().quantity)
+    }
+
+    @Test
+    fun aReturnWhoseGoodsWereSoldAgainSaysWhyItCannotBeCancelled(): Unit = runBlocking {
+        seedMasterData()
+        repository.saveDraft(voucher(VoucherType.CREDIT_NOTE, id = "cn", line = testLine(id = "cnl", itemId = ITEM_ID, quantity = Quantity.of(3))))
+        repository.post("cn", POSTED_AT)
+        repository.saveDraft(voucher(VoucherType.SALE, id = "s1", line = testLine(id = "s1l", itemId = ITEM_ID, quantity = Quantity.of(3))))
+        repository.post("s1", POSTED_AT)
+        val refused = runCatching { repository.cancel("cn", "wrong", POSTED_AT) }.exceptionOrNull()
+        assertIs<IllegalArgumentException>(refused)
+        assertEquals(true, refused.message?.startsWith("The goods of this return are no longer in stock"), refused.message)
     }
 
     @Test
@@ -181,7 +215,7 @@ class RoomStockPostingTest {
         assertEquals(original.godownId, reversal.godownId)
         assertEquals(original.voucherLineId, reversal.voucherLineId)
         assertEquals(
-            cancellationAt.toLocalDateTime(TimeZone.UTC).date,
+            cancellationAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
             reversal.date,
         )
         assertEquals(Quantity.of(0), original.quantity + reversal.quantity)
@@ -326,6 +360,11 @@ class RoomStockPostingTest {
 
         repository.cancel(sale.id, "Customer request", POSTED_AT)
         assertEquals(SerialStatus.IN_STOCK, statuses()["IMEI1"])
+
+        // Serial tracking switched off by mistake can come back: every entry has its serials.
+        catalog.saveItem(testItem())
+        catalog.saveItem(testItem().copy(trackSerial = true))
+        assertEquals(true, catalog.findItem(ITEM_ID)?.trackSerial)
     }
 
     @Test
@@ -374,6 +413,45 @@ class RoomStockPostingTest {
         assertEquals(2, stock.observeBatches(ITEM_ID).first().size)
         // Purchase cost carries into the movement for valuation.
         assertTrue(movements(purchase.id).single().unitCost != null)
+
+        // Tracking switched off by mistake can come back: every entry has its batch.
+        catalog.saveItem(testItem())
+        catalog.saveItem(testItem().copy(trackBatch = true))
+
+        // The next purchase of the batch corrects a wrong expiry; a sale or a sales return does not.
+        listOf(
+            VoucherType.PURCHASE to LocalDate(2027, 2, 28),
+            VoucherType.SALE to LocalDate(2030, 1, 1),
+            VoucherType.CREDIT_NOTE to LocalDate(2030, 1, 1),
+        ).forEach { (type, expiry) ->
+            val id = "fix-${type.name}"
+            repository.saveDraft(
+                voucher(
+                    type,
+                    id = id,
+                    line = testLine(id = "$id-l", itemId = ITEM_ID, quantity = Quantity.of(1)).copy(batchNumber = "B1", expiryDate = expiry),
+                ),
+            )
+            repository.post(id, POSTED_AT)
+            assertEquals(LocalDate(2027, 2, 28), stock.observeBatches(ITEM_ID).first().single { it.id == batch.id }.expiryDate)
+        }
+        // So does an adjustment that adds stock.
+        repository.saveDraft(
+            voucher(
+                VoucherType.STOCK_ADJUSTMENT,
+                id = "adj",
+                line = testLine(id = "adj-l", itemId = ITEM_ID, quantity = Quantity.of(1), stockDirection = StockDirection.INWARD)
+                    .copy(batchNumber = "B1", expiryDate = LocalDate(2027, 3, 31)),
+            ),
+        )
+        repository.post("adj", POSTED_AT)
+        assertEquals(LocalDate(2027, 3, 31), stock.observeBatches(ITEM_ID).first().single { it.id == batch.id }.expiryDate)
+
+        // Stock moved without a batch while tracking was off: now it stays off.
+        catalog.saveItem(testItem())
+        repository.saveDraft(voucher(VoucherType.PURCHASE, id = "loose", line = testLine(id = "loose-l", itemId = ITEM_ID, quantity = Quantity.of(1))))
+        repository.post("loose", POSTED_AT)
+        assertIs<IllegalArgumentException>(runCatching { catalog.saveItem(testItem().copy(trackBatch = true)) }.exceptionOrNull())
     }
 
     private suspend fun seedMasterData(

@@ -1,7 +1,9 @@
 # OpenBill Server
 
 OpenBill Server is an optional, self-hosted service that adds multi-device sync, multi-user
-access, and an HTTP API to the OpenBill apps. It is a design for post-1.0 work. Scope and
+access, and an HTTP API to the OpenBill apps. Milestones S0 and S1 are built (section 17);
+the rest of this document is the design for later work, and parts of S0-S1 that differ from
+the design are marked "not built yet". Scope and
 milestones follow [ROADMAP.md](../ROADMAP.md); modules follow
 [03-architecture.md](03-architecture.md). The command-line client is specified in
 [11-cli.md](11-cli.md).
@@ -64,7 +66,7 @@ collaboration point that the business can host on its own hardware or not use at
 | TLS | Built-in TLS with a user-supplied certificate, or plain HTTP bound to localhost behind a reverse proxy |
 | LAN mode | Self-signed certificate; the pairing QR carries its fingerprint for pinning |
 | Service management | Example systemd unit and Compose file; Windows service wrapper is best effort |
-| Upgrades | Schema migrations run at start after an automatic pre-migration backup; downgrade refused |
+| Upgrades | Schema migrations run when a workspace is first opened; downgrade refused. The automatic pre-migration backup is not built yet: run `openbill-server backup now` before an upgrade |
 
 The server refuses to start on a non-localhost HTTP listener unless an explicit
 `allow_insecure_http` flag is set, and logs a warning on every start when it is.
@@ -185,7 +187,7 @@ Decisions on the S0a open issues:
 | --- | --- |
 | (a) Derived rows and counters | Journal entries, stock movements and allocations are synced as written (they are the posting's facts, validated on the server). Caches each replica can recompute stay out of ops: `vouchers.fulfilment` is a private column, recomputed after every apply, and an update that changes no synced column records nothing. Number counters (`voucher_number_sequences`) are device-local: every device numbers in its own series (section 6.5). |
 | (b) Drafts and held bills | Device-local until S2. Trigger conditions skip draft vouchers, their lines, charges, portions, payment details, and audit events about drafts (and the draft lifecycle events themselves). Posting touches the children, so the post group carries the complete document. |
-| (c) System and natural-key rows | Deterministic ids: `Ulid.derived(parts)` (FNV-1a of the natural key, timestamp 0) for system accounts (firm + code), batches (item + godown + number), serials, party prices, allocations (payment + invoice), next financial years and the POS cash-sale party. Two offline devices create the same row id, so the second insert is an upsert of the same row. |
+| (c) System and natural-key rows | Deterministic ids: `Ulid.derived(parts)` (FNV-1a of the natural key, timestamp 0) for system accounts (firm + code), batches (item + godown + number), serials, party prices, allocations (payment + invoice), financial years, default units, the discount and exchange accounts, recurring invoices (schedule + date) and the POS cash-sale party. Two offline devices create the same row id, so the second insert is an upsert of the same row. Where ids still differ, the row the server accepted first keeps its key (`SyncRows.giveWay` on the server, `makeRoom` on a device): a second account, godown or unit of one name keeps its id and becomes `Name (last 4 of its id)`; a second financial year with the same start date is merged into the first and its vouchers move to it. A recurring invoice posted on two devices keeps the copy the server got first; the other is refused and corrected, so its number leaves a gap in that device's series. If that device cancelled its copy before syncing, the cancel is refused too: the invoice stays posted under the other device's number and has to be cancelled again after syncing. |
 | (d) File paths | Ops carry `blob:sha256:<hex>` content references for `logoPath`, `signaturePath` and `storagePath` (`BlobRefs`, `FileBlobRefs` content store); a device maps a reference back to its own path when it holds the blob, else keeps the reference. Blob transfer is S1. |
 | (e) Copied data folder | The server keeps (device id, device seq) to op id; a push reusing a pair with another op id is refused (`SyncRefusedException`). The client records the refusal and stops syncing until it is paired again. Backup restore already gives a restored database a new device id (6.2.1). |
 | (f) Startup seeding | Triggers are dropped before the owner and settings are seeded on open and recreated afterwards, so seeding is never recorded. Any write outside the transaction runner is recorded with action `unattributed`. |
@@ -260,7 +262,7 @@ uses. How to run it: [server-setup.md](server-setup.md).
 - **Audit** (section 10): setup, admin creation, sign-in and failures, sign-out, workspace
   creation and seeding go to a hash-chained table; `openbill-server audit verify` checks it.
 - **Limits** (section 11): 5 failed sign-ins per minute per account and per address lock it
-  for 1, 2, 4 ... 64 minutes (429 with `Retry-After`); 500 ops and 10 MB per push, 64 KB for
+  for 1, 2, 4 ... 64 minutes (429 with `Retry-After`); 500 ops (or one larger group) and 10 MB per push, 64 KB for
   JSON forms, 512 MB per seed upload; all configurable.
 - **Seeding**: `POST /sync/workspaces/{w}/seed` takes the first device's database (integrity
   and schema checked, device-local tables cleared) once. Snapshot download answers 501 until
@@ -333,6 +335,11 @@ Posted vouchers carry snapshots of party, item, and tax data, so master edits an
 conflicts never change a posted document. This matches the immutability rules in
 [03-architecture.md](03-architecture.md#voucher-lifecycle).
 
+Not built yet: review tasks, suspended allocations, field-level merge, conflict records and
+conflicted-copy drafts. As built, the last write in server order wins for a whole row, drafts
+stay on their device, and the server refuses a voucher that was changed elsewhere first, that
+does not balance, or that would over-allocate. The device then lists the refused change.
+
 Review tasks are synced records visible in the app and the API. Resolving one emits a normal
 operation (for example, a correcting credit note or a master edit), never a silent rewrite.
 
@@ -355,6 +362,19 @@ coordinate a single counter, so:
 - The 1.0 schema therefore scopes numbering by a series identifier, not only by firm,
   document type, and financial year, so per-device series need no migration of posted
   documents.
+- **Recurring invoices: one device makes them.** With sync on, only the chosen device runs the
+  automatic creation (drafts and automatic posting); a standalone install is not affected. The
+  device that uploads the books is chosen then. Workspaces from before this rule have no
+  choice: there it is the device with series `A`, normally the first one connected, because the
+  server gives a series to one device only. Settings > Sync server moves the role to the current
+  device and says when no device has it. The choice is an audit event
+  (`recurring.device_chosen`); the latest one counts on every device, and only once the server
+  has accepted it. The chosen device creates invoices only after a sync that has just succeeded,
+  so it knows if the role has moved; while the server cannot be reached it waits, and makes the
+  missed ones later. A device disconnected with its changes kept makes none.
+  `openbill recurring run` is a creation by hand and is not limited, so schedule it on the
+  chosen device only. **Update every device:** version 1.1.0 does not know this rule and still
+  creates invoices on each device (6.2.2 c says how the copies are settled).
 
 ### 6.6 Bootstrap and unpairing
 
@@ -377,7 +397,8 @@ kept only in the safety copy.
 Background sync (S1b): at app start, shortly after a local write (debounced), and about once
 a minute while the app is open; it never runs in a foreground service and never blocks the UI.
 Failures back off and show in Settings > Sync server; an op the server refuses is listed with
-its reason and pauses automatic sync until the owner has seen it. Android can skip metered
+its reason, and automatic sync goes on (the planned pause until the owner has seen it is not
+built yet). Android can skip metered
 networks ("Wait for Wi-Fi").
 
 As built (S1c):
@@ -425,6 +446,11 @@ As built (S1c):
 
 ### 6.7 Server-side validation
 
+Not built yet: re-running `core-domain` validation, recomputing totals, and rejecting ops with
+an unknown schema version. As built, the server checks that posted vouchers are not altered,
+that journals balance and that allocations fit, and it compares schema versions only when a
+device pairs. The design:
+
 On apply, the server re-runs the same `core-domain` validation the device ran, including a
 `core-tax` recomputation of posted totals. A mismatch caused by tax-engine version skew does
 not reject the voucher (it is already a legal document); it records a review task with both
@@ -451,9 +477,9 @@ Per-workspace opt-in, chosen at workspace creation.
 
 | Identity | Credential | Lifetime |
 | --- | --- | --- |
-| User | Username and password (Argon2id); optional TOTP | Until disabled |
+| User | Username and password (PBKDF2, section 4); optional TOTP (not built yet) | Until disabled |
 | Web session | Opaque session cookie, `HttpOnly`, `Secure`, `SameSite=Strict` | Idle and absolute timeouts |
-| Device | Device key pair plus refresh token bound to the device | Until revoked |
+| Device | Refresh token bound to the device; device key pair not built yet | Until revoked |
 | Access token | Opaque, short-lived bearer token issued from a refresh token | Minutes |
 | API token | Opaque, scoped (workspace, firms, role ceiling, read/write), optional expiry | Until expiry or revocation |
 
@@ -489,11 +515,14 @@ for every token of an account). Pairing endpoints are throttled per address (dou
 does not reset them; a per-account lock is short on purpose so a stranger cannot lock the
 owner out for long.
 
-Revoking a device invalidates its tokens immediately. Ops it pushes afterwards are
-quarantined for owner review, not applied and not discarded, because they may be legitimate
-offline sales.
+Revoking a device invalidates its tokens immediately. As built, the server answers its later
+pushes with 401, and the unsent changes stay on that device. Not built yet: quarantine, where
+ops it pushes afterwards are held for owner review, not applied and not discarded, because they
+may be legitimate offline sales.
 
 ### 7.3 Roles
+
+Not built yet on the server (S2). The apps check local roles on each device.
 
 Roles follow the draft in [01-feature-inventory.md](01-feature-inventory.md#10-collaboration-and-access).
 They are checked in `core-domain` use cases on the device and again on the server when ops
@@ -518,6 +547,9 @@ A role check uses the role the user held when the server applies the op. An op a
 offline before a role downgrade is quarantined for review rather than rejected.
 
 ## 8. HTTP API
+
+Built so far: setup, auth, pairing, devices, workspaces, sync, blobs, workspace export, version
+and health. Every other endpoint and convention below is planned (S3).
 
 ### 8.1 Conventions
 
@@ -648,7 +680,7 @@ Two layers, both append-only:
 | Server audit events | Logins and failures, pairing, device revocation, token creation and use, role changes, admin actions, backup and restore, integration calls, quarantined ops |
 
 - Server audit rows form a hash chain (each row stores the hash of the previous row) so
-  truncation or edits are detectable. `openbill-server admin audit verify` checks it.
+  truncation or edits are detectable. `openbill-server audit verify` checks it.
 - Audit events never contain passwords, tokens, or full integration payloads.
 - Owners and CA seats can export audit events as CSV or JSON.
 
@@ -658,7 +690,7 @@ Two layers, both append-only:
 | --- | --- |
 | Login and pairing redemption | 5 attempts per minute per account and per IP; exponential lockout |
 | API token requests | 600 requests per minute per token; burst 100 |
-| Sync push | 500 ops per batch; 10 MB per request |
+| Sync push | 500 ops per batch, or one larger group; 10 MB per request |
 | Attachments | 25 MB per file; per-workspace quota configurable |
 | Report and export jobs | 2 concurrent per workspace |
 
@@ -669,8 +701,8 @@ may relax them.
 
 - Structured JSON logs to stdout or a rotating file. Logs carry request IDs, workspace IDs,
   and timings, never invoice contents, party names, phone numbers, GSTINs, or tokens.
-- `GET /health/live` and `/health/ready` for process supervisors and containers.
-- Optional Prometheus-format `/metrics`, disabled by default and bindable to localhost.
+- `GET /healthz` and `/readyz` for process supervisors and containers.
+- Not built yet (S4): optional Prometheus-format `/metrics`, disabled by default and bindable to localhost.
 - Optional OpenTelemetry export to a collector the operator runs. No default endpoint.
 - No crash reporting, usage analytics, or update pings. An update check, if added, is a
   manual admin command.
@@ -679,11 +711,11 @@ may relax them.
 
 | Threat | Controls |
 | --- | --- |
-| Stolen or lost device | Per-device revocation; short-lived access tokens; quarantine of later ops |
-| Malicious or buggy device | Server re-validation of every op; role checks at apply; groups applied atomically; audit trail; review tasks |
+| Stolen or lost device | Per-device revocation; short-lived access tokens; quarantine of later ops (not built yet) |
+| Malicious or buggy device | Structural checks of every op; groups applied atomically; audit trail. Not built yet: full re-validation, role checks at apply, review tasks |
 | Compromised server or host | E2EE option; devices keep full copies; hash-chained audit; minimal secrets on server |
 | Network attacker | TLS required; certificate pinning from the pairing QR; no cleartext except explicit localhost |
-| Credential stuffing and brute force | Argon2id; rate limits; lockout; optional TOTP |
+| Credential stuffing and brute force | PBKDF2; rate limits; lockout; optional TOTP (not built yet) |
 | Token leakage | Hashed storage; type-prefixed tokens for secret scanning; scopes and expiry; never logged |
 | Cross-workspace data access | Separate database file or schema per workspace; authorization tests per endpoint |
 | Malicious backup or snapshot upload | Manifest, checksum, schema, and size validation; restore into a temporary copy first |
@@ -746,7 +778,7 @@ A thin web client is a later milestone, not part of the first server releases.
 | --- | --- | --- |
 | S0 | Done. Sync protocol spec, `core-sync` with outbox and in-memory server, simulation suite green. S0a: local operation log, device identity, schema 19 (section 6.2.1). S0b: engine, server validation, per-device series, schema 20 (section 6.2.2) | 1.0 |
 | S1 | Single-user multi-device sync: Ktor server, SQLite, local accounts, QR pairing, push/pull, snapshots, per-device series, scheduled backups. S1a done: server process, SQLite op log per workspace, accounts and tokens, HTTP sync and seeding, TLS (files or self-signed), JAR, runtime tarball, image, Compose, systemd, install script (section 6.2.3). S1b done: one-time pairing codes, QR, link and manual pairing, device-bound rotating refresh tokens, certificate pinning, device list and revoke, persistent throttling, admin CLI (`pair`, `device`, `token`), Settings > Sync server in the apps, background sync, join by snapshot, disconnect. S1c done: reconnect to the same workspace resumes the series and sends kept changes, picture sync by content hash with size limits, restore and delete guarded while synced, refresh-token reuse detection with audit and a signed-out state in the app, daily sweep of expired rows. S1d done: scheduled, verified, optionally encrypted server backups with retention and audit entries, offline restore that keeps the old files and starts a new epoch (devices re-send, or are told plainly), standalone export (admin CLI and owner download in the app), picture sweep with a grace period (section 9.1); voucher attachment sync skipped. Next: S2 (drafts, field-level merge, op signing) | S0 |
-| S2 | Multi-user: memberships, roles, CA seat, device management, review tasks, hash-chained audit | S1 |
+| S2 | Multi-user: roles per membership, CA seat, review tasks, quarantine (memberships, the device list and the hash-chained audit came with S1) | S1 |
 | S3 | REST API v1 with OpenAPI, API tokens, CLI remote mode ([11-cli.md](11-cli.md)) | S2 |
 | S4 | PostgreSQL adapter, E2EE workspaces, metrics and OpenTelemetry, OCI image | S3 |
 | S5 | Integration plugins: SMTP, e-invoice, e-way bill, messaging, off-site backup targets | S3 |

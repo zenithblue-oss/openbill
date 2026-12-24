@@ -138,6 +138,7 @@ data class OutstandingInvoice(
     val partyId: String,
     val type: VoucherType,
     val total: Money,
+    /** Settled by posted payments and by posted returns of the invoice. */
     val allocated: Money,
 ) {
     init {

@@ -1,5 +1,7 @@
 package app.openbill.ui
 
+import app.openbill.ui.more.withoutSaved
+import app.openbill.core.domain.csv.CsvImport
 import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.PartyType
 import app.openbill.core.domain.model.Voucher
@@ -137,5 +139,17 @@ class FormsTest {
         assertEquals("Two Crore Rupees Only", AmountInWords.rupees(Money.parse("20000000")))
         assertEquals(LocalDate(2026, 4, 1), Parse.date("01-04-2026"))
         assertEquals(Rate.ofBasisPoints(1250), Parse.percent("12.5"))
+    }
+
+    @Test
+    fun partiesAlreadySavedAreSkippedOnASecondImport() {
+        val at = kotlin.time.Instant.fromEpochMilliseconds(0)
+        fun party(id: String, name: String, phone: String? = null) =
+            Party(id = id, firmId = "f", name = name, type = PartyType.BOTH, phone = phone, createdAt = at, updatedAt = at)
+        val rows = listOf(party("1", "Renamed", "+91 98765 43210"), party("2", " asha stores "), party("3", "Asha Stores", "9000000001"))
+        val result = CsvImport(rows, emptyList()).withoutSaved(listOf(party("a", "Ravi", "9876543210"), party("b", "Asha Stores")))
+        assertEquals(listOf("3"), result.valid.map { it.id })
+        assertEquals(2, result.skipped)
+        assertEquals(3, result.rows)
     }
 }

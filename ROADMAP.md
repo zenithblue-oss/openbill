@@ -28,6 +28,10 @@ listed in those phases is P0 and required for 1.0. P1 work follows 1.0, and P2 w
 or optional. Phases 7, 8, and 9 are post-1.0. README.md, docs/01-feature-inventory.md, and
 docs/04-implementation-plan.md defer to this section.
 
+Status (code review, 2026-12-23): 98 of the 136 P0 rows are done, 35 are partial and 3 are not
+started. Version 1.0 shipped without them. The phase lists below are the scope, not the status;
+docs/01 has the status of each row.
+
 Surfaces in 1.0: Android, Windows, Linux, and the `openbill` CLI in direct (local) mode,
 limited to milestones C0-C3 ([docs/11-cli.md](docs/11-cli.md)). The OpenBill Server, sync,
 and CLI remote mode are post-1.0 ([docs/10-server.md](docs/10-server.md)).
@@ -254,8 +258,8 @@ Exit criteria:
 
 Status at 1.0.1: the signed Android APK/AAB, Windows EXE/MSI/portable ZIP, and Linux
 DEB/tar.gz ship on GitHub Releases with `SHA256SUMS`. Still pending: code signing for the
-Windows and Linux artifacts. After 1.0.1 the CLI finished C0-C3, including `db info`,
-`backup inspect`, `search` and `invoice restore`. It also gained the app's newer features:
+Windows and Linux artifacts. After 1.0.1 the CLI gained `db info`, `backup inspect`, `search`
+and `invoice restore`; some C1-C3 commands are still missing (docs/11, section 3). It also gained the app's newer features:
 
 - orders and recurring schedules
 - held bills
@@ -300,8 +304,8 @@ Scope:
   inbox with per-category preferences, openbill:// deep links, SMS and email sharing with the
   amount, due date and a UPI payment link, Hindi invoice labels with embedded Noto Sans
   Devanagari, label-printer roll stock, attachment ZIP export, offline help, contact support,
-  diagnostics export, and a modules screen. Still open: app UI translation (strings are not
-  externalized yet).
+  diagnostics export, and a modules screen. Still open: app UI translation (strings are moving
+  to resources; no translation ships yet).
 - e-invoice and e-way bill integration using the user's own credentials, behind a
   provider interface.
 - WhatsApp/SMS deep-link sharing (done) and bring-your-own provider integration.
@@ -389,17 +393,18 @@ Exit criteria:
 
 Maps each feature group to the competitor plan tier that gates it (tier names are generic
 here), the OpenBill phase, and the surfaces: A = Android, W = Windows, L = Linux,
-S = self-hosted server, C = CLI. In OpenBill every row is free.
+S = self-hosted server, C = CLI. In OpenBill every row is free. The work left, row by row, is in
+[docs/15-parity-remaining.md](docs/15-parity-remaining.md).
 
 | Feature group | Competitor plan that gates it | OpenBill phase | Surfaces | Status |
 | --- | --- | --- | --- | --- |
-| Core invoicing, parties, items, payments, reports, GSTR-1, backup | Free tier (limited) and paid tiers | Phases 1-6 (1.0) | A W L C | Done (split tender, voucher attachments, daily backups, HSN/SAC search, business switcher; app lock with PIN backoff and idle relock, encrypted backups, business erasure with files; shipping addresses with ship-to GSTIN, party notes and attachments; low-stock report) |
-| Multi-godown, batch and serial, barcode labels, low-stock alerts | Paid tiers | Phases 4 and 6 (1.0) | A W L C | Done (FEFO batch picker on sale lines; alternate units with conversion; batch or serial per item, not both) |
+| Core invoicing, parties, items, payments, reports, GSTR-1, backup | Free tier (limited) and paid tiers | Phases 1-6 (1.0) | A W L C | Mostly done; open P0 rows are listed in docs/01 (for example invoice-level discount, exempt and non-GST lines, MRP and wholesale prices, bank statement import, secure storage). Built (split tender, voucher attachments, daily backups, HSN/SAC search, business switcher; app lock with PIN backoff and idle relock, encrypted backups, business erasure with files; shipping addresses with ship-to GSTIN, party notes and attachments; low-stock report) |
+| Multi-godown, batch and serial, barcode labels, low-stock alerts | Paid tiers | Phases 4 and 6 (1.0) | A W L C | Mostly done; no QR labels, no global low-stock threshold, no OS notification (FEFO batch picker on sale lines; alternate units with conversion; batch or serial per item, not both) |
 | Windows and Linux desktop app | Top paid tier | Phase 3 (1.0) | W L | Stable; EXE, MSI, portable ZIP, DEB, and tar.gz packages ship; code signing pending |
-| Silent print, bulk print, bulk PDF/ZIP export, export notification | Top paid tier (desktop) | Phase 3 (1.0) | W L | Done (silent print setting, tray notification, portable mode, Ctrl+K palette; ESC/POS thermal printing on all surfaces) |
+| Silent print, bulk print, bulk PDF/ZIP export, export notification | Top paid tier (desktop) | Phase 3 (1.0) | W L | Mostly done; default printer only, and the OS notification covers bulk export and bulk print only (silent print setting, tray notification, portable mode, Ctrl+K palette; ESC/POS thermal printing on all surfaces) |
 | Purchase orders, sales orders, delivery challans, reverse charge | Paid tiers | Phase 7 | A W L C | Done (orders with partial conversion and status; CLI `order` commands) |
 | Recurring invoices (unlimited) and automated reminders | Paid tiers with schedule limits | Phase 7 | A W L | Recurring invoices done (unlimited; made on app open, no OS background job); editable reminder message done; automated reminders planned |
-| Staff users, roles, CA seat, activity log | Paid tiers | Phase 7 | A W L S C | Done locally (users with PINs, schema v16; Owner/Manager/Cashier/Accountant roles enforced in shared code; deactivation; activity log and sales/day book by user); server accounts planned |
+| Staff users, roles, CA seat, activity log | Paid tiers | Phase 7 | A W L S C | Done locally (users with PINs, schema v16; Owner/Manager/Cashier/Accountant roles enforced in shared code; deactivation; activity log and sales/day book by user); some master changes are not logged yet; roles on the server planned (S2) |
 | Multi-currency and export billing | Paid tiers | Phase 7 | A W L | Done (export/SEZ invoices in a foreign currency with an exchange rate, schema v15; GST, ledger and returns in rupees; both currencies printed) |
 | GSTR-3B and GSTR-2 working reports, CA report pack | Paid tiers | Phase 7 | A W L C | Done: GSTR-3B summary, GSTR-2 working, CA pack ZIP (app and `report ca-pack`) |
 | POS counter workflow (held bills, multi-tender, keyboard) | Top paid tier | Phase 7 | A W L | Done (item-first counter screen, held bills persisted in schema v14, cash/UPI/card/bank split with change, F-key shortcuts, tablet layout, thermal receipt) |
@@ -413,7 +418,7 @@ S = self-hosted server, C = CLI. In OpenBill every row is free.
 | Online store, catalogue, custom domain, UPI and COD checkout | Paid tiers | Phase 9 (server module) | S | Planned |
 | AI and OCR: bill capture, gallery scan, assisted reconciliation | Paid tiers plus scan credits | Phase 9 (opt-in, local first) | A W L | Planned |
 | TDS and TCS, approval workflows, suspicious-activity alerts | Top paid tier | Phase 9 | A W L S | Planned |
-| Balance sheet, P&L, other ledgers, cheque tracking, report builder | Paid tiers | Phase 9 | A W L C | Planned |
+| Balance sheet, P&L, other ledgers, cheque tracking, report builder | Paid tiers | Phase 9 | A W L C | P&L done; the rest planned |
 | Web client | Vendor web app | Phase 8 (S6, read-only first), Phase 9 (staff mode) | S | Planned |
 | Ads, attribution SDKs, referral program, paywalls, trials, credit packs, paid themes, data brokerage, lending | Vendor monetization | Not planned | None | - |
 
@@ -434,7 +439,7 @@ deferred; `No` = out of scope.
 | Custom logo, signature, terms | Yes | Yes | MVP |
 | Party master and ledger | Yes | Yes | MVP |
 | Item master with HSN/SAC | Yes | Yes | MVP |
-| Multiple units and prices | Yes | Yes | MVP |
+| Multiple units and prices | Yes | Partial (sale and purchase price, built-in units) | MVP |
 | Stock ledger | Yes | Yes | MVP |
 | Multiple godowns | Yes | Yes | MVP |
 | Batch and expiry | Yes | Yes | MVP |
@@ -443,7 +448,7 @@ deferred; `No` = out of scope.
 | Barcode labels | Yes | Yes | MVP |
 | Payments in/out and allocation | Yes | Yes | MVP |
 | Receivables and payables | Yes | Yes | MVP |
-| Bank accounts and reconciliation | Yes | Manual + CSV; rules later | MVP |
+| Bank accounts and reconciliation | Yes | Manual clearing; CSV import and matching not built yet | MVP |
 | UPI QR on invoice | Yes | Static QR | MVP |
 | 20+ reports | Yes | 12 core reports, expand later | MVP |
 | Item-wise profit and expense reports | Yes | Yes | MVP |
@@ -454,7 +459,7 @@ deferred; `No` = out of scope.
 | Item search with filters | Yes | Yes | MVP |
 | Party search | Yes | Yes | MVP |
 | Offline HSN/SAC lookup | Yes | Yes | MVP |
-| Global search / command palette | Partial | Yes | MVP |
+| Global search / command palette | Partial | Command palette on desktop only | MVP |
 | Windows desktop app | Exists; an online-only Electron shell around the web app | Native offline Compose app | MVP |
 | Linux desktop app | Not offered | Native Compose app | MVP |
 | Multi-firm | Yes | Yes | MVP |
@@ -482,7 +487,7 @@ deferred; `No` = out of scope.
 | Restaurant tables and kitchen slips | Yes | Optional module (Phase 9) | Later |
 | POS retail hardware | Yes | Cash drawer, scale, label sheets (Phase 9) | Later |
 | TDS/TCS and approval workflows | Yes | Per-firm switch (Phase 9) | Later |
-| Balance sheet and profit and loss | Yes | Phase 9 | Later |
+| Balance sheet and profit and loss | Yes | Profit and loss done; balance sheet Phase 9 | Later |
 | Lending or payment processing | Some | No | No |
 | Paywalls, trials, credit packs, referral program, paid themes | Observed | No | No |
 | Advertising/attribution SDKs | Observed | No | No |
@@ -532,7 +537,7 @@ Desktop-specific requirements:
 | C0 | Skeleton, `db` and `backup` commands, golden-test harness | Phase 1 core and backup format |
 | C1 | Masters, vouchers, search, `--json`, exit codes | Phase 2 |
 | C2 | Stock, payments, CSV import/export | Phases 4-5 |
-| C3 | Reports, GST, Tally, audit (shipped with 1.0); signed archives (pending) | Phase 6 |
+| C3 | Reports, GST, Tally, `audit list` (shipped with 1.0); `audit export` and `verify` and signed archives (pending) | Phase 6 |
 | C4 | Remote mode and server admin commands | S3 |
 | C5 | Native-image binaries | Spike result |
 
@@ -546,7 +551,7 @@ gives CI a scriptable driver for backup, posting, and large-fixture tests. Detai
 | --- | --- | --- |
 | S0 | Done. Sync protocol, `core-sync`, simulation suite. S0a: operation log recorded by database triggers in the same transaction, device id, schema 19 ([docs/10-server.md](docs/10-server.md) section 6.2.1). S0b: sync engine (group-atomic push and pull, rebase, retry, server restore refill), server validation, per-device number series, local drafts, deterministic natural-key ids, schema 20 (section 6.2.2) | 1.0 |
 | S1 | Single-user multi-device sync, QR pairing, SQLite, scheduled backups. S1a done: `server` module (Ktor/Netty), SQLite op log per workspace with crash replay, local accounts (PBKDF2, hashed tokens, setup token, throttling, audit chain), HTTP sync and seeding, TLS from files or self-signed, JAR, jlink tarball, Docker/Compose with Caddy, systemd, checksum-verifying install script ([docs/server-setup.md](docs/server-setup.md)). S1b done: one-time pairing codes, QR/link/manual pairing, certificate pinning, device-bound rotating tokens, device list and revoke, persistent throttling, admin CLI, Settings > Sync server, background sync, join by snapshot, disconnect that keeps numbering. S1c done: reconnect to the same workspace resumes the series and sends kept changes, picture sync by hash (limits, placeholder), restore and delete guarded while synced, refresh-token reuse detection with audit and a signed-out state, daily sweep. S1d done: scheduled verified (optionally encrypted) server backups with retention and audit, offline restore with a new epoch, standalone export from the admin CLI and the app, picture sweep; voucher attachment sync skipped. Next: S2 | S0 |
-| S2 | Users, roles, CA seat, device management, audit chain | S1 |
+| S2 | Roles per user, CA seat, review tasks, quarantine (accounts, device list and audit chain came with S1) | S1 |
 | S3 | REST API v1, OpenAPI, API tokens | S2 |
 | S4 | PostgreSQL, end-to-end encryption, metrics | S3 |
 | S5 | Integration plugins (SMTP, e-invoice, e-way bill, messaging, backup targets) | S3 |

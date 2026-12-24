@@ -1,5 +1,9 @@
 package app.openbill.ui
 
+import kotlin.test.assertNull
+import app.openbill.ui.pdf.withUpiLink
+import app.openbill.ui.pdf.bitmapScale
+import app.openbill.ui.pdf.PdfPage
 import app.openbill.ui.pdf.Accent
 import app.openbill.ui.pdf.CopyMode
 import app.openbill.ui.pdf.DrawOp
@@ -19,6 +23,7 @@ import app.openbill.ui.pdf.SampleInvoice
 import app.openbill.ui.pdf.TextStyle
 import app.openbill.ui.settings.InMemorySettingsStore
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,6 +61,47 @@ class InvoiceLayoutTest {
                 assertTrue("Authorised signatory" in text, "${t.id} is missing the signatory")
                 assertTrue("CGST" in text && "SGST" in text, "${t.id} is missing tax heads")
             }
+        }
+    }
+
+    @Test
+    fun largeAmountsAreNeverCut() {
+        val big = "12,34,567.89"
+        val sample = SampleInvoice.document(lineCount = 2)
+        fun app.openbill.ui.invoice.InvoiceDocument.TaxRow.large() = copy(taxable = big, cgst = big, sgst = big, igst = big, cess = big, totalTax = big)
+        val doc = sample.copy(
+            lines = sample.lines.map { it.copy(rate = big, discount = big, taxable = big, tax = big, amount = big, cgst = big, sgst = big, igst = big) },
+            rateSummary = sample.rateSummary.map { it.large() }, hsnSummary = sample.hsnSummary.map { it.large() }, taxTotal = sample.taxTotal?.large(),
+            totals = sample.totals.map { it.first to big }, grandTotal = "₹$big", hasDiscount = true, hasCess = true,
+        )
+        fun line(index: Int, taxable: String, rate: String, tax: String, amount: String) = sample.lines.first().copy(
+            index = index, quantity = "1", rate = taxable, discount = "-", taxable = taxable, gstRate = rate, tax = tax, amount = amount,
+        )
+        fun taxRow(label: String, taxable: String, half: String, tax: String) =
+            sample.rateSummary.first().copy(label = label, rate = label, taxable = taxable, cgst = half, sgst = half, igst = tax, cess = "0.00", totalTax = tax)
+        val rates = listOf(
+            taxRow("GST 18%", big, "1,11,111.11", "2,22,222.22"),
+            taxRow("GST 5%", "2,34,567.89", "5,864.20", "11,728.40"),
+            taxRow("GST 40%", "98,765.43", "19,753.09", "39,506.18"),
+        )
+        val mixed = sample.copy(
+            lines = listOf(
+                line(1, big, "18%", "2,22,222.22", "14,56,790.11"),
+                line(2, "2,34,567.89", "5%", "11,728.40", "2,46,296.29"),
+                line(3, "98,765.43", "40%", "39,506.18", "1,38,271.61"),
+            ),
+            rateSummary = rates, hsnSummary = rates, taxTotal = taxRow("Total", "15,67,901.21", "1,36,728.40", "2,73,456.80"),
+            totals = listOf("Taxable value" to "₹15,67,901.21", "CGST" to "₹1,36,728.40", "SGST/UTGST" to "₹1,36,728.40"),
+            grandTotal = "₹18,41,358.00", hasDiscount = false, hasCess = false,
+        )
+        // Letters rounded to whole points, as Android does with hinting: a smaller size is then not always narrower.
+        val hinted = FontMetrics { text, _, size -> text.length * floor(size * 0.5f + 0.5f) }
+        for (m in listOf(metrics, hinted)) for (d in listOf(doc, mixed)) for (language in app.openbill.ui.pdf.InvoiceLanguage.entries) InvoiceTemplate.entries.forEach { t ->
+            val texts = InvoiceLayoutEngine.layout(LayoutInput(d, InvoiceStyle(t, Accent.PEACOCK, PrintOptions(language = language)), m, null, null, null)).texts().map { it.text }
+            val cut = texts.filter { text ->
+                ("12," in text && big !in text) || (text.endsWith("…") && (text.none { it.isLetter() } || listOf("CGST", "SGST/UTGST").any { it.startsWith(text.dropLast(1)) }))
+            }
+            assertEquals(emptyList(), cut, "${t.id} $language")
         }
     }
 
@@ -188,5 +234,24 @@ class InvoiceLayoutTest {
         // Tailoring (1 x 350) plus freight 400 at 18%.
         assertEquals("750.00", r18.taxable)
         assertEquals("67.50", r18.cgst)
+    }
+
+    @Test
+    fun upiLinkAsksForWhatIsDueAndIsAbsentWhenNothingIs() {
+        val doc = SampleInvoice.document()
+        assertNull(doc.withUpiLink("  ").paymentLink)
+        // Paid or fully returned: the QR is made from this link, and neither message carries it.
+        val settled = doc.withUpiLink("shop@upi", duePaise = 0)
+        assertNull(settled.paymentLink)
+        assertFalse("upi" in (settled.messageText("nil") + settled.shareSummary()).lowercase())
+        assertTrue("am=1500.00" in doc.withUpiLink("shop@upi", duePaise = 150_000).paymentLink!!)
+        assertEquals(doc.withUpiLink("shop@upi").paymentLink, doc.withUpiLink("shop@upi", duePaise = doc.grandTotalPaise + 1).paymentLink)
+    }
+
+    @Test
+    fun longReceiptBitmapStaysWithinWhatAndroidCanDraw() {
+        assertEquals(4096 / 595f, bitmapScale(PdfPage(emptyList(), 595f, 842f), 4096))
+        val scale = bitmapScale(PdfPage(emptyList(), 226f, 6000f), 2000)
+        assertTrue(226f * scale * 6000f * scale < 25_000_000f, "scale $scale")
     }
 }

@@ -1,5 +1,6 @@
 package app.openbill.core.domain.report
 
+import app.openbill.core.domain.model.ExportType
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
@@ -12,7 +13,7 @@ import kotlinx.datetime.LocalDate
 
 /**
  * GSTR-1 for one period from posted sales and credit notes, in the sections of the GSTN
- * offline-tool JSON (b2b, b2cl, b2cs, cdnr, hsn, doc_issue). Classification rules and
+ * offline-tool JSON (b2b, b2cl, b2cs, cdnr, nil, hsn, doc_issue). Classification rules and
  * omissions are documented in docs/09-tax-assumptions.md section 12.
  */
 class Gstr1(
@@ -27,6 +28,8 @@ class Gstr1(
     val skipped: List<String>,
     /** Export invoices (table 6A), with or without IGST. */
     val exp: List<Doc> = emptyList(),
+    /** Nil-rated, exempt and non-GST rows (table 8); credit notes negative. */
+    val nil: List<Nil> = emptyList(),
 ) {
     /** One invoice or note with its rate-wise items. */
     class Doc(val voucher: Voucher, val ctin: String?, val items: List<Pair<Rate, TaxAmounts>>) {
@@ -35,6 +38,8 @@ class Gstr1(
 
     /** [etin] is the e-commerce operator's GSTIN when the supply went through one. */
     data class B2cs(val intra: Boolean, val pos: String, val rate: Rate, val amounts: TaxAmounts, val etin: String? = null)
+
+    data class Nil(val registered: Boolean, val intra: Boolean, val treatment: TaxTreatment, val amount: Money)
 
     data class Hsn(val b2b: Boolean, val code: String, val description: String, val uqc: String, val rate: Rate, val quantity: Quantity, val amounts: TaxAmounts)
 
@@ -45,11 +50,18 @@ class Gstr1(
         fun docsRow(label: String, list: List<Doc>, sign: Int = 1) = summaryRow(label, list.size.toString(), TaxAmounts.sum(list.map { it.amounts }).negateIf(sign < 0), list.fold(Money.ZERO) { t, d -> t + d.voucher.total } * sign)
         val b2csSum = TaxAmounts.sum(b2cs.map { it.amounts })
         val hsnSum = TaxAmounts.sum(hsn.map { it.amounts })
+        fun nilRow(label: String, vararg treatments: TaxTreatment): List<String> {
+            val list = nil.filter { it.treatment in treatments }
+            val sum = list.fold(Money.ZERO) { t, n -> t + n.amount }
+            return summaryRow(label, list.distinctBy { it.registered to it.intra }.size.toString(), TaxAmounts(sum), sum)
+        }
         val rows = listOf(
             docsRow("4A B2B invoices", b2b),
             docsRow("5 B2C large invoices", b2cl),
             docsRow("6A Exports", exp),
             summaryRow("7 B2C others", b2cs.size.toString(), b2csSum, b2csSum.taxable + b2csSum.tax),
+            nilRow("8 Nil rated and exempt", TaxTreatment.NIL_RATED, TaxTreatment.EXEMPT),
+            nilRow("8 Non-GST", TaxTreatment.NON_GST),
             docsRow("9B Credit notes (registered)", cdnr, -1),
             summaryRow("12 HSN summary", hsn.size.toString(), hsnSum, hsnSum.taxable + hsnSum.tax),
             listOf("13 Documents issued", docs.sumOf { it.total - it.cancelled }.toString(), "", "", "", "", "", ""),
@@ -63,7 +75,10 @@ class Gstr1(
                 ReportColumn("cess", "Cess", ColumnKind.MONEY), ReportColumn("value", "Value", ColumnKind.MONEY),
             ),
             rows,
-            notes = listOf("Period ${data.from} to ${data.to}. Credit notes count negative.") + skipped,
+            notes = listOfNotNull(
+                "Period ${data.from} to ${data.to}. Credit notes count negative.",
+                "Table 8: lines at 0 % count as nil rated; move exempt supplies to the exempted column on the portal. The value in 4A, 5 and 9B is the whole document, with its table 8 part.".takeIf { nil.isNotEmpty() },
+            ) + skipped,
         )
     }
 
@@ -82,7 +97,7 @@ class Gstr1(
                 linkedMapOf("ctin" to ctin, "inv" to list.map { d ->
                     linkedMapOf<String, Any?>(
                         "inum" to d.voucher.number, "idt" to gstDate(d.voucher.date), "val" to num(d.voucher.total),
-                        "pos" to d.voucher.placeOfSupplyStateCode, "rchrg" to rchrg(d.voucher), "inv_typ" to (d.voucher.export?.type?.takeIf { it.sez }?.code ?: "R"),
+                        "pos" to d.voucher.placeOfSupplyStateCode, "rchrg" to rchrg(d.voucher), "inv_typ" to invTyp(d.voucher),
                     ).apply {
                         etin(d.voucher)?.let { put("etin", it) }
                         put("itms", itms(d, intra(d.voucher)))
@@ -130,10 +145,17 @@ class Gstr1(
                 linkedMapOf("ctin" to ctin, "nt" to list.map { d ->
                     linkedMapOf(
                         "ntty" to "C", "nt_num" to d.voucher.number, "nt_dt" to gstDate(d.voucher.date), "val" to num(d.voucher.total),
-                        "pos" to d.voucher.placeOfSupplyStateCode, "rchrg" to rchrg(d.voucher), "inv_typ" to "R", "itms" to itms(d, intra(d.voucher)),
+                        "pos" to d.voucher.placeOfSupplyStateCode, "rchrg" to rchrg(d.voucher), "inv_typ" to invTyp(d.voucher), "itms" to itms(d, intra(d.voucher)),
                     )
                 })
             }
+        }
+        if (nil.isNotEmpty()) {
+            root["nil"] = linkedMapOf("inv" to listOf("INTRB2B" to (true to false), "INTRAB2B" to (true to true), "INTRB2C" to (false to false), "INTRAB2C" to (false to true)).map { (code, key) ->
+                fun sum(treatment: TaxTreatment) =
+                    num(nil.filter { it.registered to it.intra == key && it.treatment == treatment }.fold(Money.ZERO) { t, n -> t + n.amount })
+                linkedMapOf("sply_ty" to code, "expt_amt" to sum(TaxTreatment.EXEMPT), "nil_amt" to sum(TaxTreatment.NIL_RATED), "ngsup_amt" to sum(TaxTreatment.NON_GST))
+            })
         }
         if (hsn.isNotEmpty()) {
             fun rows(list: List<Hsn>) = list.mapIndexed { i, h ->
@@ -165,6 +187,13 @@ class Gstr1(
     private fun intra(v: Voucher) = v.isIntraState(data.firm.stateCode)
 
     private fun rchrg(v: Voucher) = if (v.reverseCharge) "Y" else "N"
+
+    /** GSTN codes; the stored [ExportType.code] spells SEZ differently. */
+    private fun invTyp(v: Voucher) = when (v.export?.type) {
+        ExportType.SEZ_WITH_TAX -> "SEWP"
+        ExportType.SEZ_UNDER_LUT -> "SEWOP"
+        else -> "R"
+    }
 
     private fun etin(v: Voucher) = v.ecommerceGstin?.trim()?.uppercase()?.takeIf { Gstin.isValid(it) }
 
@@ -199,14 +228,18 @@ class Gstr1(
 
         fun build(data: ReportData): Gstr1 {
             val state = data.firm.stateCode
-            val outward = data.posted.filter { it.type == VoucherType.SALE || it.type == VoucherType.CREDIT_NOTE }
+            // A return of free units alone has no value to report; its number still counts in table 13.
+            val (valueless, outward) = data.posted.filter { it.type == VoucherType.SALE || it.type == VoucherType.CREDIT_NOTE }
+                .partition { v -> v.type == VoucherType.CREDIT_NOTE && v.taxRows(state, data.rounding).all { it.amounts == TaxAmounts() } }
             val b2b = ArrayList<Doc>()
             val b2cl = ArrayList<Doc>()
             val cdnr = ArrayList<Doc>()
             val exp = ArrayList<Doc>()
             data class B2csKey(val intra: Boolean, val pos: String, val rate: Rate, val etin: String?)
             val b2cs = LinkedHashMap<B2csKey, TaxAmounts>()
+            val nil = ArrayList<Nil>()
             val skipped = ArrayList<String>()
+            valueless.mapTo(skipped) { "${it.number}: credit note without any value (free units only); not reported" }
             for (v in outward) {
                 val rows = v.taxRows(state, data.rounding)
                 val gstRows = rows.filter { it.treatment in GST_TREATMENTS }
@@ -214,8 +247,10 @@ class Gstr1(
                 val ctin = registeredGstin(v, data)
                 val intra = v.isIntraState(state)
                 val export = v.export?.type
+                rows.filter { it.treatment !in GST_TREATMENTS && it.amounts.taxable != Money.ZERO }
+                    .mapTo(nil) { Nil(ctin != null, intra, it.treatment, it.amounts.negateIf(v.type == VoucherType.CREDIT_NOTE).taxable) }
                 when {
-                    items.isEmpty() -> skipped += "${v.number}: no taxable lines (nil, exempt or non-GST only); not in B2B/B2C tables"
+                    items.isEmpty() -> Unit // only table 8 rows
                     v.type == VoucherType.SALE && export != null && !export.sez -> exp += Doc(v, null, items)
                     v.type == VoucherType.SALE && export != null && ctin == null -> skipped += "${v.number}: SEZ supply needs the recipient's GSTIN; not exported"
                     v.type == VoucherType.SALE && ctin != null -> b2b += Doc(v, ctin, items)
@@ -231,7 +266,7 @@ class Gstr1(
             return Gstr1(
                 data, b2b, b2cl,
                 b2cs.entries.sortedWith(compareBy({ it.key.pos }, { it.key.rate }, { it.key.etin.orEmpty() })).map { (k, a) -> B2cs(k.intra, k.pos, k.rate, a, k.etin) },
-                cdnr, hsnRows(data, outward), docRanges(data), skipped, exp,
+                cdnr, hsnRows(data, outward), docRanges(data), skipped, exp, nil,
             )
         }
 
@@ -243,25 +278,33 @@ class Gstr1(
             for (v in outward) {
                 val b2b = registeredGstin(v, data) != null
                 val sign = v.type == VoucherType.CREDIT_NOTE
-                for (r in v.taxRows(data.firm.stateCode, data.rounding)) {
+                val rows = v.taxRows(data.firm.stateCode, data.rounding)
+                val principal = rows.filter { it.quantity.scaledUnits != 0L && it.treatment != TaxTreatment.NON_GST }.maxByOrNull { it.amounts.taxable }
+                for (r in rows) {
                     if (r.treatment == TaxTreatment.NON_GST) continue
-                    val item = r.itemId?.let { data.itemById[it] }
-                    val uqc = if (item?.isService == true || (item == null && r.quantity.scaledUnits == 0L)) "NA" else uqcOf(item?.unitId?.let { data.unitById[it]?.symbol })
-                    val key = Key(b2b, r.hsnSac?.trim().orEmpty(), uqc, r.rate)
+                    // A charge (quantity 0) without its own code is reported under the principal line's; the portal rejects a blank HSN.
+                    val coded = if (r.hsnSac.isNullOrBlank() && r.quantity.scaledUnits == 0L) principal ?: r else r
+                    val item = coded.itemId?.let { data.itemById[it] }
+                    val uqc = if (item?.isService == true || (item == null && coded.quantity.scaledUnits == 0L)) "NA" else uqcOf(item?.unitId?.let { data.unitById[it]?.symbol })
+                    val key = Key(b2b, coded.hsnSac?.trim().orEmpty(), uqc, r.rate)
                     val qty = if (uqc == "NA") 0L else r.quantity.scaledUnits * (if (sign) -1 else 1)
                     val (q, a) = acc[key] ?: (Quantity.of(0) to TaxAmounts())
                     acc[key] = Quantity.ofScaledUnits(q.scaledUnits + qty) to (a + r.amounts.negateIf(sign))
-                    desc.getOrPut(key) { item?.name ?: r.description }
+                    desc.getOrPut(key) { item?.name ?: coded.description }
                 }
             }
             return acc.entries.sortedWith(compareBy({ !it.key.b2b }, { it.key.code }, { it.key.rate }, { it.key.uqc }))
                 .map { (k, v) -> Hsn(k.b2b, k.code, desc[k].orEmpty(), k.uqc, k.rate, v.first, v.second) }
         }
 
-        /** Table 13: invoice (nature 1) and credit note (nature 5) number ranges with cancellations. */
-        private fun docRanges(data: ReportData): List<DocRange> = listOf(VoucherType.SALE to 1, VoucherType.CREDIT_NOTE to 5).mapNotNull { (type, nature) ->
-            val issued = data.vouchers.filter { it.type == type && it.number != null && it.status != VoucherStatus.DRAFT }.sortedBy { it.number }
-            if (issued.isEmpty()) null else DocRange(nature, issued.first().number!!, issued.last().number!!, issued.size, issued.count { it.status == VoucherStatus.CANCELLED })
+        /** Table 13: invoice (nature 1) and credit note (nature 5) number ranges, one per number prefix, with cancellations. */
+        private fun docRanges(data: ReportData): List<DocRange> = listOf(VoucherType.SALE to 1, VoucherType.CREDIT_NOTE to 5).flatMap { (type, nature) ->
+            data.vouchers.filter { it.type == type && it.number != null && it.status != VoucherStatus.DRAFT }
+                .groupBy { v -> v.number!!.trimEnd { it in '0'..'9' } }.toList().sortedBy { it.first }
+                .map { (prefix, list) ->
+                    val issued = list.sortedBy { it.number!!.removePrefix(prefix).toLongOrNull() ?: 0L }
+                    DocRange(nature, issued.first().number!!, issued.last().number!!, issued.size, issued.count { it.status == VoucherStatus.CANCELLED })
+                }
         }
 
         /** GSTN unit quantity code for a unit symbol; OTH when unknown. */

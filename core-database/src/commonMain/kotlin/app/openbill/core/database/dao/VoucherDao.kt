@@ -162,6 +162,9 @@ interface VoucherDao {
     @Query("SELECT * FROM voucher_charge_portions WHERE voucherId = :voucherId ORDER BY chargeId, portionIndex")
     suspend fun portionsFor(voucherId: String): List<VoucherChargePortionEntity>
 
+    @Query("SELECT number FROM vouchers WHERE firmId = :firmId AND type = :type AND financialYearId = :financialYearId AND number IS NOT NULL")
+    suspend fun numbersIn(firmId: String, type: String, financialYearId: String): List<String>
+
     @Query("SELECT COUNT(*) FROM voucher_lines WHERE voucherId = :voucherId")
     suspend fun lineCount(voucherId: String): Int
 

@@ -11,6 +11,9 @@ import kotlin.time.Instant
 interface PartyRepository {
     fun observeParties(firmId: String): Flow<List<Party>>
 
+    /** Ids of the firm's deleted parties, for reports: their balances and Tally names still count. */
+    suspend fun deletedPartyIds(firmId: String): List<String>
+
     /** The first [limit] active parties of [types] (in [category] unless null) by name whose name, phone or GSTIN contains [query]; no addresses. */
     fun observePartyPage(firmId: String, types: Set<PartyType>, query: String, limit: Int, category: String? = null): Flow<List<Party>> =
         observeParties(firmId).map { all ->

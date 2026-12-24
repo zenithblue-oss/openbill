@@ -159,6 +159,9 @@ SearchHit
 
 ### Storage
 
+Not built yet (checked 2026-12-23): the lists search with paged SQL `LIKE` queries, without an
+FTS index, ranking or highlights. The design:
+
 Use SQLite FTS5 through Room KMP with a bundled SQLite build so Android and desktop behave
 identically.
 

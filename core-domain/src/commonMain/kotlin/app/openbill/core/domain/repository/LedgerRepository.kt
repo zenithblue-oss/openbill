@@ -54,14 +54,15 @@ interface LedgerRepository {
 
     /**
      * Signed balance of every active party (positive = they owe us): opening balance plus
-     * posted receivable/payable movements dated through [asOf]. Aggregated in SQL; the
+     * posted receivable/payable movements dated through [asOf]. A deleted party is included
+     * only while its balance is not zero. Aggregated in SQL; the
      * dashboard uses it instead of [observePartyMovements].
      */
     fun observePartyBalances(firmId: String, asOf: LocalDate): Flow<Map<String, Money>>
 
-    /** [AgeingSums] of every party with posted receivable/payable lines through [asOf] (opening excluded); Room sums in SQL. */
-    suspend fun partyAgeingSums(firmId: String, asOf: LocalDate): Map<String, AgeingSums> =
-        observePartyMovements(firmId).first().groupBy { it.partyId }.mapValues { (_, moves) -> PartyAgeing.sums(moves, asOf) }
+    /** [AgeingSums] of every party with posted receivable/payable lines through [asOf] (opening excluded), aged on [measuredOn]; Room sums in SQL. */
+    suspend fun partyAgeingSums(firmId: String, asOf: LocalDate, measuredOn: LocalDate = asOf): Map<String, AgeingSums> =
+        observePartyMovements(firmId).first().groupBy { it.partyId }.mapValues { (_, moves) -> PartyAgeing.sums(moves, asOf, measuredOn) }
 
     /** Balance of every account: opening balance plus debits minus credits. */
     fun observeAccountBalances(firmId: String): Flow<Map<String, Money>>

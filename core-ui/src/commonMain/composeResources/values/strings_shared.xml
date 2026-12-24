@@ -19,7 +19,7 @@
     <string name="sheet_nothing_to_choose_yet">Nothing to choose yet.</string>
     <string name="sheet_search">Search</string>
     <string name="sheet_clear_search">Clear search</string>
-    <string name="sheet_nothing_matches">Nothing matches \"%1$s\".</string>
+    <string name="sheet_nothing_matches">Nothing matches "%1$s".</string>
     <string name="sheet_selected">Selected</string>
     <string name="sheet_choose_a_date">Choose a date</string>
     <string name="sheet_clear_label">Clear %1$s</string>

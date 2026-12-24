@@ -174,7 +174,7 @@ class StockMovementDerivationTest {
             postedAt,
         )
 
-        val reversals = StockMovementDerivation().deriveCancellation(source, original, cancelledAt)
+        val reversals = StockMovementDerivation().deriveCancellation(source, original, cancelledAt, LocalDate(2026, 5, 21))
 
         assertEquals(original.size, reversals.size)
         original.zip(reversals).forEach { (before, after) ->
@@ -184,7 +184,7 @@ class StockMovementDerivationTest {
             assertEquals(before.godownId, after.godownId)
             assertEquals(before.batchId, after.batchId)
             assertEquals(Quantity.of(0), before.quantity + after.quantity)
-            assertEquals(LocalDate(2026, 5, 20), after.date)
+            assertEquals(LocalDate(2026, 5, 21), after.date)
             assertEquals(cancelledAt, after.createdAt)
             assertTrue(before.id != after.id)
         }
@@ -203,7 +203,7 @@ class StockMovementDerivationTest {
 
         assertTrue(
             StockMovementDerivation()
-                .deriveCancellation(source, listOf(otherVoucherMovement), cancelledAt)
+                .deriveCancellation(source, listOf(otherVoucherMovement), cancelledAt, LocalDate(2026, 5, 21))
                 .isEmpty(),
         )
     }

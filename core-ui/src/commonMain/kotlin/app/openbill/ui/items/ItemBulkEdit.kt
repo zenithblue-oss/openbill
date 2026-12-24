@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +27,8 @@ import app.openbill.core.domain.usecase.BulkItemEdit
 import app.openbill.core.domain.usecase.PriceChange
 import app.openbill.core.model.Rate
 import app.openbill.ui.AppContainer
+import app.openbill.ui.components.AlertDialog
+import app.openbill.ui.components.AskToDiscard
 import app.openbill.ui.components.FormField
 import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.PickerField
@@ -145,6 +146,9 @@ fun BulkItemEditDialog(container: AppContainer, firmId: String, selected: List<I
     val priceChange = PriceChange.parse(price)
     val priceError = if (price.isNotBlank() && priceChange == null) stringResource(Res.string.bulk_price_error) else null
     val edit = BulkItemEdit(categoryId, rate, unitId, priceChange)
+    val dirty = !saving && (!edit.isEmpty || price.isNotBlank())
+    val close = { onDone(false) }
+    val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
     val changes = remember(edit, selected) { selected.mapNotNull { old -> edit.apply(old, container.now())?.let { old to it } } }
     val noneText = stringResource(Res.string.bulk_none)
     val catName = { id: String? -> if (id == null) noneText else categories.firstOrNull { it.id == id }?.name ?: "?" }
@@ -152,7 +156,7 @@ fun BulkItemEditDialog(container: AppContainer, firmId: String, selected: List<I
     val updatedMessage = pluralStringResource(Res.plurals.bulk_updated_items, changes.size, changes.size)
     val couldNotSave = stringResource(Res.string.bulk_could_not_save)
     AlertDialog(
-        onDismissRequest = { if (!saving) onDone(false) },
+        onDismissRequest = { if (dirty) leaving.value = close else if (!saving) close() },
         title = {
             Text(
                 if (preview) pluralStringResource(Res.plurals.bulk_check_changes, changes.size, changes.size)
@@ -210,9 +214,10 @@ fun BulkItemEditDialog(container: AppContainer, firmId: String, selected: List<I
         },
         dismissButton = {
             if (preview) TextButton(enabled = !saving, onClick = { preview = false }) { Text(stringResource(Res.string.bulk_back)) }
-            else TextButton(onClick = { onDone(false) }) { Text(stringResource(Res.string.bulk_cancel)) }
+            else TextButton(onClick = close) { Text(stringResource(Res.string.bulk_cancel)) }
         },
     )
+    AskToDiscard(dirty, leaving, close)
     when (pick) {
         // "Unchanged" marks nothing as selected; "No category" marks the none row.
         "category" -> ItemCategorySheet(container, firmId, when (categoryId) { null -> UNCHANGED; BulkItemEdit.NO_CATEGORY -> null; else -> categoryId }, { categoryId = it ?: BulkItemEdit.NO_CATEGORY; pick = null }, { pick = null })

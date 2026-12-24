@@ -22,6 +22,7 @@ class PermissionMatrixTest {
             Permission.MANAGE_MASTERS to setOf(o, m),
             Permission.CANCEL_DELETE to setOf(o, m),
             Permission.VIEW_REPORTS to setOf(o, m, a),
+            Permission.VIEW_PURCHASES to setOf(o, m, a),
             Permission.EXPORT to setOf(o, m, a),
             Permission.VIEW_ACTIVITY to setOf(o, m, a),
             Permission.SETTINGS to setOf(o),

@@ -30,6 +30,9 @@ interface PartyDao {
     )
     fun observeActive(firmId: String): Flow<List<PartyEntity>>
 
+    @Query("SELECT id FROM parties WHERE firmId = :firmId AND deletedAt IS NOT NULL")
+    suspend fun deletedIds(firmId: String): List<String>
+
     @Query(
         "SELECT * FROM parties WHERE firmId = :firmId AND deletedAt IS NULL " +
             "AND (name LIKE '%' || :query || '%' " +

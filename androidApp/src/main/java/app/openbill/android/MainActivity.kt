@@ -12,7 +12,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.fragment.app.FragmentActivity
 import app.openbill.ui.OpenBillApp
 import app.openbill.ui.more.LocalBackupService
+import android.view.WindowManager
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import app.openbill.ui.more.RecoveryFailedScreen
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -189,11 +192,24 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(Unit) {
                 app.startUp.await()
                 ready = true
-                if (savedInstanceState == null) openLink(intent)
+                if (savedInstanceState == null && app.isStarted) openLink(intent)
             }
+            val failed = app.failedRecovery
             if (!ready) {
                 OpenBillTheme { ProgressOverlay(app.startUpProgress.collectAsState().value, "Starting OpenBill") }
+            } else if (failed != null) {
+                OpenBillTheme { RecoveryFailedScreen(folder = failed.first, reason = failed.second) }
             } else {
+                // With the app lock on, Recents and screenshots must not show what the lock hides.
+                // Read here, not with `by`: a read only inside SideEffect does not recompose when the switch changes.
+                val secure = app.container.appLock.enabled.collectAsState().value
+                SideEffect {
+                    if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                // Without this Back finishes the activity unless the launcher started it, and unsaved forms are lost.
+                val locked by app.container.appLock.locked.collectAsState()
+                BackHandler(enabled = locked) { moveTaskToBack(true) }
                 CompositionLocalProvider(LocalBackupService provides backupService) {
                     OpenBillApp(
                         container = app.container,
@@ -206,7 +222,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        if ((application as OpenBillApplication).startUp.isCompleted) openLink(intent)
+        if ((application as OpenBillApplication).isStarted) openLink(intent)
     }
 
     /** `openbill://` deep links; anything else (the launcher intent) is ignored. */
@@ -221,19 +237,21 @@ class MainActivity : FragmentActivity() {
     }
 
     // Null while the database is still starting up (the lock cannot be engaged yet).
-    private fun appLock() = (application as OpenBillApplication).takeIf { it.startUp.isCompleted }?.container?.appLock
+    private fun appLock() = (application as OpenBillApplication).takeIf { it.isStarted }?.container?.appLock
 
     // App lock: relock after a minute away (short trips to a picker or share sheet do not count).
     override fun onStart() {
         super.onStart()
         appLock()?.onForeground(System.currentTimeMillis())
         // Back in the foreground: send what waited and fetch what others did.
-        (application as OpenBillApplication).takeIf { it.startUp.isCompleted }?.container?.sync?.kick()
+        (application as OpenBillApplication).takeIf { it.isStarted }?.container?.sync?.kick()
     }
 
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) appLock()?.onBackground(System.currentTimeMillis())
+        // Leaving the failure screen ends the process, so opening the app again retries the recovery.
+        if (!isChangingConfigurations && (application as OpenBillApplication).failedRecovery != null) Runtime.getRuntime().exit(0)
     }
 
     override fun onDestroy() {

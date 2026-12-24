@@ -2,6 +2,7 @@ package app.openbill.ui
 
 import app.openbill.core.domain.model.Account
 import app.openbill.core.domain.model.AccountType
+import app.openbill.core.domain.model.Godown
 import app.openbill.core.domain.model.OpeningBalanceType
 import app.openbill.core.domain.model.OutstandingInvoice
 import app.openbill.core.domain.model.Party
@@ -9,15 +10,23 @@ import app.openbill.core.domain.model.PartyMovement
 import app.openbill.core.domain.model.PartyType
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.model.Money
+import app.openbill.core.model.Quantity
+import app.openbill.ui.inventory.Inventory
+import app.openbill.ui.inventory.hasStockInput
 import app.openbill.ui.invoice.pdfTitle
 import app.openbill.ui.money.MoneyOverview
 import app.openbill.ui.money.Reminders
+import app.openbill.ui.money.hasTypedMoney
+import app.openbill.ui.more.backupCreatedText
 import app.openbill.ui.nav.Route
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 class MoneyUiTest {
     private val at = Instant.parse("2026-05-01T00:00:00Z")
@@ -74,6 +83,41 @@ class MoneyUiTest {
             "Hi Asha, Shree Traders here: ₹1,500.00 due.",
             Reminders.text("Shree Traders", "Asha", Money.of(150_000), emptyList(), LocalDate(2026, 5, 31), template = "Hi {party}, {firm} here: {balance} due.{invoices}{upi}"),
         )
+    }
+
+    @Test
+    fun onlyTypedInputCountsAsUnsaved() {
+        val none = listOf("", "", "", "")
+        assertFalse(hasTypedMoney(listOf(""), "", none))
+        assertFalse(hasTypedMoney(listOf("590.00", "590.00"), "590.00", none), "opened from an invoice")
+        assertTrue(hasTypedMoney(listOf("500", "590.00"), "590.00", none))
+        assertTrue(hasTypedMoney(listOf("5"), "", none))
+        assertTrue(hasTypedMoney(listOf(""), "590.00", listOf("", "", "", "590.00")), "a discount is always typed")
+    }
+
+    @Test
+    fun stockFormOpenedFromAnItemIsNotUnsaved() {
+        val opened = listOf("item-1", "main-godown", null, true, LocalDate(2026, 12, 24), null)
+        val none = List(5) { "" }
+        assertFalse(hasStockInput(opened.toList(), opened, none), "item and default godown were filled in")
+        assertTrue(hasStockInput(opened, opened, listOf("5", "", "", "", "")))
+        assertTrue(hasStockInput(listOf("item-2") + opened.drop(1), opened, none), "another item chosen")
+    }
+
+    @Test
+    fun soldOutIsNotTheSameAsNoMovements() {
+        val godowns = listOf(Godown(id = "g", firmId = "f", name = "Main", createdAt = at, updatedAt = at))
+        val none = Quantity.of(0)
+        assertNull(Inventory.godownQuantities(emptyMap(), godowns, none))
+        assertEquals("0", Inventory.godownQuantities(mapOf("g" to none), godowns, none))
+        assertEquals("Main 5", Inventory.godownQuantities(mapOf("g" to Quantity.of(5)), godowns, Quantity.of(5)))
+    }
+
+    @Test
+    fun backupTimeIsLocal() {
+        val india = TimeZone.of("Asia/Kolkata")
+        assertEquals("25-12-2026 00:30", backupCreatedText("2026-12-24T19:00:12.345Z", india))
+        assertEquals("unknown", backupCreatedText("unknown", india))
     }
 
     @Test

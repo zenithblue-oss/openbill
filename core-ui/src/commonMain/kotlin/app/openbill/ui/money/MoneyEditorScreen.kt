@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -51,9 +50,11 @@ import app.openbill.core.model.Money
 import app.openbill.ui.AppContainer
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.DateField
+import app.openbill.ui.components.DiscardChangesDialog
 import app.openbill.ui.components.FormColumn
 import app.openbill.ui.components.FormField
 import app.openbill.ui.components.LocalAppMessages
@@ -70,6 +71,7 @@ import app.openbill.core.domain.model.needsReference
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.nav.AskBeforeLeaving
 import app.openbill.ui.res.Res
 import app.openbill.ui.res.med_account
 import app.openbill.ui.res.med_account_exists
@@ -91,6 +93,7 @@ import app.openbill.ui.res.med_category_placeholder
 import app.openbill.ui.res.med_category_title
 import app.openbill.ui.res.med_could_not_record
 import app.openbill.ui.res.med_date
+import app.openbill.ui.res.med_discard_message
 import app.openbill.ui.res.med_date_due
 import app.openbill.ui.res.med_enter_rupees_actually
 import app.openbill.ui.res.med_err_check_allocated_amounts
@@ -202,7 +205,18 @@ fun MoneyEditorScreen(
     var busy by remember { mutableStateOf(false) }
     var pick by remember { mutableStateOf<String?>(null) }
     var newCategory by remember { mutableStateOf<String?>(null) }
-    backHandler(true) { onDone(null) }
+    // What "Record payment" on an invoice filled in; the user did not type it.
+    var prefilled by rememberSaveable { mutableStateOf("") }
+    val openedOn = remember { container.today() }
+    /** How the user is leaving while the discard question is open. */
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val chosen = partyId != initialPartyId || date != openedOn || accountId != null || toAccountId != null || categoryId != null ||
+        method != PaymentMethod.CASH || fxSettle || extra.isNotEmpty()
+    val dirty = !busy && (chosen || hasTypedMoney(listOf(amount) + alloc.values, prefilled, listOf(gst, refNo, notes, discount)))
+    val close = { onDone(null) }
+    val requestClose = { if (dirty) leaving = close else if (!busy) close() }
+    backHandler(true) { requestClose() }
+    AskBeforeLeaving(dirty) { go -> leaving = { close(); go() } }
 
     val account = moneyAccounts.firstOrNull { it.id == accountId }
         ?: moneyAccounts.firstOrNull { it.code == AccountCode.CASH }
@@ -224,7 +238,8 @@ fun MoneyEditorScreen(
         fxInvoices = open.mapNotNull { o -> runCatching { repos.vouchers.findVoucher(o.voucherId)?.currency }.getOrNull()?.let { o.voucherId to it } }.toMap()
         open.firstOrNull { it.voucherId == invoiceId }?.let { inv ->
             alloc[inv.voucherId] = inv.outstanding.format()
-            if (amount.isBlank()) amount = inv.outstanding.format()
+            prefilled = inv.outstanding.format()
+            if (amount.isBlank()) amount = prefilled
         }
     }
 
@@ -318,7 +333,7 @@ fun MoneyEditorScreen(
                     container.now(),
                 )
             } } }.onSuccess {
-                messages?.show(getString(Res.string.med_recorded, moneyTitle(type)))
+                messages?.show(getString(Res.string.med_recorded, getString(moneyTitle(type))))
                 onDone(id)
             }.onFailure { e ->
                 busy = false
@@ -327,7 +342,7 @@ fun MoneyEditorScreen(
         }
     }
 
-    Scaffold(topBar = { AppTopBar(moneyTitle(type), onBack = { onDone(null) }) }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(moneyTitle(type)), onBack = { requestClose() }) }) { padding ->
         CenteredContent(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             FormColumn(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter, vertical = Spacing.sm)) {
                 if (type.isPayment()) {
@@ -373,7 +388,7 @@ fun MoneyEditorScreen(
                         SelectableChip(stringResource(m.labelRes()), method == m, { method = m })
                     }
                 }
-                if (method != PaymentMethod.CASH) FormField(refLabel(method) + if (method.needsReference(refRequired)) " *" else " " + stringResource(Res.string.med_optional), refNo, { refNo = it; error = null })
+                if (method != PaymentMethod.CASH) FormField(stringResource(refLabel(method)) + if (method.needsReference(refRequired)) " *" else " " + stringResource(Res.string.med_optional), refNo, { refNo = it; error = null })
                 if (type.isPayment()) {
                     extra.forEachIndexed { i, t ->
                         SectionHeader(stringResource(Res.string.med_also_paid_by)) { TextButton(onClick = { extra.removeAt(i) }) { Text(stringResource(Res.string.med_remove)) } }
@@ -384,7 +399,7 @@ fun MoneyEditorScreen(
                                 SelectableChip(stringResource(m.labelRes()), t.method == m, { extra[i] = t.copy(method = m, accountId = (if (m == PaymentMethod.CASH) moneyAccounts.firstOrNull { it.type == AccountType.CASH } else moneyAccounts.firstOrNull { it.type == AccountType.BANK })?.id ?: t.accountId) })
                             }
                         }
-                        if (t.method != PaymentMethod.CASH) FormField(refLabel(t.method) + if (t.method.needsReference(refRequired)) " *" else " " + stringResource(Res.string.med_optional), t.ref, { v -> extra[i] = t.copy(ref = v); error = null })
+                        if (t.method != PaymentMethod.CASH) FormField(stringResource(refLabel(t.method)) + if (t.method.needsReference(refRequired)) " *" else " " + stringResource(Res.string.med_optional), t.ref, { v -> extra[i] = t.copy(ref = v); error = null })
                     }
                     TextButton(onClick = { extra.add(Tender(accountId = account?.id)) }) { Text(stringResource(Res.string.med_split_add_mode)) }
                     if (extra.isNotEmpty()) Text(stringResource(Res.string.med_total, Fmt.inr(amountMoney ?: Money.ZERO)), style = MaterialTheme.typography.titleMedium)
@@ -446,7 +461,9 @@ fun MoneyEditorScreen(
                         )
                     }
                     val discountLedger = if (type == VoucherType.PAYMENT_IN) MoneyVouchers.DISCOUNT_ALLOWED else MoneyVouchers.DISCOUNT_RECEIVED
-                    if (!(fxSettle && fxTarget != null)) FormField(
+                    // It writes off a balance, so the repository wants price rights for it.
+                    val canDiscount = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
+                    if (canDiscount && !(fxSettle && fxTarget != null)) FormField(
                         stringResource(Res.string.med_settlement_discount),
                         discount,
                         { discount = it; error = null },
@@ -490,7 +507,7 @@ fun MoneyEditorScreen(
         )
         "account", "to" -> PickerSheet(
             title = stringResource(Res.string.med_account),
-            options = moneyAccounts,
+            options = if (pick == "to") moneyAccounts.filter { it.id != account?.id } else moneyAccounts,
             label = { it.name },
             supporting = { if (it.type == AccountType.CASH) cashLabel else bankLabel },
             selected = { it.id == (if (pick == "to") toAccountId else account?.id) },
@@ -520,6 +537,13 @@ fun MoneyEditorScreen(
             onDismiss = { pick = null },
         ) }
     }
+    leaving?.let { leave ->
+        DiscardChangesDialog(
+            message = stringResource(Res.string.med_discard_message),
+            onDiscard = { leaving = null; leave() },
+            onKeepEditing = { leaving = null },
+        )
+    }
     newCategory?.let { text ->
         val errCatNameRequired = stringResource(Res.string.med_name_required)
         val errCatAccountExists = stringResource(Res.string.med_account_exists)
@@ -546,16 +570,25 @@ fun MoneyEditorScreen(
     }
 }
 
-internal fun refLabel(m: PaymentMethod): String = when (m) {
-    PaymentMethod.UPI -> "UPI reference / UTR"
-    PaymentMethod.CARD -> "Card approval code"
-    PaymentMethod.CHEQUE -> "Cheque number"
-    PaymentMethod.BANK -> "Bank reference"
-    PaymentMethod.CASH -> "Reference"
+/** Whether the user typed something into a money form: [amounts] may hold the [prefilled] balance of an invoice. */
+internal fun hasTypedMoney(amounts: List<String>, prefilled: String, other: List<String>): Boolean =
+    other.any { it.isNotBlank() } || amounts.any { it.isNotBlank() && it != prefilled }
+
+internal fun refLabel(m: PaymentMethod): StringResource = when (m) {
+    PaymentMethod.UPI -> Res.string.misc_ref_upi
+    PaymentMethod.CARD -> Res.string.misc_ref_card
+    PaymentMethod.CHEQUE -> Res.string.misc_ref_cheque
+    PaymentMethod.BANK -> Res.string.misc_ref_bank
+    PaymentMethod.CASH -> Res.string.misc_ref_cash
 }
 
 /** "Enter the …" message for a missing reference; keeps "UPI"/"UTR" in capitals. */
-private fun refMissing(m: PaymentMethod): String =
-    "Enter the " + refLabel(m).let { if (m == PaymentMethod.UPI) it else it.lowercase() }
+private fun refMissing(m: PaymentMethod): StringResource = when (m) {
+    PaymentMethod.UPI -> Res.string.misc_ref_missing_upi
+    PaymentMethod.CARD -> Res.string.misc_ref_missing_card
+    PaymentMethod.CHEQUE -> Res.string.misc_ref_missing_cheque
+    PaymentMethod.BANK -> Res.string.misc_ref_missing_bank
+    PaymentMethod.CASH -> Res.string.misc_ref_missing_cash
+}
 
 private data class Tender(val amount: String = "", val accountId: String? = null, val method: PaymentMethod = PaymentMethod.UPI, val ref: String = "")

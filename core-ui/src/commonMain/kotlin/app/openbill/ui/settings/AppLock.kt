@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.openbill.ui.AppContainer
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.FormField
 import app.openbill.ui.theme.BrandLogo
 import app.openbill.ui.theme.Spacing
@@ -112,6 +112,9 @@ import org.jetbrains.compose.resources.stringResource
  */
 class AppLockController(private val store: SettingsStore) {
     val isEnabled: Boolean get() = !runCatching { store.getString(KEY_PIN) }.getOrNull().isNullOrEmpty()
+    private val _enabled = MutableStateFlow(isEnabled)
+    /** [isEnabled] as it changes, for shells that keep the window out of Recents and screenshots meanwhile. */
+    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
     private val _locked = MutableStateFlow(isEnabled)
     val locked: StateFlow<Boolean> = _locked.asStateFlow()
     private var backgroundAt: Long? = null
@@ -137,6 +140,7 @@ class AppLockController(private val store: SettingsStore) {
     /** Sets the PIN, or turns the lock off when null. */
     suspend fun setPin(pin: String?) {
         store.putString(KEY_PIN, pin?.let { hashPin(it) } ?: "")
+        _enabled.value = isEnabled
     }
 
     /** The owner's (app-lock) PIN. */

@@ -20,7 +20,7 @@
     <string name="ied_customer_this_doc_is_for">Customer this %1$s is for</string>
     <string name="ied_supplier_bill_number">Supplier bill number</string>
     <string name="ied_debit_note_against">Debit note against</string>
-    <string name="ied_as_printed_on_supplier_invoice">As printed on the supplier\'s invoice</string>
+    <string name="ied_as_printed_on_supplier_invoice">As printed on the supplier's invoice</string>
     <string name="ied_godown">Godown</string>
     <string name="ied_stock_is_received_here">Stock is received here</string>
     <string name="ied_stock_moves_from_here">Stock moves from here</string>
@@ -35,7 +35,7 @@
     <string name="ied_no_items_yet">No items yet. Add one from your item list, or type a custom line.</string>
     <string name="ied_add_item">Add item</string>
     <string name="ied_custom_line">Custom line</string>
-    <string name="ied_no_item_has_barcode">No item has barcode \"%1$s\". Add it to an item first.</string>
+    <string name="ied_no_item_has_barcode">No item has barcode "%1$s". Add it to an item first.</string>
     <string name="ied_scan_or_type_barcode">Scan or type barcode</string>
     <string name="ied_notes">Notes</string>
     <string name="ied_notes_terms_printed">Notes / terms (printed on %1$s)</string>
@@ -49,11 +49,11 @@
     <string name="ied_issue_anyway">Issue anyway</string>
     <string name="ied_post_anyway">Post anyway</string>
     <string name="ied_go_back">Go back</string>
-    <string name="ied_check_gst_rates">Check GST rates</string>
+    <string name="ied_check_gst_rates">Check these rates</string>
     <string name="ied_ok">OK</string>
     <string name="ied_update_item_price_title">Update item price?</string>
-    <string name="ied_update_purchase_price_prompt">%1$s has a purchase price of %2$s. This line uses %3$s. Save %3$s as the item\'s purchase price for future bills?</string>
-    <string name="ied_update_sale_price_prompt">%1$s has a sale price of %2$s. This line uses %3$s. Save %3$s as the item\'s sale price for future bills?</string>
+    <string name="ied_update_purchase_price_prompt">%1$s has a purchase price of %2$s. This line uses %3$s. Save %3$s as the item's purchase price for future bills?</string>
+    <string name="ied_update_sale_price_prompt">%1$s has a sale price of %2$s. This line uses %3$s. Save %3$s as the item's sale price for future bills?</string>
     <string name="ied_purchase_price_updated">%1$s: purchase price updated</string>
     <string name="ied_sale_price_updated">%1$s: sale price updated</string>
     <string name="ied_could_not_update_item">Could not update the item: %1$s</string>

@@ -8,6 +8,7 @@ import app.openbill.core.domain.model.FirmSettings
 import app.openbill.core.domain.model.Godown
 import app.openbill.core.domain.model.Item
 import app.openbill.core.domain.model.StockDirection
+import app.openbill.core.domain.model.StockMovement
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherLine
 import app.openbill.core.domain.model.VoucherStatus
@@ -79,6 +80,24 @@ class StockPostingFakeTest {
         assertNull(stored?.number)
         assertNull(stored?.postedAt)
         assertTrue(fixture.stock.observeMovements(draft.id).first().isEmpty())
+    }
+
+    @Test
+    fun goodsComingInAreAcceptedWhileTheBalanceIsBelowZero(): Unit = runBlocking {
+        val fixture = fixture(negativeStockAllowed = false)
+        fixture.stock.record(
+            listOf(
+                StockMovement(
+                    id = "old", firmId = FIRM_ID, itemId = ITEM_ID, godownId = GODOWN_ID, voucherId = "old-sale",
+                    date = LocalDate(2026, 5, 1), quantity = Quantity.of(-5), createdAt = createdAt,
+                ),
+            ),
+        )
+        val draft = voucher(VoucherType.PURCHASE)
+        fixture.vouchers.saveDraft(draft)
+
+        PostVoucher(fixture.vouchers)(draft.id, postedAt)
+        assertEquals(Quantity.of(-3), fixture.balance())
     }
 
     @Test

@@ -114,6 +114,8 @@ private val HINDI_LABELS: Map<String, String> = mapOf(
     "transport mode" to "परिवहन का साधन",
     "vehicle no." to "वाहन संख्या",
     "lr/doc no." to "LR/दस्तावेज़ संख्या",
+    "original invoice no." to "मूल बीजक संख्या",
+    "supplier bill no." to "सप्लायर बिल संख्या",
     "po no." to "PO संख्या",
     "po date" to "PO तिथि",
     "e-way bill no." to "ई-वे बिल संख्या",

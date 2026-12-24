@@ -46,10 +46,11 @@ data class ItemStock(
  * Costing method: moving weighted average, per item across godowns, in movement order
  * (date, then creation time). An inward movement with a unit cost adds quantity x cost; one
  * without (a sales return, a transfer leg) comes in at the running average. Outward movements
- * leave at the running average, so transfers never change value. A reversal of an inward
+ * leave at the running average, so transfers never change value. The average is not rounded;
+ * only the value on hand is, to the paisa, and an outward costs the difference. A reversal of an inward
  * movement (negative quantity with a cost) removes value at that same cost. When the quantity
  * reaches zero or below the value resets to zero and the last average is kept for later
- * cost-less inwards.
+ * cost-less inwards; an inward after negative stock values only the quantity above zero.
  */
 object StockValuation {
     private const val UNIT = 10_000L
@@ -81,23 +82,34 @@ object StockValuation {
     class Walker {
         private var quantity = 0L
         private var value = 0L
-        private var average = 0L
+        // The running average as an exact fraction, value / quantity: rounded to paise it would put every outward off.
+        private var averageValue = 0L
+        private var averageQuantity = UNIT
         val valuePaise: Long get() = value
 
         /** Applies one movement; returns its value change in paise. */
         fun add(scaledQuantity: Long, unitCostPaise: Long?): Long {
             val before = value
-            value += Rounding.multiplyDivide(scaledQuantity, unitCostPaise ?: average, UNIT, RoundingMode.HALF_UP)
+            // An inward first covers a shortfall; only what is left over is on hand and has value.
+            val valued = if (quantity < 0L && scaledQuantity > 0L) maxOf(0L, quantity + scaledQuantity) else scaledQuantity
             quantity += scaledQuantity
             if (quantity <= 0L) {
                 value = 0L
+            } else if (unitCostPaise == null) {
+                value = averageOf(quantity)
             } else {
-                average = Rounding.multiplyDivide(value, UNIT, quantity, RoundingMode.HALF_UP)
+                value += Rounding.multiplyDivide(valued, unitCostPaise, UNIT, RoundingMode.HALF_UP)
+                averageValue = value
+                averageQuantity = quantity
             }
             return value - before
         }
 
-        fun result() = ItemValuation(Quantity.ofScaledUnits(quantity), Money.of(value), Money.of(average))
+        /** Value in paise of [scaledQuantity] at the running average. */
+        private fun averageOf(scaledQuantity: Long): Long =
+            Rounding.multiplyDivide(averageValue, scaledQuantity, averageQuantity, RoundingMode.HALF_UP)
+
+        fun result() = ItemValuation(Quantity.ofScaledUnits(quantity), Money.of(value), Money.of(averageOf(UNIT)))
     }
 
     /** [StockPeriodTotals] of one item's movements for [from]..[to]. */

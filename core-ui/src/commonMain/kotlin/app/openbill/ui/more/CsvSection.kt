@@ -9,9 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.collectAsState
 import app.openbill.ui.format.Fmt
-import app.openbill.ui.docLabels
+import app.openbill.ui.invoice.isPurchaseSide
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
@@ -27,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import app.openbill.core.domain.csv.CsvImport
 import app.openbill.core.model.Progress
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.ProgressOverlay
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -40,6 +40,7 @@ import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.SectionHeader
 import kotlinx.coroutines.flow.first
@@ -103,6 +104,18 @@ private suspend fun postOpenings(container: AppContainer, firmId: String, items:
 
 // attachmentOwners and attachmentExport live in core-domain (csv/AttachmentExport.kt), shared with the CLI.
 
+/**
+ * Leaves out rows already saved as a party, so importing a file twice does not double its opening balances. Matches
+ * like [MasterCsv.contacts]: by phone (last 10 digits), or by name when the row has no phone.
+ */
+internal fun CsvImport<Party>.withoutSaved(saved: List<Party>): CsvImport<Party> {
+    fun digits(p: String?) = p?.filter(Char::isDigit)?.takeLast(10)?.takeIf { it.length >= 6 }
+    val phones = saved.mapNotNull { digits(it.phone) }.toHashSet()
+    val names = saved.map { it.name.trim().lowercase() }.toHashSet()
+    val fresh = valid.filterNot { p -> digits(p.phone)?.let { it in phones } ?: (p.name.trim().lowercase() in names) }
+    return CsvImport(fresh, errors, openings, skipped + valid.size - fresh.size)
+}
+
 /** CSV import of parties and items (dry-run preview first, all rows or none), CSV export, and the recycle bin. */
 @Composable
 fun CsvSection(container: AppContainer, session: Session, listColors: ListItemColors) {
@@ -128,7 +141,7 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         val text = container.platform.openTextFile() ?: return@run null
         progress = Progress(getString(Res.string.csv_checking_rows))
         preview = entity to withContext(Dispatchers.Default) {
-            if (entity == "parties") MasterCsv.parties(text, firmId, container::newId, container.now())
+            if (entity == "parties") MasterCsv.parties(text, firmId, container::newId, container.now()).withoutSaved(repos.parties.observeParties(firmId).first().filter { it.deletedAt == null })
             else if (entity == "contacts") MasterCsv.contacts(text, firmId, repos.parties.observeParties(firmId).first().filter { it.deletedAt == null }, container::newId, container.now())
             else MasterCsv.items(
                 text, firmId, repos.catalog.observeUnits(firmId).first(), repos.catalog.observeItems(firmId).first().filter { it.deletedAt == null },
@@ -220,8 +233,14 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         },
     )
 
-    val bin by remember(firmId) { repos.vouchers.observeRecycleBin(firmId) }.collectAsState(initial = emptyList())
+    val deleted by remember(firmId) { repos.vouchers.observeRecycleBin(firmId) }.collectAsState(initial = emptyList())
+    val bin = deleted.filter { !it.type.isPurchaseSide() || can(app.openbill.core.domain.model.Permission.VIEW_PURCHASES) }
     var binOpen by remember { mutableStateOf(false) }
+    val binParties = remember(firmId) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    androidx.compose.runtime.LaunchedEffect(deleted, binOpen) {
+        if (binOpen) bin.mapNotNull { it.partyId }.distinct().filterNot { it in binParties }
+            .forEach { id -> repos.parties.findParty(id)?.let { binParties[id] = it.name } }
+    }
     if (can(app.openbill.core.domain.model.Permission.CREATE_VOUCHERS)) ListItem(
         headlineContent = { Text(stringResource(Res.string.csv_recycle_bin_count, bin.size)) },
         supportingContent = { Text(stringResource(Res.string.csv_recycle_bin_supporting)) },
@@ -238,8 +257,8 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
                     if (bin.isEmpty()) Text(stringResource(Res.string.csv_empty))
                     bin.forEach { v ->
                         ListItem(
-                            headlineContent = { Text(stringResource(Res.string.csv_draft_headline, stringResource(docLabels(v.type).title), Fmt.inr(v.total))) },
-                            supportingContent = { Text(stringResource(Res.string.csv_dated, Fmt.date(v.date))) },
+                            headlineContent = { Text(stringResource(Res.string.csv_draft_headline, stringResource(app.openbill.ui.money.moneyTitle(v.type)), Fmt.inr(v.total))) },
+                            supportingContent = { Text(listOfNotNull(v.partyId?.let { binParties[it] }, stringResource(Res.string.csv_dated, Fmt.date(v.date))).joinToString(" · ")) },
                             trailingContent = {
                                 TextButton(onClick = { run { repos.vouchers.restoreDraft(v.id, container.now()); getString(Res.string.csv_draft_restored) } }) { Text(stringResource(Res.string.csv_restore)) }
                             },
@@ -299,7 +318,7 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         )
     }
     // Import writes in one transaction (all rows or none), so it is not cancellable.
-    if (busy && progress != null) Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+    if (busy && progress != null && !LocalAppLocked.current) Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
         ProgressOverlay(progress, stringResource(Res.string.csv_csv_import))
     }
 }

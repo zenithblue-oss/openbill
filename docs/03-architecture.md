@@ -5,6 +5,11 @@ Linux) and two JVM surfaces that reuse the same core: the `openbill` CLI and the
 self-hosted OpenBill Server. The architecture optimizes for offline correctness, a single
 accounting core, and platform-native output.
 
+Some parts below are design, not code yet (checked 2026-12-23): the FTS5 search index (lists
+search with SQL `LIKE`) and `SecureStore` (no Keystore, DPAPI or libsecret; the sync token is a
+private plain-text file). [01-feature-inventory.md](01-feature-inventory.md) has the status per
+feature.
+
 ## 1. Goals and constraints
 
 Goals:
@@ -270,13 +275,17 @@ Rules:
   account and charge tax into the matching GST account. Inconsistent totals fail posting
   instead of producing an unbalanced journal.
 - Payment allocation does not create journal entries. It reduces the outstanding amount of
-  the invoice, which is derived as invoice total minus effective posted allocations.
+  the invoice, which is derived as invoice total minus effective posted allocations and the
+  posted credit or debit notes linked to that invoice, never below zero.
   Allocation rows are append-only. Allocation is validated against the payment balance,
   the invoice outstanding balance, firm, party, and document type.
 - Cancelling a payment appends reversal journal entries and leaves its allocations in
   place. Effective allocation queries ignore cancelled or deleted payments, so invoice
-  outstanding amounts and party balances recover without mutating history. Credit notes do
-  not net against invoice outstanding in this phase.
+  outstanding amounts and party balances recover without mutating history. The same holds for
+  a cancelled return. A return of an invoice already paid leaves its credit on the party's
+  account; a note without a link to an invoice does not net against any. Such a credit cannot
+  be allocated to another invoice yet, and a cash refund does not raise the outstanding amount
+  of the invoice again (see [15-parity-remaining.md](15-parity-remaining.md)).
 - The party ledger is derived from receivable/payable journal entries joined to their
   posted, non-deleted vouchers. It is not a separate mutable balance table. The opening
   balance comes from the party master's signed opening balance; the closing balance is the
@@ -543,7 +552,8 @@ Rules:
 - Write to a temporary file, verify, then atomically rename.
 - Restore validates the manifest, checksums, schema version, and available disk space
   before touching the current database.
-- Restore keeps a pre-restore safety copy until the user confirms success.
+- Restore keeps a pre-restore safety copy (`restore-safety-<UTC time>/` next to the
+  database); the app never deletes it.
 - Backups are forward-compatible through migrations; older app versions refuse newer
   schemas with a clear message.
 - Encryption envelope is versioned and optional in 1.0. An encrypted archive is the whole

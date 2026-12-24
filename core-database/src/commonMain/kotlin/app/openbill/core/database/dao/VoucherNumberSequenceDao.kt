@@ -19,6 +19,9 @@ interface VoucherNumberSequenceDao {
         financialYearId: String,
     ): VoucherNumberSequenceEntity?
 
+    @Query("SELECT * FROM voucher_number_sequences WHERE firmId = :firmId AND documentType = :documentType")
+    suspend fun allYears(firmId: String, documentType: String): List<VoucherNumberSequenceEntity>
+
     @Upsert
     suspend fun upsert(sequence: VoucherNumberSequenceEntity)
 

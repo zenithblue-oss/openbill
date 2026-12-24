@@ -5,14 +5,22 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.openbill.core.database.OpenBillDatabase
 import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.AppUser
+import app.openbill.core.domain.model.ExportDetails
+import app.openbill.core.domain.model.ExportType
+import app.openbill.core.domain.model.OpeningBalanceType
 import app.openbill.core.domain.model.PermissionDeniedException
 import app.openbill.core.domain.model.Role
+import app.openbill.core.domain.model.VoucherLine
+import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.report.ReportKind
 import app.openbill.core.domain.report.ReportPeriod
 import app.openbill.core.domain.report.Reports
 import app.openbill.core.domain.report.loadReportData
 import app.openbill.core.domain.repository.Repositories
 import app.openbill.core.model.Money
+import app.openbill.core.model.Quantity
+import app.openbill.core.model.Rate
+import app.openbill.core.tax.TaxMode
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -75,12 +83,109 @@ class RoomAccessTest {
         assertFailsWith<PermissionDeniedException> { repos.parties.archiveParty("party-1", ARCHIVED_AT) }
         assertFailsWith<PermissionDeniedException> { repos.users.saveUser(cashier.copy(role = Role.MANAGER)) }
         assertFailsWith<PermissionDeniedException> { repos.firms.eraseFirm("firm-1") }
-        repos.parties.saveParty(testParty(id = "party-2", addresses = emptyList()).copy(creditLimit = null))
-        assertFailsWith<PermissionDeniedException>("a new party with a credit limit") { repos.parties.saveParty(testParty(id = "party-3", addresses = emptyList())) }
+        repos.parties.saveParty(testParty(id = "party-2", addresses = emptyList()).copy(creditLimit = null, openingBalance = Money.ZERO))
+        assertFailsWith<PermissionDeniedException>("a new party with a credit limit") { repos.parties.saveParty(testParty(id = "party-3", addresses = emptyList()).copy(openingBalance = Money.ZERO)) }
 
         Access.current = null
         repos.vouchers.saveDraft(testVoucher(id = "v-6", lines = listOf(itemLine.copy(id = "v-6-l", rate = Money.of(1))), charges = emptyList()))
         repos.vouchers.cancel("v-1", "typo", CANCELLED_AT)
+    }
+
+    @Test
+    fun cashierKeepsTheItemsTermsUnlessTheOrderHasOthers(): Unit = runBlocking {
+        val line = testLine(id = "l", itemId = "item-1")
+        val special = mapOf(
+            "free quantity" to line.copy(freeQuantity = Quantity.of(1)),
+            "tax-inclusive rate" to line.copy(taxMode = TaxMode.INCLUSIVE),
+            "GST rate" to line.copy(taxRate = Rate.ofPercent(5)),
+        )
+        fun voucher(id: String, line: VoucherLine, type: VoucherType = VoucherType.SALE, order: String? = null) =
+            testVoucher(id = id, type = type, lines = listOf(line.copy(id = "$id-l")), charges = emptyList()).copy(referenceVoucherId = order)
+        special.forEach { (what, changed) -> repos.vouchers.saveDraft(voucher("so $what", changed, VoucherType.SALES_ORDER)) }
+
+        Access.current = cashier
+        special.forEach { (what, changed) ->
+            assertFailsWith<PermissionDeniedException>(what) { repos.vouchers.saveDraft(voucher("v $what", changed)) }
+            repos.vouchers.saveDraft(voucher("v $what", changed, order = "so $what"))
+        }
+        val untaxed = voucher("v-lut", line.copy(taxRate = Rate.ofPercent(0)))
+        assertFailsWith<PermissionDeniedException> { repos.vouchers.saveDraft(untaxed) }
+        repos.vouchers.saveDraft(untaxed.copy(export = ExportDetails(ExportType.EXPORT_UNDER_LUT)))
+
+        repos.vouchers.saveDraft(testPaymentVoucher("r-1"))
+        assertFailsWith<PermissionDeniedException>("a settlement discount") {
+            repos.vouchers.saveDraft(testPaymentVoucher("r-2").copy(discount = Money.of(500)))
+        }
+    }
+
+    @Test
+    fun openingBalanceNeedsMasterRightsAndOpenBooksAndIsAudited(): Unit = runBlocking {
+        val party = repos.parties.findParty("party-1")!!
+        Access.current = cashier
+        repos.parties.saveParty(party.copy(phone = "9000000000"))
+        assertFailsWith<PermissionDeniedException> { repos.parties.saveParty(party.copy(openingBalance = Money.ZERO)) }
+        assertFailsWith<PermissionDeniedException>("the other side") { repos.parties.saveParty(party.copy(openingBalanceType = OpeningBalanceType.CREDIT)) }
+
+        Access.current = null
+        repos.parties.saveParty(party.copy(openingBalance = Money.of(500), openingBalanceType = OpeningBalanceType.CREDIT))
+        assertTrue(repos.audit.observeRecent("firm-1", 100).first().any { it.action == "party.updated" && it.detailsJson == """{"openingBalance":-500,"oldOpeningBalance":12345}""" })
+        repos.firms.saveSettings(testSettings(negativeStockAllowed = true).copy(lockDate = LocalDate(2026, 4, 30)))
+        assertFailsWith<IllegalArgumentException> { repos.parties.saveParty(party) }
+        // A party added after the lock still brings its opening balance, given the rights.
+        val added = testParty(id = "party-new", addresses = emptyList()).copy(creditLimit = null)
+        Access.current = cashier
+        assertFailsWith<PermissionDeniedException> { repos.parties.saveParty(added) }
+        Access.current = null
+        repos.parties.saveParty(added)
+        assertEquals(added.openingBalance, repos.parties.findParty("party-new")?.openingBalance)
+    }
+
+    @Test
+    fun cashierBillsPartOfAnOrderWithTheFreeQuantityItStillAllows(): Unit = runBlocking {
+        fun bill(id: String, quantity: Long, free: Long, type: VoucherType = VoucherType.SALE) = testVoucher(
+            id = id,
+            type = type,
+            lines = listOf(
+                testLine(id = "$id-l", itemId = "item-1", quantity = Quantity.of(quantity))
+                    .copy(freeQuantity = Quantity.of(free), sourceLineId = "so-l".takeIf { type == VoucherType.SALE }),
+            ),
+            charges = emptyList(),
+        ).copy(referenceVoucherId = "so".takeIf { type == VoucherType.SALE })
+        repos.vouchers.saveDraft(bill("so", 10, 3, VoucherType.SALES_ORDER))
+        repos.vouchers.post("so", POSTED_AT)
+
+        Access.current = cashier
+        repos.vouchers.saveDraft(bill("part-1", 4, 2))
+        repos.vouchers.saveDraft(bill("part-1", 3, 2)) // changing the draft does not count its own free units twice
+        assertFailsWith<PermissionDeniedException>("only 1 of 3 is left") { repos.vouchers.saveDraft(bill("part-2", 4, 2)) }
+        repos.vouchers.saveDraft(bill("part-2", 4, 1))
+        assertFailsWith<PermissionDeniedException>("nothing is left") { repos.vouchers.saveDraft(bill("part-3", 2, 1)) }
+        repos.vouchers.saveDraft(bill("part-3", 2, 0))
+    }
+
+    @Test
+    fun cashierReturnsAtTheInvoicesOwnPriceAndDiscountOnly(): Unit = runBlocking {
+        repos.catalog.saveItem(testItem(id = "item-s", name = "Fitting", sku = "F-1", trackInventory = false))
+        // Off-list price and a discount, as an owner billed it.
+        val billed = testLine(id = "inv-l", itemId = "item-s", quantity = Quantity.of(2)).copy(rate = Money.of(9_000), discount = Money.of(1_000))
+        repos.vouchers.saveDraft(testVoucher(id = "inv", lines = listOf(billed), charges = emptyList()))
+        repos.vouchers.post("inv", POSTED_AT)
+        fun note(id: String, change: (VoucherLine) -> VoucherLine = { it }) = testVoucher(
+            id = id, type = VoucherType.CREDIT_NOTE, charges = emptyList(),
+            lines = listOf(change(billed.copy(id = "$id-l", quantity = Quantity.of(1), discount = Money.of(500), sourceLineId = "inv-l"))),
+        ).copy(referenceVoucherId = "inv")
+
+        Access.current = cashier
+        assertFailsWith<PermissionDeniedException>("another price") { repos.vouchers.saveDraft(note("r-1") { it.copy(rate = Money.of(9_100)) }) }
+        assertFailsWith<PermissionDeniedException>("another discount") { repos.vouchers.saveDraft(note("r-1") { it.copy(discount = Money.ZERO) }) }
+        assertFailsWith<PermissionDeniedException>("the list price is another price here") {
+            repos.vouchers.saveDraft(note("r-1") { it.copy(rate = Money.of(10_000), discount = Money.ZERO) })
+        }
+        assertFailsWith<PermissionDeniedException>("another tax mode") { repos.vouchers.saveDraft(note("r-1") { it.copy(taxMode = TaxMode.INCLUSIVE) }) }
+        assertFailsWith<PermissionDeniedException>("no invoice line") { repos.vouchers.saveDraft(note("r-1") { it.copy(sourceLineId = null) }) }
+        assertFailsWith<PermissionDeniedException>("a sale keeps to the list") { repos.vouchers.saveDraft(note("s-1").copy(type = VoucherType.SALE)) }
+        repos.vouchers.saveDraft(note("r-1"))
+        repos.vouchers.post("r-1", POSTED_AT)
     }
 
     @Test
@@ -89,7 +194,7 @@ class RoomAccessTest {
         val type = app.openbill.core.domain.model.VoucherType.PAYMENT_IN
         val made = app.openbill.core.domain.usecase.MoneyVouchers.discountAccount(repos.ledger, "firm-1", type, { "acc-d" }, CREATED_AT)
         assertEquals("Discount allowed", made.name)
-        assertEquals("acc-d", app.openbill.core.domain.usecase.MoneyVouchers.discountAccount(repos.ledger, "firm-1", type, { "acc-x" }, CREATED_AT).id, "found, not made twice")
+        assertEquals(made.id, app.openbill.core.domain.usecase.MoneyVouchers.discountAccount(repos.ledger, "firm-1", type, { "acc-x" }, CREATED_AT).id, "found, not made twice")
         assertFailsWith<PermissionDeniedException> { repos.ledger.saveAccount(made.copy(name = "Renamed")) }
         assertFailsWith<IllegalArgumentException>("never overwrites") { repos.ledger.createSystemAccount(made.copy(name = "Renamed")) }
     }

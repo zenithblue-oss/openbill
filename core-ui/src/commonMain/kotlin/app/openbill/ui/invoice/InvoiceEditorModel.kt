@@ -5,6 +5,8 @@ import app.openbill.core.domain.model.Item
 import app.openbill.core.domain.model.Permission
 import app.openbill.core.domain.model.Orders
 import app.openbill.core.domain.model.Party
+import app.openbill.core.domain.model.ReturnTerms
+import app.openbill.core.domain.model.Returns
 import app.openbill.core.domain.model.isOrder
 import app.openbill.core.domain.model.orderTarget
 import app.openbill.core.domain.model.Voucher
@@ -68,6 +70,10 @@ data class LineForm(
     val listPrices: List<Money> = emptyList(),
     /** Read-only note under the rate: the party's special rate and the last rates charged to it. */
     val rateHint: String? = null,
+    /** Returns: price and discount of the invoice line taken back. */
+    val returnTerms: ReturnTerms? = null,
+    /** The discount text that still follows [quantity] by [returnTerms]; another text was typed by hand and stays. */
+    val autoDiscount: String? = null,
 )
 
 object LineRules {
@@ -93,6 +99,17 @@ object LineRules {
     }
 
     /**
+     * The price to offer for [item] after a line billed it at another rate, or null when nothing changed. Item and party
+     * prices are always before GST, so a rate that includes it is converted first, for the comparison and for the offer.
+     */
+    fun changedItemPrice(line: DraftLine, item: Item, purchase: Boolean, listPrices: List<Money>): Money? {
+        // One unit without discount; the taxable value does not depend on the state codes.
+        val price = InvoiceMath.summarize(listOf(line.copy(quantity = Quantity.of(1), discount = Money.ZERO)), "29", "29", false, app.openbill.core.model.RoundingMode.HALF_UP).taxable
+        val master = if (purchase) item.purchasePrice else item.salePrice
+        return price.takeIf { it > Money.ZERO && it != master && it !in listPrices }
+    }
+
+    /**
      * An item line on a foreign-currency invoice: the rupee rate converted at [exchangeRate], and
      * the list prices too, so a cashier keeping the converted price is not changing it.
      */
@@ -104,10 +121,43 @@ object LineRules {
         )
     }
 
+    /** [amount] at the rate [from] as an amount at the rate [to] with the same rupee value; null is rupees. */
+    fun convert(amount: Money, from: Quantity?, to: Quantity?): Money {
+        val inr = if (from == null) amount else InvoiceMath.toInr(amount, from)
+        return if (to == null) inr else InvoiceMath.fromInr(inr, to)
+    }
+
+    /** An entered [line] in another currency, at the same rupee value. */
+    fun convert(line: DraftLine, from: Quantity?, to: Quantity?): DraftLine {
+        val next = line.copy(rate = convert(line.rate, from, to))
+        // Rounding the rate can take the line's value just below a discount that covers all of it.
+        return next.copy(discount = line.discountPercent?.let { InvoiceMath.percentOf(next.gross, it) } ?: minOf(convert(line.discount, from, to), next.gross))
+    }
+
+    /** Text for a line whose rupee value moved by more than 1 % because [convert] rounds the unit price to 0.01; null otherwise. */
+    fun roundingNote(line: DraftLine, next: DraftLine, from: Quantity?, to: Quantity?): String? {
+        val old = convert(line.gross, from, null)
+        val new = convert(next.gross, to, null)
+        val moved = if (new > old) new - old else old - new
+        return if (moved * 100 > old) "${line.description}: ${old.formatInr()} is now ${new.formatInr()}" else null
+    }
+
     /** [text] read as a quantity of the alternate unit, converted to the primary unit; null if not a quantity. */
     fun fromAltUnits(text: String, factor: Quantity): String? {
         val q = Parse.quantity(text) ?: return null
         return Quantity.ofScaledUnits(app.openbill.core.model.Rounding.multiplyDivide(q.scaledUnits, factor.scaledUnits, 10_000L, app.openbill.core.model.RoundingMode.HALF_UP)).format()
+    }
+
+    /** Gives the form of a return line the [terms] of its invoice line. */
+    fun asReturn(form: LineForm, line: DraftLine, terms: ReturnTerms?): LineForm =
+        form.copy(returnTerms = terms, autoDiscount = form.discount.takeIf { terms?.keeps(line.quantity, line.discount) == true })
+
+    /** Changes the quantity; on a return the invoice's discount goes down with it. */
+    fun withQuantity(form: LineForm, text: String): LineForm {
+        val next = form.copy(quantity = text)
+        val terms = form.returnTerms?.takeIf { form.discount == form.autoDiscount } ?: return next
+        val discount = terms.discountFor(Parse.quantity(text) ?: return next).let { if (it.paise == 0L) "" else it.format() }
+        return next.copy(discount = discount, autoDiscount = discount)
     }
 
     fun fromDraft(line: DraftLine, item: Item? = null, altUnitSymbol: String? = null): LineForm = LineForm(
@@ -169,16 +219,28 @@ object LineRules {
         val errors = mutableMapOf<String, UiText>()
         if (form.description.isBlank()) errors["description"] = UiText(Res.string.val_line_description_required)
         val qty = Parse.quantity(form.quantity)
-        if (qty == null || qty <= Quantity.of(0)) errors["quantity"] = UiText(Res.string.val_line_quantity_positive)
+        val free = if (form.freeQuantity.isBlank()) Quantity.of(0) else Parse.quantity(form.freeQuantity)
+        // A return can take back free units alone.
+        val freeOnly = qty == Quantity.of(0) && form.returnTerms != null && free != null && free > Quantity.of(0)
+        if (!freeOnly && (qty == null || qty <= Quantity.of(0))) errors["quantity"] = UiText(Res.string.val_line_quantity_positive)
         val rate = Parse.money(form.rate)
         if (rate == null || rate.paise < 0) errors["rate"] = UiText(Res.string.val_line_rate_valid)
-        if (form.listPrices.isNotEmpty() && !Access.can(Permission.MANAGE_MASTERS)) {
+        // A return that keeps the invoice's own price and discount changes neither.
+        val keepsInvoice = qty != null && rate != null && form.returnTerms?.let { t ->
+            t.rate == rate && discountAmount(form.discount, InvoiceMath.gross(qty, rate))?.let { t.keeps(qty, it) } == true
+        } == true
+        val terms = form.returnTerms.takeIf { form.itemId != null }
+        if (terms != null && !Access.can(Permission.MANAGE_MASTERS)) {
+            if (qty != null && rate != null && !keepsInvoice) {
+                if (rate != terms.rate) errors["rate"] = UiText(Res.string.val_line_rate_permission)
+                else errors["discount"] = UiText(Res.string.val_line_discount_permission)
+            }
+        } else if (form.listPrices.isNotEmpty() && !Access.can(Permission.MANAGE_MASTERS)) {
             if (rate != null && rate !in form.listPrices) errors["rate"] = UiText(Res.string.val_line_rate_permission)
             if (form.discount.isNotBlank() && discountAmount(form.discount, Money.of(100_000_00L))?.paise != 0L) errors["discount"] = UiText(Res.string.val_line_discount_permission)
         }
         Validation.hsnError(form.hsnSac.orEmpty())?.let { errors["hsn"] = it }
         if (form.trackBatch && form.batchNumber.isBlank()) errors["batch"] = UiText(Res.string.val_line_batch_required)
-        val free = if (form.freeQuantity.isBlank()) Quantity.of(0) else Parse.quantity(form.freeQuantity)
         if (free == null || free < Quantity.of(0)) errors["free"] = UiText(Res.string.val_line_free_qty)
         val serials = serialList(form.serials)
         if (form.trackSerial && qty != null && free != null) {
@@ -253,7 +315,73 @@ data class InvoiceEditorState(
     val dirty: Boolean = false,
     /** Shown once when leaving zero-rated export with custom lines still at the stored 0%. */
     val rateNotice: String? = null,
-)
+    /** Lines and charges from before the currency and rate fields were touched; null once something else changes. */
+    val currencyBase: CurrencyBase? = null,
+    /** By line key, the [LineRules.roundingNote] texts not shown yet. */
+    val roundingNotes: Map<String, String> = emptyMap(),
+    /** Keys of lines whose price became 0 by conversion, until the user saves the line; a price entered or loaded as 0 is never here. */
+    val zeroedLines: Set<String> = emptySet(),
+) {
+    val zeroPriced: List<DraftLine> get() = lines.filter { it.key in zeroedLines && it.rate == Money.ZERO }
+
+    /** The foreign currency and rupees per unit that [lines] and [charges] are in, or null for rupees. */
+    fun exchange(): Pair<String, Quantity>? = DocFieldRules.exchange(fields).takeIf { DocFieldRules.supportsExport(type) }
+
+    /**
+     * Keeps the rupee value of the lines and charges when the currency is set, changed or removed since [before]. A new
+     * rate for the same currency leaves the foreign prices alone. A rate is typed digit by digit, so every
+     * keystroke starts from [currencyBase], not from amounts converted at a half-typed rate. The notice about
+     * rounded prices waits for the end of the typing, too.
+     */
+    internal fun repriced(before: InvoiceEditorState): InvoiceEditorState =
+        converted(before).let { if (it.currencyBase == null) it.withRoundingNotice() else it }
+
+    /** Adds or replaces a line saved in the line form; a 0 the user saves there is meant. */
+    internal fun withLine(line: DraftLine): InvoiceEditorState {
+        val idx = lines.indexOfFirst { it.key == line.key }
+        // The line form does not carry the order or invoice link; keep it across edits.
+        val next = if (idx >= 0) lines.toMutableList().also { it[idx] = line.copy(sourceLineId = lines[idx].sourceLineId) } else lines + line
+        return copy(lines = next, errors = errors - "lines", zeroedLines = zeroedLines - line.key)
+    }
+
+    /** Moves [roundingNotes] into the [rateNotice] dialog. */
+    internal fun withRoundingNotice(): InvoiceEditorState = if (roundingNotes.isEmpty()) this else copy(
+        rateNotice = listOfNotNull(
+            rateNotice,
+            "Prices are rounded to 0.01, so the value of these lines changed by more than 1%. Open each line and check its price.\n" +
+                roundingNotes.values.joinToString("\n"),
+        ).joinToString("\n\n"),
+        roundingNotes = emptyMap(),
+    )
+
+    private fun converted(before: InvoiceEditorState): InvoiceEditorState {
+        val typing = fields != before.fields &&
+            fields.copy(currency = before.fields.currency, exchangeRate = before.fields.exchangeRate) == before.fields
+        val to = exchange()
+        if (!typing && to == before.exchange()) {
+            // A line edited or removed just now needs no notice any more.
+            val untouched = lines.filter { it in before.lines }.map { it.key }.toSet()
+            return copy(currencyBase = null, roundingNotes = roundingNotes.filterKeys { it in untouched })
+        }
+        // Editing the currency code after a new rate for the same currency starts from that new rate.
+        val settled = before.exchange()
+        val rateDone = fields.currency != before.fields.currency && settled != null && settled.first == before.currencyBase?.exchange?.first
+        val base = before.currencyBase?.takeIf { typing && !rateDone } ?: CurrencyBase(settled, before.lines, before.charges, before.zeroedLines)
+        val from = base.exchange
+        val same = from?.first == to?.first
+        val next = if (same) base.lines else base.lines.map { LineRules.convert(it, from?.second, to?.second) }
+        val pairs = base.lines.zip(next)
+        return copy(
+            lines = next,
+            roundingNotes = if (same) emptyMap() else pairs.mapNotNull { (a, b) -> LineRules.roundingNote(a, b, from?.second, to?.second)?.let { a.key to it } }.toMap(),
+            zeroedLines = base.zeroedLines + pairs.filter { (a, b) -> a.rate != Money.ZERO && b.rate == Money.ZERO }.map { it.first.key },
+            charges = if (same) base.charges else base.charges.map { it.copy(amount = LineRules.convert(it.amount, from?.second, to?.second)) },
+            currencyBase = base.takeIf { typing },
+        )
+    }
+}
+
+data class CurrencyBase(val exchange: Pair<String, Quantity>?, val lines: List<DraftLine>, val charges: List<DraftCharge>, val zeroedLines: Set<String>)
 
 class InvoiceEditorModel(
     private val container: AppContainer,
@@ -280,6 +408,8 @@ class InvoiceEditorModel(
     private var existing: Voucher? = null
     /** Keys of custom lines loaded from a zero-rated draft (their real rate was not stored). */
     private var zeroRatedCustom: Set<String> = emptySet()
+    /** Returns only: the invoice or bill, and the returns already made from it. */
+    private var returned: Pair<Voucher, List<Voucher>>? = null
 
     init {
         if (voucherId != null) scope.launch { load(voucherId) }
@@ -289,6 +419,7 @@ class InvoiceEditorModel(
     private suspend fun load(id: String, asReturn: Boolean = false) {
         val repos = container.repositories
         val found = repos.vouchers.findVoucher(id)
+        var linesNotice: String? = null
         val v = if (asReturn && found != null) {
             // A quotation/proforma/challan converts to an invoice (a quotation also to a sales
             // order), an order to its invoice or bill for what is still pending; a bill or
@@ -299,14 +430,26 @@ class InvoiceEditorModel(
                 return
             }
             val order = found.type.isOrder()
-            val earlier = if (order) repos.vouchers.observeConversions(found.id).first() else emptyList()
+            val earlier = if (order || !convert) repos.vouchers.observeConversions(found.id).first() else emptyList()
             val lines = if (order) {
                 Orders.conversionLines(found, earlier, container::newId) ?: run {
                     _state.update { it.copy(loaded = true, failure = "Nothing is pending on this order: it is fully invoiced, or a draft already holds the rest") }
                     return
                 }
-            } else {
+            } else if (convert) {
                 found.lines.map { it.copy(id = container.newId()) }
+            } else {
+                Returns.remainingLines(found, earlier, container::newId) ?: run {
+                    val left = Returns.valueLeft(found, earlier)
+                    if (left == Money.ZERO) {
+                        val type = if (found.type == VoucherType.PURCHASE) VoucherType.DEBIT_NOTE else VoucherType.CREDIT_NOTE
+                        _state.update { it.copy(loaded = true, type = type, failure = "Nothing is left to return: everything on ${found.number} has already been returned") }
+                        return
+                    }
+                    linesNotice = "All items on ${found.number} have been returned, but ${left.formatInr()} is not credited yet. " +
+                        "To credit it (freight or another charge), add a custom line with its amount and GST rate."
+                    emptyList()
+                }
             }
             // Charges (freight, packing) are billed once, with the first conversion of an order.
             val chargesOnce = !order || earlier.none { it.status != VoucherStatus.CANCELLED }
@@ -339,6 +482,7 @@ class InvoiceEditorModel(
             return
         }
         if (!asReturn) existing = v
+        loadReturned(v.type, v.referenceVoucherId)
         val party = v.partyId?.let { repos.parties.findParty(it) }
         val units = repos.catalog.observeUnits(firm.id).first().associateBy { it.id }
         // Zero-rated exports store 0% lines; reload the item's own rate so switching back to a
@@ -365,27 +509,44 @@ class InvoiceEditorModel(
             fields = DocFieldRules.from(v, labels, keepShipping = !asReturn || found?.type?.isIssueOnly() == true),
             lines = lines,
             charges = v.charges.sortedBy { it.sortOrder }.map(InvoiceMath::fromVoucherCharge),
+            errors = linesNotice?.let { mapOf("lines" to it) }.orEmpty(),
         ).recalculated()
+    }
+
+    private suspend fun loadReturned(type: VoucherType, invoiceId: String?) {
+        if (type != VoucherType.CREDIT_NOTE && type != VoucherType.DEBIT_NOTE) return
+        val vouchers = container.repositories.vouchers
+        returned = invoiceId?.let { vouchers.findVoucher(it) }?.let { it to vouchers.observeConversions(it.id).first() }
+    }
+
+    /** A return's round-off makes several part returns add up to the invoice, see [Returns.total]. */
+    private fun TaxSummary.withinInvoice(roundToRupee: Boolean): TaxSummary {
+        val (invoice, returns) = returned ?: return this
+        val exact = grandTotal - roundOff
+        // The draft being edited is not posted, so it is never among the returns that count.
+        val total = Returns.total(invoice, returns, exact) { if (roundToRupee) it.roundToRupee(session.settings.roundingMode) else it }
+        return copy(roundOff = total - exact, grandTotal = total)
     }
 
     private fun InvoiceEditorState.recalculated(): InvoiceEditorState = runCatching {
         val export = fields.exportType.takeIf { DocFieldRules.supportsExport(type) }
-        val fx = DocFieldRules.exchange(fields).takeIf { export != null }
+        val fx = exchange()
         // Foreign-currency invoices are not rounded to the rupee: the buyer pays the exact amount.
+        val round = session.settings.roundToRupee && fx == null
         fun calc(rate: app.openbill.core.model.Quantity?) = InvoiceMath.summarize(
-            lines, firm.stateCode, placeOfSupply, session.settings.roundToRupee && fx == null, session.settings.roundingMode, charges,
+            lines, firm.stateCode, placeOfSupply, round, session.settings.roundingMode, charges,
             reverseCharge = fields.reverseCharge && DocFieldRules.supportsReverseCharge(type),
             export = export,
             exchangeRate = rate,
         )
-        Triple(calc(null), fx?.first, fx?.let { calc(it.second) })
+        Triple(calc(null).let { if (fx == null) it.withinInvoice(round) else it }, fx?.first, fx?.let { calc(it.second).withinInvoice(round) })
     }.fold(
         onSuccess = { (s, code, inr) -> copy(summary = s, currency = code, inrSummary = inr, calcError = null) },
         onFailure = { copy(summary = null, currency = null, inrSummary = null, calcError = it.message ?: "Cannot compute totals") },
     )
 
     private fun mutate(transform: (InvoiceEditorState) -> InvoiceEditorState) {
-        _state.update { transform(it).copy(dirty = true).recalculated() }
+        _state.update { transform(it).repriced(it).copy(dirty = true).recalculated() }
     }
 
     fun setParty(party: Party) = mutate {
@@ -438,12 +599,11 @@ class InvoiceEditorModel(
     fun setReferenceNumber(text: String) = mutate { it.copy(referenceNumber = text) }
     fun setGodown(id: String) = mutate { it.copy(godownId = id) }
 
-    fun upsertLine(line: DraftLine) = mutate { s ->
-        val idx = s.lines.indexOfFirst { it.key == line.key }
-        // The line form does not carry the order link; keep it across edits.
-        val lines = if (idx >= 0) s.lines.toMutableList().also { it[idx] = line.copy(sourceLineId = s.lines[idx].sourceLineId) } else s.lines + line
-        s.copy(lines = lines, errors = s.errors - "lines")
-    }
+    fun upsertLine(line: DraftLine) = mutate { it.withLine(line) }
+
+    /** The line form of a return knows the invoice line's price and discount. */
+    fun returnForm(form: LineForm, line: DraftLine): LineForm =
+        returned?.let { (invoice, returns) -> LineRules.asReturn(form, line, Returns.terms(invoice, returns, line.sourceLineId)) } ?: form
 
     fun removeLine(key: String) = mutate { s -> s.copy(lines = s.lines.filterNot { it.key == key }) }
 
@@ -469,12 +629,17 @@ class InvoiceEditorModel(
             if (post && s.party == null) put("party", "Choose a party")
             if (post && s.lines.isEmpty()) put("lines", "Add at least one item")
             if (s.summary == null) put("lines", s.calcError ?: "Totals could not be computed")
-            else if (post && s.summary.grandTotal <= Money.ZERO) put("lines", "Invoice total must be above zero")
+            // A return of free units, or of a few paise, can come to zero.
+            else if (post && (s.summary.grandTotal < Money.ZERO || (s.summary.grandTotal == Money.ZERO && returned == null))) put("lines", "Invoice total must be above zero")
+            // Drafts too: a reopened draft no longer knows that the price was not typed as 0.
+            if (s.zeroPriced.isNotEmpty()) put("lines", "Converting the currency rounded these prices to 0: ${s.zeroPriced.joinToString { it.description }}. Open each line and set its price, or save it at 0 if that is meant.")
         }
     }
 
     /** False until an existing draft has loaded (or if it could not be), so a save never forks a new voucher. */
-    fun canSave(s: InvoiceEditorState = _state.value): Boolean = s.loaded && (voucherId == null || existing != null)
+    fun canSave(s: InvoiceEditorState = _state.value): Boolean = s.loaded && (voucherId == null || existing != null) &&
+        // The source could not be used (nothing left, not posted): the empty form must not become an unlinked document.
+        (returnOf == null || s.referenceVoucherId != null)
 
     /**
      * Saves the draft, and posts it (allocating the number) when [post] is true. [hold] parks the
@@ -487,7 +652,13 @@ class InvoiceEditorModel(
         poster: suspend (voucherId: String) -> Unit = { container.postVoucher(it, container.now()) },
         onDone: (voucherId: String, posted: Boolean) -> Unit,
     ) {
-        if (!canSave()) return
+        // A second press before the button is redrawn as busy must not save a second voucher.
+        if (!canSave() || _state.value.saving) return
+        // Saved right after typing the rate: show the rounded prices first; the next press saves.
+        if (_state.value.roundingNotes.isNotEmpty()) {
+            _state.update { it.withRoundingNotice() }
+            return
+        }
         val errors = validateForSave(post)
         if (errors.isNotEmpty()) {
             _state.update { it.copy(errors = errors, rejectedSaves = it.rejectedSaves + 1) }
@@ -556,7 +727,9 @@ class InvoiceEditorModel(
             runCatching { poster(id) }
                 .onSuccess { onDone(id, true) }
                 .onFailure { e ->
-                    _state.update { it.copy(saving = false, failure = "Saved as draft, but posting failed: ${e.message}") }
+                    // Another return may have been posted since this one was opened.
+                    loadReturned(s.type, s.referenceVoucherId)
+                    _state.update { it.copy(saving = false, failure = "Saved as draft, but posting failed: ${e.message}").recalculated() }
                 }
         }
     }

@@ -1,5 +1,7 @@
 package app.openbill.cli
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import app.openbill.core.data.roomRepositories
 import app.openbill.core.database.openBillDatabase
 import app.openbill.core.domain.model.FinancialYear
@@ -261,7 +263,7 @@ class CliTest {
     fun ordersConvertInPartAndShortClose() {
         seed()
         fun ok(vararg a: String) = run(*a).also { assertEquals(0, it.code, it.err) }
-        val so = ok("-q", "order", "create", "--party", "Acme Stores", "--date", "2026-10-01", "--line", "BOLT:10", "--line", "SVC:2@1000.00", "--post").out.trim()
+        val so = ok("-q", "order", "create", "--party", "Acme Stores", "--date", "2026-10-01", "--line", "BOLT:10+2", "--line", "SVC:2@1000.00", "--post").out.trim()
         assertEquals(5, run("order", "post", so).code)
         // Part delivery: 4 bolts now, no service yet.
         val inv = ok("-q", "order", "convert", so, "--qty", "1=4", "--qty", "2=0", "--date", "2026-10-05", "--post").out.trim()
@@ -270,7 +272,8 @@ class CliTest {
         assertTrue("\"orderStatus\": \"partial\"" in shown && "\"delivered\": \"4\"" in shown && "\"pending\": \"6\"" in shown, shown)
         assertEquals(3, run("order", "convert", so, "--qty", "1=7").code) // only 6 pending
         // The rest goes to a draft; a second convert finds nothing left (the draft reserves it).
-        ok("order", "convert", so, "--date", "2026-10-06")
+        val rest = ok("--json", "order", "convert", so, "--date", "2026-10-06").out
+        assertTrue("\"freeQuantity\": \"2\"" in rest, rest) // the part delivery left the free bolts open
         assertEquals(5, run("order", "convert", so).code)
         assertEquals(2, run("order", "short-close", so).code) // needs --yes
         ok("--yes", "order", "short-close", so, "--note", "Customer cancelled the rest")
@@ -307,6 +310,8 @@ class CliTest {
         assertEquals(5, run("recurring", "pause", "R1").code)
         assertTrue("\"made\": 0" in ok("--json", "recurring", "run", "--today", "2027-02-15").out)
         ok("recurring", "resume", "R1") // as of the fixed clock: no back-billing of paused months
+        val stopped = run("--json", "recurring", "run", "--today", "2027-04-15") // January to March, then no financial year
+        assertTrue(stopped.code == 3 && "\"made\": 3" in stopped.out && "No financial year covers" in stopped.out, stopped.err + stopped.out)
         assertEquals(2, run("recurring", "delete", "R1").code) // needs --yes
         ok("--yes", "recurring", "delete", "R1")
         assertEquals(4, run("recurring", "show", "R1").code)
@@ -381,10 +386,17 @@ class CliTest {
         seed()
         assertEquals(2, run("party", "add").code) // missing --name
         assertEquals(3, run("party", "add", "--name", "X", "--gstin", "BADGSTIN").code)
+        assertEquals(3, run("party", "add", "--name", "X", "--gstin", "27AAPFU0939F1ZX").code) // wrong check digit
+        assertEquals(3, run("party", "update", "Acme Stores", "--gstin", "27AAPFU0939F1ZX").code)
+        run("stock", "transfer", "BOLT", "--qty", "-3", "--to", "Main").let { assertTrue(it.code == 3 && "Transfer quantity" in it.err, it.err) }
         assertEquals(4, run("party", "show", "Nobody").code)
         assertEquals(4, run("--data-dir", File(root, "empty").path, "party", "list").code)
         assertEquals(0, run("db", "check").code)
         assertEquals(0, run("version").code)
+        val c = BundledSQLiteDriver().open(File(dataDir, "openbill.db").path)
+        c.execSQL("DROP TRIGGER audit_events_no_delete")
+        c.close()
+        run("db", "check").let { assertTrue(it.code == 7 && "missing: audit_events_no_delete" in it.out, it.out) }
     }
 
     @Test
@@ -429,6 +441,20 @@ class CliTest {
         assertTrue(run("stock", "ledger", "WSH").out.contains("7"))
         items.writeText("name,sku,unit,gst_rate,sale_price,opening_qty,godown\nBolt2,B2,pcs,18,2.00,5,Nowhere\n")
         assertEquals(3, run("import", "items", items.path).code) // unknown godown
+
+        // --json says imported only once the rows are written.
+        items.writeText("name,sku,unit,opening_qty\nBolt3,B3,pcs,5\n")
+        assertTrue("\"imported\": false" in run("--json", "import", "items", items.path, "--dry-run").out)
+        fun lockBooks(until: LocalDate?) {
+            val db = openBillDatabase(File(dataDir, "openbill.db").absolutePath)
+            runBlocking { db.roomRepositories().firms.saveSettings(FirmSettings(firmId = "F1", defaultGodownId = "G1", lockDate = until)) }
+            db.close()
+        }
+        lockBooks(LocalDate(2027, 3, 31)) // the opening stock adjustment cannot be posted
+        val failed = run("--json", "import", "items", items.path)
+        assertTrue(failed.code != 0 && "imported" !in failed.out, failed.out)
+        lockBooks(null)
+        assertTrue("\"imported\": true" in run("--json", "import", "items", items.path).out)
     }
 
     @Test

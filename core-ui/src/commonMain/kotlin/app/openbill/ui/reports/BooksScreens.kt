@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,8 +19,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,10 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import app.openbill.core.domain.model.FinancialYear
+import app.openbill.core.domain.model.Voucher
+import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.report.ReportTable
 import app.openbill.core.domain.usecase.BooksLock
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
@@ -42,10 +46,12 @@ import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.format.Fmt
 import app.openbill.ui.format.Parse
+import app.openbill.ui.money.moneyTitle
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import app.openbill.ui.res.Res
 import app.openbill.ui.res.books_activity_log
@@ -73,6 +79,7 @@ import app.openbill.ui.res.books_not_allowed
 import app.openbill.ui.res.books_not_locked_by_date
 import app.openbill.ui.res.books_open
 import app.openbill.ui.res.books_reopen
+import app.openbill.ui.res.comp_status_draft
 import app.openbill.ui.res.books_unlock
 import app.openbill.ui.res.books_year_closed
 import app.openbill.ui.res.books_year_reopened
@@ -156,6 +163,15 @@ fun BooksLockScreen(container: AppContainer, session: Session, onBack: () -> Uni
     }
 }
 
+/** Tells a document apart in a list: type, number (or [draft] and the date), [party] and amount. */
+internal fun documentSummary(v: Voucher, type: String, draft: String, party: String?): String = listOfNotNull(
+    type,
+    v.number ?: draft.takeIf { v.status == VoucherStatus.DRAFT },
+    party,
+    Fmt.inr(v.total).takeIf { v.total.paise != 0L },
+    Fmt.date(v.date).takeIf { v.number == null },
+).joinToString(" · ")
+
 /** Newest audit events with who made each, filterable by user and exportable as CSV. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -167,6 +183,8 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
     val names = users.associate { it.id to it.name }
     // No actor: written before users existed (or by the CLI), so the owner's.
     fun who(e: app.openbill.core.domain.model.AuditEvent) = names[e.actor ?: app.openbill.core.domain.model.Access.OWNER_ID] ?: e.actor ?: "Owner"
+    // What the listed events' documents are, looked up as their rows come into view.
+    val documents = remember { mutableStateMapOf<String, String>() }
     var filter by remember { mutableStateOf<String?>(null) }
     val events = filter?.let { id -> all.filter { (it.actor ?: app.openbill.core.domain.model.Access.OWNER_ID) == id } } ?: all
     fun at(e: app.openbill.core.domain.model.AuditEvent) = e.createdAt.toLocalDateTime(container.timeZone).let { "${Fmt.date(it.date)} ${it.time.toString().take(5)}" }
@@ -202,12 +220,20 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
                 }
                 if (events.isEmpty()) item { SectionHeader(stringResource(Res.string.books_no_activity_yet), Modifier.padding(horizontal = pageGutter)) }
                 items(events, key = { it.id }) { e ->
+                    LaunchedEffect(e.voucherId) {
+                        val v = e.voucherId?.takeIf { it !in documents }?.let { container.repositories.vouchers.findVoucher(it) } ?: return@LaunchedEffect
+                        val party = v.partyId?.let { container.repositories.parties.findParty(it)?.name }
+                        documents[v.id] = documentSummary(v, getString(moneyTitle(v.type)), getString(Res.string.comp_status_draft), party)
+                    }
                     ListItem(
                         headlineContent = { Text(e.action.replace('.', ' ').replace('_', ' ').replaceFirstChar { it.uppercase() }) },
                         supportingContent = {
                             // Flat JSON details read as "name: Ravi, role: cashier"; the CSV keeps the JSON.
                             val details = e.detailsJson?.removePrefix("{")?.removeSuffix("}")?.replace("\"", "")?.replace(",", ", ")?.replace(":", ": ")?.ifBlank { null }
-                            Text(listOfNotNull(at(e), who(e), e.entityType, details).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Column {
+                                e.voucherId?.let { documents[it] }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                Text(listOfNotNull(at(e), who(e), e.entityType, details).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         },
                     )
                 }

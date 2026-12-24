@@ -95,7 +95,7 @@
     <string name="more_save">Save</string>
     <string name="more_cancel">Cancel</string>
     <string name="more_payment_reminder_message">Payment reminder message</string>
-    <string name="more_text_sent_from_party_statement">Text sent from a party\'s statement; edit the wording</string>
+    <string name="more_text_sent_from_party_statement">Text sent from a party's statement; edit the wording</string>
     <string name="more_placeholders_party_firm">Placeholders: {party} {firm} {balance} {invoices} {upi}</string>
     <string name="more_reset_to_default">Reset to default</string>
 </resources>

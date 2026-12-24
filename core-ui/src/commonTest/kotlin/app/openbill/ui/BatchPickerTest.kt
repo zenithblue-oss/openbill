@@ -1,5 +1,6 @@
 package app.openbill.ui
 
+import app.openbill.core.model.Money
 import app.openbill.core.domain.model.Batch
 import app.openbill.core.domain.model.StockMovement
 import app.openbill.core.model.Quantity
@@ -29,5 +30,13 @@ class BatchPickerTest {
         assertEquals(listOf("SOON", "LATE", "NOEXP"), picked.map { it.first.batchNumber })
         assertEquals(Quantity.of(6), picked.first().second)
         assertEquals(4, Inventory.fefo(batches, moves, null).size)
+    }
+
+    @Test
+    fun blankUnitCostMeansThePurchasePrice() {
+        val price = Money.parse("120")
+        assertEquals(price, Inventory.unitCost(" ", price))
+        assertEquals(Money.parse("99.50"), Inventory.unitCost("99.50", price))
+        assertEquals(Money.ZERO, Inventory.unitCost("0", price))
     }
 }

@@ -3,22 +3,42 @@ package app.openbill.core.backup
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READWRITE
+import java.io.EOFException
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import javax.crypto.AEADBadTagException
 
 /** Why a backup operation failed; the CLI maps each kind to an exit code (docs/11-cli.md). */
 enum class BackupFailure { INVALID, INTEGRITY, SCHEMA_TOO_NEW, NO_SPACE, SYNC_ACTIVE }
 
-class BackupException(val kind: BackupFailure, message: String, cause: Throwable? = null) : Exception(message, cause)
+class BackupException(val kind: BackupFailure, message: String, cause: Throwable? = null) : Exception(message, cause) {
+    /** The message when it tells the user what to do; null for the kinds that can quote paths and system errors. */
+    val userMessage: String? get() = message.takeIf { kind != BackupFailure.INVALID && kind != BackupFailure.INTEGRITY }
+}
+
+/**
+ * Whether [e], thrown by [OpenBillBackup.verify], means the file is damaged or no OpenBill backup. False for a wrong
+ * password, a read or write error such as a full disk, and the kinds that have a [BackupException.userMessage].
+ */
+fun isDamagedBackup(e: Throwable): Boolean {
+    if (e !is BackupException) return e is EOFException
+    if (e.userMessage != null) return false
+    val cause = e.cause
+    return cause !is AEADBadTagException && (cause !is IOException || cause is EOFException || cause is ZipException)
+}
 
 /**
  * Where an installation keeps its data: the SQLite file plus attachment directories (firm logos
@@ -36,6 +56,9 @@ internal const val DATABASE_ENTRY = "database.sqlite"
 internal const val MANIFEST_ENTRY = "manifest.json"
 internal const val CHECKSUMS_ENTRY = "checksums.sha256"
 internal const val ATTACHMENTS = "attachments"
+
+/** Lies in a safety directory while [OpenBillBackup.commit] runs, so a start after a killed process can tell it was cut short. */
+internal const val INCOMPLETE = "restore-incomplete"
 
 /** Progress of a backup step: stage label, bytes done, bytes total (null = unknown). */
 typealias BackupProgress = (stage: String, done: Long, total: Long?) -> Unit
@@ -73,10 +96,10 @@ object OpenBillBackup {
     const val FORMAT_VERSION = 1
     private val driver = BundledSQLiteDriver()
 
-    /** `backup-<firm>-<timestamp>.openbill.zip` */
+    /** `backup-<firm>-<local time>.openbill.zip`; the names OpenBill itself sorts (auto-, restore-safety-) stay in UTC. */
     fun defaultFileName(firmName: String?, at: Instant): String {
         val slug = firmName?.lowercase()?.replace(Regex("[^a-z0-9]+"), "-")?.trim('-')?.take(40)?.ifBlank { null } ?: "openbill"
-        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(at)
+        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault()).format(at)
         return "backup-$slug-$stamp.openbill.zip"
     }
 
@@ -278,17 +301,22 @@ object OpenBillBackup {
 
     /**
      * Swaps the staged data in. The current database (with -wal/-shm) and attachment directories
-     * move to `restore-safety-<timestamp>/` next to the database, kept until the user deletes it;
-     * on any failure every move is undone. [prepared] must be on the same file system.
+     * move to `restore-safety-<timestamp>/` next to the database, kept until the user deletes it:
+     * only they know which copy holds the right data. On any failure every move is undone. [prepared] must be on the same file system.
+     * The new database arrives last: without it the restore did not happen, and the next start
+     * puts the old data back ([recoverInterruptedRestore]).
      */
     fun commit(prepared: PreparedRestore, target: DataLocation, now: Instant = Instant.now(), allowSynced: Boolean = false): File {
         requireNotSynced(target, allowSynced)
         resetSync(prepared.databaseFile)
         val db = target.databaseFile.absoluteFile
-        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(now)
-        val safety = File(db.parentFile, "restore-safety-$stamp").let { base ->
-            generateSequence(0) { it + 1 }.map { if (it == 0) base else File("${base.path}-$it") }.first { !it.exists() }
-        }.apply { mkdirs() }
+        val utc = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(now)
+        // Sorts after every copy already there, even when the clock was set back: a failed recovery tells the user the last folder by name.
+        val last = db.parentFile.list().orEmpty().filter { it.matches(Regex("restore-safety-\\d{8}-\\d{6}(-\\d+)?")) }.maxOrNull().orEmpty()
+        val base = "restore-safety-$utc".let { maxOf(it, last.take(it.length)) }
+        val safety = generateSequence(0) { it + 1 }.map { File(db.parentFile, if (it == 0) base else "$base-$it") }
+            .first { it.name > last && !it.exists() }.apply { mkdirs() }
+        val incomplete = File(safety, INCOMPLETE).apply { createNewFile() }
         val done = ArrayList<Pair<File, File>>() // from -> to, for rollback
         fun move(from: File, to: File) {
             to.parentFile.mkdirs()
@@ -300,19 +328,54 @@ object OpenBillBackup {
             target.attachmentDirs.forEach { (name, dir) ->
                 if (dir.exists()) move(dir, File(safety, "$ATTACHMENTS/$name"))
             }
-            move(prepared.databaseFile, db)
             target.attachmentDirs.forEach { (name, dir) ->
                 prepared.attachmentDir(name).takeIf { it.isDirectory }?.let { move(it, dir) }
             }
+            move(prepared.databaseFile, db)
         } catch (e: Exception) {
             done.asReversed().forEach { (from, to) -> runCatching { Files.move(to.toPath(), from.toPath(), StandardCopyOption.ATOMIC_MOVE) } }
+            if (db.exists()) closeEmptied(safety, db)
             throw BackupException(BackupFailure.INVALID, "Restore failed and was rolled back: ${e.message}", e)
         }
+        incomplete.delete()
         return safety
     }
 
+    /** After the old data went back from [safety] to [db]: removes the directory once the database reads, and only if nothing is left in it. */
+    private fun closeEmptied(safety: File, db: File) {
+        File(safety, INCOMPLETE).delete()
+        if (runCatching { schemaVersion(db) }.getOrDefault(0) == 0) return
+        // File.delete refuses a directory that still holds anything, so this cannot remove data.
+        File(safety, ATTACHMENTS).delete()
+        safety.delete()
+    }
+
     /**
-     * Pre-migration hook: when the database exists with an older schema than [currentSchemaVersion],
+     * Start-up hook, before the database is opened: when the process died inside [commit] and left no
+     * database, moves the old data back from its safety directory. [backupBeforeMigration] calls it.
+     */
+    fun recoverInterruptedRestore(target: DataLocation) {
+        val db = target.databaseFile.absoluteFile
+        db.parentFile.listFiles { f -> File(f, INCOMPLETE).isFile }.orEmpty().forEach { safety ->
+            if (!db.exists()) {
+                fun putBack(from: File, to: File) {
+                    if (from.exists()) Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                }
+                target.attachmentDirs.forEach { (name, dir) ->
+                    val old = File(safety, "$ATTACHMENTS/$name")
+                    // What stands there now came out of the archive, which the user still has.
+                    if (old.isDirectory) dir.deleteRecursively()
+                    putBack(old, dir)
+                }
+                // The database itself last, so a second interruption is recovered too.
+                listOf("-wal", "-shm", "-journal", "").forEach { putBack(File(safety, db.name + it), File(db.path + it)) }
+            }
+            closeEmptied(safety, db)
+        }
+    }
+
+    /**
+     * Pre-migration hook: finishes [recoverInterruptedRestore] first; then, when the database exists with an older schema than [currentSchemaVersion],
      * writes a backup into [backupDir] before Room migrates it. Returns the archive, or null.
      */
     fun backupBeforeMigration(
@@ -322,6 +385,7 @@ object OpenBillBackup {
         appVersion: String,
         onProgress: BackupProgress = NO_PROGRESS,
     ): File? {
+        recoverInterruptedRestore(source)
         val v = runCatching { schemaVersion(source.databaseFile) }.getOrDefault(0)
         if (v == 0 || v >= currentSchemaVersion) return null
         val now = Instant.now()
@@ -338,13 +402,14 @@ object OpenBillBackup {
     fun autoBackup(source: DataLocation, backupDir: File, appVersion: String, everyDays: Int = 1, keep: Int = 7, now: Instant = Instant.now()): File? {
         if (!source.databaseFile.isFile) return null
         fun autos() = backupDir.listFiles { f -> f.name.startsWith("auto-") && f.name.endsWith(".openbill.zip") }.orEmpty().sortedByDescending { it.name }
-        val newest = autos().firstOrNull()?.lastModified() ?: 0L
+        // One dated in the future (the clock was wrong) must not hold back the daily backups until that date.
+        val newest = autos().map { it.lastModified() }.filter { it <= now.toEpochMilli() }.maxOrNull() ?: 0L
         if (now.toEpochMilli() - newest < everyDays * 86_400_000L) return null
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(now)
         val out = File(backupDir, "auto-$stamp.openbill.zip")
         create(source, out, appVersion, now)
         out.setLastModified(now.toEpochMilli())
-        autos().drop(keep).forEach { it.delete() }
+        (autos() - out).drop(keep - 1).forEach { it.delete() } // never the new one, whatever dates the others carry
         return out
     }
 
@@ -372,7 +437,8 @@ object OpenBillBackup {
     /** Consistent copy of a live database. */
     fun snapshot(db: File, out: File) {
         out.delete()
-        val c = driver.open(db.path)
+        // Without the create flag: while a restore has the database moved away, an empty one made here would pass for the user's data.
+        val c = driver.open(db.path, SQLITE_OPEN_READWRITE)
         try {
             c.prepare("VACUUM INTO ?").use { it.bindText(1, out.path); it.step() }
         } finally {

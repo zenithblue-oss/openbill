@@ -358,13 +358,61 @@ class RoomPaymentRepositoryTest {
         }
     }
 
+    @Test
+    fun postedReturnsReduceWhatIsOpenOnTheirInvoice(): Unit = runBlocking {
+        seedMasterData()
+        suspend fun party() = ledger.partyBalance("firm-1", "party-1", LocalDate(2026, 5, 31)).net
+        val before = party()
+        val invoice = postSale("sale-1", 118_000L)
+        // The three ways to ask agree.
+        suspend fun open(): Money {
+            val open = payments.invoiceOutstanding(invoice.id)
+            assertEquals(open, payments.observeInvoiceOutstanding(invoice.id).first())
+            assertEquals(open, payments.outstandingInvoices("firm-1", "party-1", VoucherType.SALE).singleOrNull()?.outstanding ?: Money.ZERO)
+            return open
+        }
+        suspend fun giveBack(id: String, total: Long) = postSale(id, total, type = VoucherType.CREDIT_NOTE, returnOf = invoice.id)
+        suspend fun cancel(id: String) = vouchers.cancel(id, "Mistake", Instant.parse("2026-05-20T20:00:00Z"))
+
+        // 1,180.00 less returns of 236.00 and 400.00; the party owes the same sum, so nothing counts twice.
+        giveBack("return-1", 23_600L)
+        assertEquals(Money.of(94_400L), open())
+        giveBack("return-2", 40_000L)
+        assertEquals(Money.of(54_400L), open())
+        assertEquals(open(), party() - before)
+
+        val payment = postPayment("payment-1", 60_000L)
+        assertFailsWith<IllegalArgumentException>("more than is left after the returns") {
+            payments.allocate(payment.id, listOf(AllocationRequest(invoice.id, Money.of(54_401L))), POSTED_AT)
+        }
+        payments.allocate(payment.id, listOf(AllocationRequest(invoice.id, Money.of(54_400L))), POSTED_AT)
+        assertEquals(Money.ZERO, open())
+
+        // 1,180.00 - 236.00 - 544.00 paid.
+        cancel("return-2")
+        assertEquals(Money.of(40_000L), open())
+
+        // The rest of the invoice comes back after payment: nothing is open, and the 600.00 paid stays as the party's credit.
+        giveBack("return-3", 94_400L)
+        assertEquals(Money.ZERO, open())
+        assertEquals(Money.of(-60_000L), party() - before)
+        cancel(payment.id)
+        assertEquals(Money.ZERO, open())
+
+        val bill = postSale("purchase-1", 50_000L, type = VoucherType.PURCHASE)
+        postSale("purchase-return", 20_000L, type = VoucherType.DEBIT_NOTE, returnOf = bill.id)
+        assertEquals(Money.of(30_000L), payments.outstandingInvoices("firm-1", "party-1", VoucherType.PURCHASE).single().outstanding)
+    }
+
     private suspend fun postSale(
         id: String,
         total: Long,
         partyId: String = "party-1",
         type: VoucherType = VoucherType.SALE,
+        returnOf: String? = null,
     ): Voucher {
         val line = testLine(id = "line-$id", rate = Money.of(total)).copy(
+            description = if (returnOf == null) "Consulting service" else "Price difference",
             taxable = Money.of(total),
             tax = Money.ZERO,
             total = Money.of(total),
@@ -381,6 +429,7 @@ class RoomPaymentRepositoryTest {
             tax = Money.ZERO,
             roundOff = Money.ZERO,
             total = Money.of(total),
+            referenceVoucherId = returnOf,
         )
         vouchers.saveDraft(draft)
         return vouchers.post(id, POSTED_AT)

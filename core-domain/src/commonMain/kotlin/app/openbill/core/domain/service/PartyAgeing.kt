@@ -29,12 +29,12 @@ data class AgeingBuckets(
 data class AgeingSums(val positive: AgeingBuckets = AgeingBuckets(), val negative: AgeingBuckets = AgeingBuckets())
 
 object PartyAgeing {
-    /** Bucket sums of [movements] dated through [asOf], for [fromSums]. */
-    fun sums(movements: List<PartyMovement>, asOf: LocalDate): AgeingSums {
+    /** Bucket sums of [movements] dated through [asOf], aged on [measuredOn], for [fromSums]. */
+    fun sums(movements: List<PartyMovement>, asOf: LocalDate, measuredOn: LocalDate = asOf): AgeingSums {
         var pos = AgeingBuckets()
         var neg = AgeingBuckets()
         movements.filter { it.date <= asOf }.forEach { m ->
-            val b = bucket(m.date.daysUntil(asOf), m.net)
+            val b = bucket(m.date.daysUntil(measuredOn), m.net)
             if (m.net > Money.ZERO) pos += b else neg += b
         }
         return AgeingSums(pos, neg)
@@ -71,13 +71,14 @@ object PartyAgeing {
 
     /**
      * FIFO ageing of a party's ledger: movements of the opposite sign settle the oldest open
-     * amounts first. [opening] (party master opening balance) counts as the oldest item.
+     * amounts first. [opening] (party master opening balance) counts as the oldest item. Age is
+     * measured on [measuredOn], as in [overdue].
      */
-    fun of(opening: Money, movements: List<PartyMovement>, asOf: LocalDate): AgeingBuckets {
+    fun of(opening: Money, movements: List<PartyMovement>, asOf: LocalDate, measuredOn: LocalDate = asOf): AgeingBuckets {
         var b = AgeingBuckets()
         for ((date, amount) in openItems(opening, movements, asOf)) {
             val m = Money.of(amount)
-            val days = date?.daysUntil(asOf) ?: Int.MAX_VALUE
+            val days = date?.daysUntil(measuredOn) ?: Int.MAX_VALUE
             b = when {
                 days <= 30 -> b.copy(upTo30 = b.upTo30 + m)
                 days <= 60 -> b.copy(days31To60 = b.days31To60 + m)

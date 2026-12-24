@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -50,9 +49,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.Batch
 import app.openbill.core.domain.model.Godown
 import app.openbill.core.domain.model.Item
+import app.openbill.core.domain.model.Permission
 import app.openbill.core.domain.model.SerialStatus
 import app.openbill.core.domain.model.StockDirection
 import app.openbill.core.domain.model.StockMovement
@@ -64,11 +65,14 @@ import app.openbill.core.domain.usecase.StockLineInput
 import app.openbill.core.domain.usecase.StockVouchers
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
+import app.openbill.core.model.Ulid
 import app.openbill.ui.AppContainer
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSearchBar
 import app.openbill.ui.components.AppTopBar
+import app.openbill.ui.components.AskToDiscard
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.DateField
 import app.openbill.ui.components.EmptyState
@@ -233,7 +237,8 @@ object Inventory {
         val godowns = repos.catalog.observeGodowns(firmId).first()
         settings.defaultGodownId?.takeIf { id -> godowns.any { it.id == id } }?.let { return it }
         val godown = godowns.firstOrNull { it.isDefault } ?: godowns.firstOrNull() ?: Godown(
-            id = container.newId(),
+            // The same id on every synced device, so two of them never add this row twice.
+            id = Ulid.derived("godown", firmId, "Main godown").toString(),
             firmId = firmId,
             name = "Main godown",
             isDefault = true,
@@ -243,6 +248,20 @@ object Inventory {
         repos.firms.saveSettings(settings.copy(defaultGodownId = godown.id))
         return godown.id
     }
+
+    /** A typed unit cost; blank (or unreadable) means the purchase price, not zero. */
+    fun unitCost(text: String, purchasePrice: Money): Money =
+        if (text.isBlank()) purchasePrice else Parse.money(text) ?: purchasePrice
+
+    /** Cost prices, and stock values made from them, are for roles that manage prices or read reports. */
+    val seesCosts: Boolean
+        get() = Access.can(Permission.MANAGE_MASTERS) || Access.can(Permission.VIEW_REPORTS)
+
+    /** What each godown holds, or the [total] when none holds anything; null for an item without any movement. */
+    fun godownQuantities(byGodown: Map<String, Quantity>, godowns: List<Godown>, total: Quantity): String? =
+        if (byGodown.isEmpty()) null
+        else godowns.mapNotNull { g -> byGodown[g.id]?.takeIf { it.scaledUnits != 0L }?.let { "${g.name} ${Fmt.qty(it)}" } }
+            .joinToString(" · ").ifEmpty { Fmt.qty(total) }
 
     fun splitSerials(text: String): List<String> =
         text.split('\n', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
@@ -377,7 +396,7 @@ private fun StockValueCard(container: AppContainer, session: Session, onOpen: (l
         ListItem(
             leadingContent = { Icon(if (low > 0) Icons.Outlined.Warning else Icons.Outlined.ShoppingCart, contentDescription = null) },
             headlineContent = { Text(if (low > 0) pluralStringResource(Res.plurals.stock_n_items_low, low, low) else stringResource(Res.string.stock_in_hand)) },
-            supportingContent = { Text(stringResource(Res.string.stock_value_summary, Fmt.inr(value), list.size)) },
+            supportingContent = if (Inventory.seesCosts) ({ Text(stringResource(Res.string.stock_value_summary, Fmt.inr(value), list.size)) }) else null,
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
         )
     }
@@ -408,7 +427,7 @@ fun StockSummaryScreen(
             }
             val shown = list.filter { (!low || it.isLow) && it.item.matchesStock(query) }
             LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl)) {
-                item(key = "totals") {
+                if (Inventory.seesCosts) item(key = "totals") {
                     val value = list.fold(Money.ZERO) { a, s -> a + s.valuation.value }
                     Column(Modifier.padding(horizontal = pageGutter, vertical = Spacing.sm)) {
                         Text(stringResource(Res.string.stock_value_weighted_avg), style = MaterialTheme.typography.bodyMedium)
@@ -451,8 +470,7 @@ fun StockSummaryScreen(
                         headlineContent = { Text(s.item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = {
                             Text(
-                                godowns.mapNotNull { g -> s.byGodown[g.id]?.takeIf { it.scaledUnits != 0L }?.let { "${g.name} ${Fmt.qty(it)}" } }
-                                    .joinToString(" · ").ifEmpty { stringResource(Res.string.stock_no_movements) } +
+                                (Inventory.godownQuantities(s.byGodown, godowns, s.quantity) ?: stringResource(Res.string.stock_no_movements)) +
                                     (s.item.lowStockLevel?.let { " · " + stringResource(Res.string.stock_low_at, Fmt.qty(it)) } ?: "") +
                                     (s.item.lowStockLevel?.takeIf { s.isLow }?.let { level ->
                                         " · " + stringResource(Res.string.stock_order_qty, Fmt.qty(app.openbill.core.domain.report.Reports.suggestedOrder(s.item.reorderQuantity, app.openbill.core.model.Quantity.ofScaledUnits(level.scaledUnits - s.quantity.scaledUnits))))
@@ -468,7 +486,7 @@ fun StockSummaryScreen(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = if (s.isLow) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                                 )
-                                Text(Fmt.inr(s.valuation.value), style = MaterialTheme.typography.bodySmall)
+                                if (Inventory.seesCosts) Text(Fmt.inr(s.valuation.value), style = MaterialTheme.typography.bodySmall)
                             }
                         },
                         modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.stock_open_item_stock)) { onOpenItem(s.item.id) },
@@ -504,9 +522,8 @@ fun ItemStockScreen(
     val godowns by remember { repos.catalog.observeGodowns(firmId) }.collectAsState(initial = emptyList())
     val batches by remember(itemId) { repos.stock.observeBatches(itemId) }.collectAsState(initial = emptyList())
     val serials by remember(itemId) { repos.stock.observeSerials(itemId) }.collectAsState(initial = emptyList())
-    // Price history shows cost prices, so only roles that manage prices or read reports see it.
-    val seesPrices = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS) ||
-        app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.VIEW_REPORTS)
+    // Price history shows cost prices too.
+    val seesPrices = Inventory.seesCosts
     val priceChanges by remember(itemId, seesPrices) {
         if (seesPrices) repos.catalog.observePriceChanges(firmId, itemId) else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList())
@@ -544,9 +561,12 @@ fun ItemStockScreen(
                     Column {
                         Text(stringResource(Res.string.stock_in_stock), style = MaterialTheme.typography.bodyMedium)
                         Text(Fmt.qty(valuation.quantity), style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            stringResource(Res.string.stock_value_average_cost, Fmt.inr(valuation.value), Fmt.inr(valuation.averageCost)) +
-                                (item.lowStockLevel?.let { " · " + stringResource(Res.string.stock_low_stock_level, Fmt.qty(it)) } ?: ""),
+                        val facts = listOfNotNull(
+                            if (seesPrices) stringResource(Res.string.stock_value_average_cost, Fmt.inr(valuation.value), Fmt.inr(valuation.averageCost)) else null,
+                            item.lowStockLevel?.let { stringResource(Res.string.stock_low_stock_level, Fmt.qty(it)) },
+                        )
+                        if (facts.isNotEmpty()) Text(
+                            facts.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -615,18 +635,18 @@ fun ItemStockScreen(
                 if (movements.isEmpty()) {
                     item(key = "no-moves") { Text(stringResource(Res.string.stock_no_movements_yet), style = MaterialTheme.typography.bodyMedium) }
                 }
-                items(movements, key = { "m" + it.id }) { m -> MovementRow(m, voucherById[m.voucherId], godownName[m.godownId]) }
+                items(movements, key = { "m" + it.id }) { m -> MovementRow(m, voucherById[m.voucherId], godownName[m.godownId], showCost = seesPrices) }
             }
         }
     }
 }
 
 @Composable
-private fun MovementRow(m: StockMovement, voucher: Voucher?, godown: String?) {
+private fun MovementRow(m: StockMovement, voucher: Voucher?, godown: String?, showCost: Boolean) {
     val inward = m.quantity.scaledUnits > 0
     ListItem(
         headlineContent = { Text(Inventory.voucherLabel(voucher), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(listOfNotNull(Fmt.dateLong(m.date), godown, m.unitCost?.let { "@ ${Fmt.inr(it)}" }).joinToString(" · ")) },
+        supportingContent = { Text(listOfNotNull(Fmt.dateLong(m.date), godown, m.unitCost?.takeIf { showCost }?.let { "@ ${Fmt.inr(it)}" }).joinToString(" · ")) },
         trailingContent = {
             Text(
                 (if (inward) "+" else "−") + Fmt.qty(Quantity.ofScaledUnits(kotlin.math.abs(m.quantity.scaledUnits))),
@@ -672,7 +692,15 @@ fun StockEntryScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pick by remember { mutableStateOf<String?>(null) } // "item", "from", "to"
-    backHandler(true) { onDone() }
+    val openedOn = remember { container.today() }
+    val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
+    val dirty = !busy && hasStockInput(
+        chosen = listOf(selectedItemId, godownId, toGodownId, inward, date, expiry),
+        opened = listOf(itemId, session.settings.defaultGodownId, null, true, openedOn, null),
+        typed = listOf(qty, cost, reason, batch, serialText),
+    )
+    val requestClose = { if (dirty) leaving.value = onDone else if (!busy) onDone() }
+    backHandler(true) { requestClose() }
 
     val errChooseItem = stringResource(Res.string.stock_err_choose_item)
     val errQuantityAboveZero = stringResource(Res.string.stock_err_quantity_above_zero)
@@ -691,7 +719,7 @@ fun StockEntryScreen(
         val fy = session.financialYearFor(date) ?: run { error = errNoFinancialYear; return }
         if (!transfer && reason.isBlank()) { error = errGiveReason; return }
         if (transfer && (toGodownId == null || toGodownId == from)) { error = errDifferentGodown; return }
-        val unitCost = if (!transfer && inward) (Parse.money(cost) ?: itm.purchasePrice) else Money.ZERO
+        val unitCost = if (!transfer && inward) Inventory.unitCost(cost, itm.purchasePrice) else Money.ZERO
         busy = true
         error = null
         scope.launch {
@@ -725,7 +753,7 @@ fun StockEntryScreen(
         }
     }
 
-    Scaffold(topBar = { AppTopBar(if (transfer) stringResource(Res.string.stock_transfer_title) else stringResource(Res.string.stock_adjust_stock), onBack = onDone) }) { padding ->
+    Scaffold(topBar = { AppTopBar(if (transfer) stringResource(Res.string.stock_transfer_title) else stringResource(Res.string.stock_adjust_stock), onBack = requestClose) }) { padding ->
         CenteredContent(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             FormColumn(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter, vertical = Spacing.sm)) {
                 PickerField(stringResource(Res.string.stock_item_required), item?.name.orEmpty(), { pick = "item" }, supporting = if (stockItems.isEmpty()) stringResource(Res.string.stock_turn_on_stock_tracking_first) else null)
@@ -803,7 +831,12 @@ fun StockEntryScreen(
             onDismiss = { pick = null },
         )
     }
+    AskToDiscard(dirty, leaving, onDone)
 }
+
+/** Whether a stock form holds input: [chosen] differs from what it [opened] with, or something was [typed]. */
+internal fun hasStockInput(chosen: List<Any?>, opened: List<Any?>, typed: List<String>): Boolean =
+    chosen != opened || typed.any { it.isNotBlank() }
 
 /** Godowns (stock locations): add, rename and choose the default used by invoices. */
 @Composable
@@ -820,6 +853,7 @@ fun GodownsScreen(container: AppContainer, session: Session, onBack: () -> Unit)
     val canSettings = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.SETTINGS)
     val errNameRequired = stringResource(Res.string.stock_err_name_required)
     val errGodownExists = stringResource(Res.string.stock_err_godown_exists)
+    val errCouldNotSave = stringResource(Res.string.stock_could_not_record)
 
     Scaffold(
         topBar = {
@@ -851,24 +885,32 @@ fun GodownsScreen(container: AppContainer, session: Session, onBack: () -> Unit)
         }
     }
     if (adding || editing != null) {
+        val close = { adding = false; editing = null }
+        var saving by remember { mutableStateOf(false) }
+        val dirty = !saving && name != editing?.name.orEmpty()
+        val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
         AlertDialog(
-            onDismissRequest = { adding = false; editing = null },
+            onDismissRequest = { if (dirty) leaving.value = close else if (!saving) close() },
             title = { Text(if (adding) stringResource(Res.string.stock_new_godown) else stringResource(Res.string.stock_rename_godown)) },
-            text = { FormField(stringResource(Res.string.stock_godown_name), name, { name = it }, error = error) },
+            text = { FormField(stringResource(Res.string.stock_godown_name), name, { name = it; error = null }, error = error) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !saving, onClick = {
                     val n = name.trim()
                     if (n.isEmpty()) { error = errNameRequired; return@TextButton }
                     if (godowns.any { it.name.equals(n, true) && it.id != editing?.id }) { error = errGodownExists; return@TextButton }
                     val now = container.now()
                     val g = editing?.copy(name = n, updatedAt = now)
                         ?: Godown(id = container.newId(), firmId = firmId, name = n, createdAt = now, updatedAt = now)
-                    scope.launch { runCatching { repos.catalog.saveGodown(g) }.onFailure { e -> error = e.message } }
-                    adding = false
-                    editing = null
+                    saving = true
+                    scope.launch {
+                        runCatching { repos.catalog.saveGodown(g) }
+                            .onSuccess { close() }
+                            .onFailure { e -> error = e.message ?: errCouldNotSave; saving = false }
+                    }
                 }) { Text(stringResource(Res.string.stock_save)) }
             },
-            dismissButton = { TextButton(onClick = { adding = false; editing = null }) { Text(stringResource(Res.string.stock_cancel)) } },
+            dismissButton = { TextButton(enabled = !saving, onClick = close) { Text(stringResource(Res.string.stock_cancel)) } },
         )
+        AskToDiscard(dirty, leaving, close)
     }
 }

@@ -101,8 +101,8 @@ object ReportFixture {
     val partyMovements = journal.filter { it.entry.accountId == ledger.accountsReceivable.id || it.entry.accountId == ledger.accountsPayable.id }
         .map { PartyMovement(it.partyId!!, it.entry.voucherId, it.voucherType, it.voucherNumber, it.entry.date, it.entry.debit - it.entry.credit) }
 
-    fun data(period: ReportPeriod = ReportPeriod.month("2026-10")) = ReportData(
+    fun data(period: ReportPeriod = ReportPeriod.month("2026-10"), today: LocalDate? = null) = ReportData(
         firm, FirmSettings(F), period, vouchers.filter { it.date >= period.from && it.date <= period.to }, parties, items, units, accounts,
-        journal, stock, partyMovements,
+        journal, stock, partyMovements, today = today,
     )
 }

@@ -114,10 +114,29 @@ class RoomPagingTest {
             p.id to PartyAgeing.of(opening, moves[p.id].orEmpty(), today).total
         }
         assertEquals(expected, repos.ledger.observePartyBalances("firm-1", today).first())
+        val yearEnd = LocalDate(2027, 3, 31)
+        assertEquals(moves.mapValues { (_, own) -> PartyAgeing.sums(own, yearEnd, today) }, repos.ledger.partyAgeingSums("firm-1", yearEnd, today))
 
         val movements = repos.stock.observeFirmMovements("firm-1").first()
         val positions = movements.groupBy { it.itemId }.mapValues { (_, own) -> StockValuation.position(own) }
         assertEquals(positions, repos.stock.observeStockPositions("firm-1").first())
+    }
+
+    @Test
+    fun deletedPartyWithABalanceStaysInOutstandingAndDashboard(): Unit = runBlocking {
+        val closed = testParty(id = "party-3", name = "Closed Stores", addresses = emptyList()).copy(phone = null, gstin = null)
+        repos.parties.saveParty(closed)
+        repos.parties.saveParty(closed.copy(id = "party-4", name = "Empty Stores", openingBalance = Money.ZERO))
+        listOf("party-3", "party-4").forEach { repos.parties.archiveParty(it, ARCHIVED_AT) }
+
+        val period = ReportPeriod.month("2026-05")
+        val report = Reports.run(ReportKind.OUTSTANDING, repos.loadReportData("firm-1", period, ReportKind.OUTSTANDING))
+        assertEquals(listOf("Acme Traders", "Bharat Supplies", "Closed Stores"), report.rows.map { it[0] })
+        val balances = repos.ledger.observePartyBalances("firm-1", period.to).first()
+        assertEquals(setOf("party-1", "party-2", "party-3"), balances.keys)
+        assertEquals(balances.values.filter { it > Money.ZERO }.fold(Money.ZERO) { t, b -> t + b }.format(), report.totals!![4])
+        assertEquals(balances.values.filter { it < Money.ZERO }.fold(Money.ZERO) { t, b -> t - b }.format(), report.totals!![5])
+        assertEquals(listOf("party-1", "party-2"), repos.parties.observeParties("firm-1").first().map { it.id })
     }
 
     @Test

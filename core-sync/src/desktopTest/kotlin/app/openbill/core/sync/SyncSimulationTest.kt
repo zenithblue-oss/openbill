@@ -14,7 +14,8 @@ import kotlinx.coroutines.runBlocking
  * Multi-device simulation (docs/10-server.md section 16): devices on real SQLite files run the
  * real repositories through a seeded random business day with offline gaps, lost and repeated
  * requests, repeated and reordered pages, clock skew, partial pages, server restarts and
- * restores; then everything syncs and the invariants are checked on every replica.
+ * restores; then everything syncs and the invariants are checked on every replica. Each day starts
+ * with every device making the same year, account name and recurring invoice on its own.
  *
  * Defaults are CI-sized. Long run: `-Popenbill.sim.seeds=500 -Popenbill.sim.steps=400`.
  * Practical check: `-Popenbill.sim.keep=<dir>` keeps one realistic day's databases for the CLI.
@@ -33,7 +34,7 @@ class SyncSimulationTest {
         for (seed in chosen) {
             val root = Files.createTempDirectory("openbill-sim-$seed").toFile()
             try {
-                val result = Simulation(seed.toLong(), root, steps, faults = 0.12).run()
+                val result = Simulation(seed.toLong(), root, steps, faults = 0.12, pageSize = if (seed % 4 == 1) 500 else 50).run()
                 failures += result.failures.map { "seed $seed: $it" }
                 ops += result.serverOps
                 rejected += result.rejectedGroups
@@ -68,13 +69,15 @@ internal class Simulation(
     private val server: SyncServer = SyncServer(File(root, "server")),
     link: SyncTransport = server,
     private val seedWith: suspend (ByteArray) -> Unit = { server.createWorkspace(WS, it) },
+    /** 500 is what the app uses; smaller pages split more groups. */
+    private val pageSize: Int = 50,
 ) {
     class Result(val failures: List<String>, val serverOps: Long, val rejectedGroups: Long, val files: List<String>)
 
-    private class Posted(val number: String, val total: String, val journal: Map<String, Long>, val stock: Map<String, Long>)
+    private class Posted(val number: String?, val total: String, val journal: Map<String, Long>, val stock: Map<String, Long>)
 
     private val random = Random(seed)
-    private val devices = listOf("A", "B", "C").mapIndexed { i, s -> SimDevice(s, File(root, "device-$s"), s, server, seed * 31 + i, link) }
+    private val devices = listOf("A", "B", "C").mapIndexed { i, s -> SimDevice(s, File(root, "device-$s"), s, server, seed * 31 + i, link, pageSize = pageSize) }
     private val posted = HashMap<String, Posted>()
     private val failures = ArrayList<String>()
     private var backedUp = false
@@ -89,6 +92,15 @@ internal class Simulation(
         seedWith(seedFile.readBytes())
         SyncOutbox(a.db).enable(a.series)
         devices.drop(1).forEach { it.join() }
+        a.startSchedule(autoPost = true)
+        devices.forEach { it.sync() }
+        devices.forEach { d ->
+            d.makeSameRows()
+            track(d, "quote-${d.name}")
+            track(d, "bank-${d.name}")
+            track(d, RENT, number = false)
+        }
+        a.importParties("sim", pageSize + 100)
         devices.forEach { it.transport.faults = faults }
 
         for (step in 1..steps) {
@@ -189,11 +201,11 @@ internal class Simulation(
         }
     }
 
-    /** What a posting put in the books on its own device: compared with every replica at the end. */
-    private suspend fun track(d: SimDevice, id: String) {
+    /** What a posting put in the books on its own device: compared with every replica at the end ([number]: false when each device numbers its own copy). */
+    private suspend fun track(d: SimDevice, id: String, number: Boolean = true) {
         val row = d.db.query("SELECT number, total, status FROM vouchers WHERE id = ?", id).singleOrNull() ?: return
         if (row[2] != "posted") return
-        posted[id] = Posted(row[0]!!, row[1]!!, nets(d.db, JOURNAL, id), nets(d.db, STOCK, id))
+        posted[id] = Posted(row[0]!!.takeIf { number }, row[1]!!, nets(d.db, JOURNAL, id), nets(d.db, STOCK, id))
     }
 
     private suspend fun nets(db: app.openbill.core.database.OpenBillDatabase, sql: String, id: String) =
@@ -216,14 +228,20 @@ internal class Simulation(
                 failures += "posted voucher $id (${p.number}) lost: $row"
                 continue
             }
-            if (row[0] != p.number || row[1] != p.total) failures += "posted voucher $id altered: ${p.number}/${p.total} -> ${row[0]}/${row[1]}"
+            if ((p.number != null && row[0] != p.number) || row[1] != p.total) failures += "posted voucher $id altered: ${p.number}/${p.total} -> ${row[0]}/${row[1]}"
             val live = row[2] == "posted"
             if (nets(serverDb, JOURNAL, id) != (if (live) p.journal else emptyMap())) failures += "journal of $id (${row[2]}) is ${nets(serverDb, JOURNAL, id)}, posted ${p.journal}"
             if (nets(serverDb, STOCK, id) != (if (live) p.stock else emptyMap())) failures += "stock of $id (${row[2]}) is ${nets(serverDb, STOCK, id)}, posted ${p.stock}"
         }
+        val same = mapOf(
+            "SELECT id FROM financial_years WHERE startDate = '2027-04-01'" to 1, "SELECT id FROM accounts WHERE name = 'HDFC Bank'" to 1,
+            "SELECT id FROM accounts WHERE name LIKE 'HDFC Bank%'" to devices.size, "SELECT id FROM parties WHERE id LIKE 'bulk-%'" to pageSize + 100,
+        )
+        for ((sql, count) in same) serverDb.ids(sql).size.let { if (it != count) failures += "$it rows instead of $count: $sql" }
         serverDb.ids("SELECT voucherId FROM journal_entries GROUP BY voucherId HAVING SUM(debit) != SUM(credit)").forEach { failures += "unbalanced journal $it" }
         serverDb.ids(
-            "SELECT p.id FROM vouchers p WHERE p.total < (SELECT COALESCE(SUM(amount), 0) FROM payment_allocations WHERE paymentVoucherId = p.id)",
+            "SELECT p.id FROM vouchers p WHERE p.status = 'posted' AND p.total < (SELECT COALESCE(SUM(pa.amount), 0) FROM payment_allocations pa JOIN vouchers i ON i.id = pa.invoiceVoucherId " +
+                "WHERE pa.paymentVoucherId = p.id AND i.status = 'posted' AND i.deletedAt IS NULL)",
         ).forEach { failures += "payment $it over-allocated" }
         serverDb.ids(
             "SELECT i.id FROM vouchers i WHERE i.total < (SELECT COALESCE(SUM(pa.amount), 0) FROM payment_allocations pa JOIN vouchers p ON p.id = pa.paymentVoucherId " +
@@ -231,7 +249,7 @@ internal class Simulation(
         ).forEach { failures += "invoice $it over-allocated" }
         serverDb.ids("SELECT number FROM vouchers WHERE number IS NOT NULL GROUP BY firmId, type, financialYearId, number HAVING COUNT(*) > 1").forEach { failures += "duplicate number $it" }
         // Prefixes differ per document type and device series, so a number string is unique across the whole day.
-        posted.values.groupBy { it.number }.filterValues { it.size > 1 }.keys.forEach { failures += "number issued twice: $it" }
+        posted.values.mapNotNull { it.number }.groupBy { it }.filterValues { it.size > 1 }.keys.forEach { failures += "number issued twice: $it" }
     }
 
     private companion object {

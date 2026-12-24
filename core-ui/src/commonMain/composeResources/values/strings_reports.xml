@@ -42,7 +42,7 @@
     <string name="rep_hint_cash_bank_book">Receipts, payments and running balance per account</string>
     <string name="rep_hint_expenses">Expenses by category</string>
     <string name="rep_hint_outstanding">Receivables and payables with ageing</string>
-    <string name="rep_hint_party_statement">One party\'s ledger with running balance</string>
+    <string name="rep_hint_party_statement">One party's ledger with running balance</string>
     <string name="rep_hint_stock_summary">Opening, in, out, closing and value</string>
     <string name="rep_hint_low_stock">Items at or below their low-stock level, with what to reorder</string>
     <string name="rep_hint_item_profit">Sales, weighted-average cost and margin per item</string>

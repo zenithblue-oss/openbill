@@ -21,7 +21,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -74,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
@@ -81,6 +81,7 @@ import app.openbill.ui.components.FormField
 import app.openbill.core.model.OnProgress
 import app.openbill.core.model.Progress
 import app.openbill.ui.components.ProgressOverlay
+import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.SelectableChip
@@ -459,7 +460,7 @@ fun ReportScreen(
         topBar = {
             AppTopBar(table?.title ?: stringResource(kind.titleRes()), onBack = onBack) {
                 IconButton(onClick = { menu = true }, enabled = table != null) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.rep_export)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu && !LocalAppLocked.current, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(Res.string.rep_export_csv)) }, onClick = { menu = false; csvAct { _, csv -> container.platform.saveTextFile("$stem.csv", csv) } })
                     DropdownMenuItem(text = { Text(stringResource(Res.string.rep_share_csv)) }, onClick = { menu = false; csvAct { title, csv -> container.platform.shareFiles(title, listOf("$stem.csv" to csv.encodeToByteArray())) } })
                     DropdownMenuItem(text = { Text(stringResource(Res.string.rep_email_csv)) }, onClick = { menu = false; csvAct { title, csv -> container.platform.shareFiles(title, listOf("$stem.csv" to csv.encodeToByteArray()), email = true) } })

@@ -12,7 +12,7 @@ interface SyncTransport {
      */
     suspend fun push(workspaceId: String, ops: List<SyncOperation>): PushResponse
 
-    /** Up to [limit] accepted ops with seq greater than [after], in seq order, the caller's own included. */
+    /** Up to [limit] accepted ops with seq greater than [after] (more only to finish one group larger than that), in seq order, the caller's own included. */
     suspend fun pull(workspaceId: String, after: Long, limit: Int): PullResponse
 
     /** The workspace's database at a known seq, for joining devices (section 6.6). */

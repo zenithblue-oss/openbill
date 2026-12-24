@@ -14,13 +14,13 @@ import app.openbill.core.model.Progress
  * (docs/14-performance.md). Output is identical to the in-memory [Reports] and [TallyXml].
  */
 
-/** Firm masters (parties, items, units, accounts) with no vouchers or history. */
-suspend fun Repositories.reportMasters(firmId: String, period: ReportPeriod): ReportData = ReportData(
+/** Firm masters (active parties plus any deleted ones in [partyIds], items, units, accounts) with no vouchers or history. */
+suspend fun Repositories.reportMasters(firmId: String, period: ReportPeriod, partyIds: Iterable<String> = emptyList()): ReportData = ReportData(
     firm = firms.findFirm(firmId) ?: throw IllegalArgumentException("Unknown firm: $firmId"),
     settings = firms.findSettings(firmId),
     period = period,
     vouchers = emptyList(),
-    parties = parties.observeParties(firmId).first(),
+    parties = withDeletedParties(parties.observeParties(firmId).first(), partyIds),
     items = catalog.observeItems(firmId).first(),
     units = catalog.observeUnits(firmId).first(),
     accounts = ledger.observeAccounts(firmId).first(),
@@ -52,8 +52,10 @@ private suspend fun Repositories.loadSlice(masters: ReportData, slice: ReportPer
             .sortedBy { accountOrder[it.accountId] ?: Int.MAX_VALUE }
             .map { e -> byId.getValue(e.voucherId).let { AccountTransaction(e, it.type, it.number, it.partyId) } }
     }
+    // Tally (withJournal) loads deleted parties up front: a namesake found in one slice only would change its ledger names.
+    val parties = if (withJournal) masters.parties else withDeletedParties(masters.parties, list.map { it.partyId })
     return ReportData(
-        masters.firm, masters.settings, slice, list, masters.parties, masters.items, masters.units,
+        masters.firm, masters.settings, slice, list, parties, masters.items, masters.units,
         masters.accounts, journal, emptyList(), emptyList(),
     )
 }
@@ -67,14 +69,15 @@ class RegisterPager internal constructor(private val repos: Repositories, privat
     val title get() = register.title
     val columns get() = register.columns
     private val slices = masters.period.slices().iterator()
-    private val pending = ArrayDeque<Voucher>()
+    private val pending = ArrayDeque<Pair<Voucher, ReportData>>()
     val exhausted get() = pending.isEmpty() && !slices.hasNext()
 
     suspend fun next(limit: Int = REGISTER_PAGE): List<List<String>> {
         while (pending.size < limit && slices.hasNext()) {
-            pending += repos.loadSlice(masters, slices.next(), false).posted.filter { it.type in register.types }
+            val slice = repos.loadSlice(masters, slices.next(), false)
+            slice.posted.filter { it.type in register.types }.mapTo(pending) { it to slice }
         }
-        return List(minOf(limit, pending.size)) { register.row(pending.removeFirst()) }
+        return List(minOf(limit, pending.size)) { pending.removeFirst().let { (v, slice) -> register.row(v, slice) } }
     }
 }
 
@@ -89,7 +92,7 @@ suspend fun Repositories.registerPager(firmId: String, period: ReportPeriod, sal
 suspend fun Repositories.registerTotals(firmId: String, period: ReportPeriod, sales: Boolean): List<String> {
     val masters = reportMasters(firmId, period)
     val r = Reports.Register(masters, sales)
-    forEachReportSlice(masters) { slice -> slice.posted.filter { it.type in r.types }.forEach { r.row(it) } }
+    forEachReportSlice(masters) { slice -> slice.posted.filter { it.type in r.types }.forEach { r.row(it, slice) } }
     return r.totals()
 }
 
@@ -103,7 +106,7 @@ suspend fun Repositories.writeRegisterCsv(firmId: String, period: ReportPeriod, 
     out.append(ReportTable.csvRow(r.columns.map { it.label })).append("\r\n")
     onProgress(Progress(REGISTER_STAGE, 0, weeks))
     forEachReportSlice(masters) { slice ->
-        slice.posted.filter { it.type in r.types }.forEach { out.append(ReportTable.csvRow(r.row(it))).append("\r\n") }
+        slice.posted.filter { it.type in r.types }.forEach { out.append(ReportTable.csvRow(r.row(it, slice))).append("\r\n") }
         onProgress(Progress(REGISTER_STAGE, ++done, weeks))
     }
     out.append(ReportTable.csvRow(r.totals())).append("\r\n")
@@ -115,7 +118,8 @@ suspend fun Repositories.writeRegisterCsv(firmId: String, period: ReportPeriod, 
  */
 suspend fun Repositories.writeTallyXml(firmId: String, period: ReportPeriod, out: Appendable, onProgress: OnProgress = {}) {
     onProgress(Progress("Reading masters"))
-    val masters = reportMasters(firmId, period)
+    // Every deleted party, not only those in [period]: a namesake's ledger name must be the same in every export.
+    val masters = reportMasters(firmId, period, parties.deletedPartyIds(firmId))
     val total = 2L * period.slices().size
     var done = 0L
     onProgress(Progress(TALLY_STAGE, 0, total))

@@ -1,5 +1,7 @@
 package app.openbill.core.model
 
+import kotlin.math.abs
+
 enum class RoundingMode {
     HALF_UP,
     HALF_EVEN,
@@ -18,9 +20,21 @@ object Rounding {
         val whole = value / divisor
         val remainder = value % divisor
         val multipliedWhole = checkedMultiply(whole, multiplier)
-        val multipliedRemainder = checkedMultiply(remainder, multiplier)
-        val fraction = divide(multipliedRemainder, divisor, mode)
+        val fraction = if (remainder == 0L || abs(multiplier) <= Long.MAX_VALUE / abs(remainder)) {
+            divide(checkedMultiply(remainder, multiplier), divisor, mode)
+        } else {
+            wideMultiplyDivide(remainder, multiplier, divisor, mode)
+        }
         return checkedAdd(multipliedWhole, fraction)
+    }
+
+    /** [multiplyDivide] for a product that does not fit in a Long. */
+    private fun wideMultiplyDivide(value: Long, multiplier: Long, divisor: Long, mode: RoundingMode): Long {
+        val (quotient, remainder) = LargestRemainder.multiplyDivideFloor(abs(value), abs(multiplier), divisor)
+        val rest = divisor - remainder
+        val up = remainder > rest || (remainder == rest && (mode == RoundingMode.HALF_UP || quotient % 2L != 0L))
+        val rounded = if (up) checkedAdd(quotient, 1L) else quotient
+        return if ((value < 0L) xor (multiplier < 0L)) -rounded else rounded
     }
 
     fun divide(numerator: Long, denominator: Long, mode: RoundingMode): Long {

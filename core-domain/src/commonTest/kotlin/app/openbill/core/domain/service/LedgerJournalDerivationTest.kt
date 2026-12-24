@@ -316,11 +316,11 @@ class LedgerJournalDerivationTest {
         val original = derivation.derivePosted(voucher, accounts, null, postedAt)
         val originalSnapshot = original.toList()
 
-        val reversal = derivation.deriveReversal(voucher, original, cancelledAt)
+        val reversal = derivation.deriveReversal(voucher, original, cancelledAt, LocalDate(2026, 5, 21))
 
         assertEquals(originalSnapshot, original)
         assertEquals(original.size, reversal.size)
-        assertEquals(LocalDate(2026, 5, 20), reversal.map { it.date }.distinct().single())
+        assertEquals(LocalDate(2026, 5, 21), reversal.map { it.date }.distinct().single())
         assertTrue(reversal.all { it.voucherId == voucher.id })
         assertTrue(reversal.all { it.narration == "Reversal of INV-0001" })
         assertEquals(original.map { it.id }.toSet().intersect(reversal.map { it.id }.toSet()).size, 0)

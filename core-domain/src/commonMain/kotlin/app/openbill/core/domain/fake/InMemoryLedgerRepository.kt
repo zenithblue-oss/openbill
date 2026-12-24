@@ -13,7 +13,6 @@ import app.openbill.core.domain.model.PartyLedger
 import app.openbill.core.domain.model.PartyLedgerEntry
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.repository.LedgerRepository
-import app.openbill.core.domain.repository.PartyRepository
 import app.openbill.core.domain.repository.VoucherRepository
 import app.openbill.core.model.Money
 import kotlin.time.Instant
@@ -28,7 +27,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 
 class InMemoryLedgerRepository(
-    private val parties: PartyRepository? = null,
+    private val parties: InMemoryPartyRepository? = null,
 ) : LedgerRepository {
     private val accounts = MutableStateFlow<List<Account>>(emptyList())
     private val entries = MutableStateFlow<List<JournalEntry>>(emptyList())
@@ -223,12 +222,14 @@ class InMemoryLedgerRepository(
     }
 
     override fun observePartyBalances(firmId: String, asOf: LocalDate): Flow<Map<String, Money>> = combine(
-        parties?.observeParties(firmId) ?: flowOf(emptyList()),
+        parties?.observeWithDeleted(firmId) ?: flowOf(emptyList()),
         observePartyMovements(firmId),
     ) { partyValues, movements ->
         val net = movements.filter { it.date <= asOf }.groupBy { it.partyId }
             .mapValues { (_, l) -> l.fold(Money.ZERO) { t, m -> t + m.net } }
-        partyValues.filter { it.deletedAt == null }.associate { p -> p.id to signedOpening(p) + (net[p.id] ?: Money.ZERO) }
+        partyValues.map { p -> p to signedOpening(p) + (net[p.id] ?: Money.ZERO) }
+            .filter { (p, balance) -> p.deletedAt == null || balance != Money.ZERO }
+            .associate { (p, balance) -> p.id to balance }
     }
 
     override fun observeAccountBalances(firmId: String): Flow<Map<String, Money>> =

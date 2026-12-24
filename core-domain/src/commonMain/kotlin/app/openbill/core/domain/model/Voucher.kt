@@ -44,7 +44,7 @@ data class VoucherLine(
     val freeQuantity: Quantity = Quantity.of(0),
     /** Purchase side: false when the GST on this line cannot be claimed as input credit. */
     val itcEligible: Boolean = true,
-    /** The sales/purchase order line this invoice or bill line fulfils. */
+    /** The sales/purchase order line this invoice or bill line fulfils, or the invoice or bill line a return takes back. */
     val sourceLineId: String? = null,
     /**
      * Foreign-currency documents ([Voucher.currency]): the unit rate and discount as entered, in
@@ -279,8 +279,14 @@ data class Voucher(
     /** Supplies to SEZ and exports are inter-state whatever the place of supply. */
     fun isIntraState(firmStateCode: String): Boolean = export == null && firmStateCode == placeOfSupplyStateCode
 
-    /** Printable document details (transport, export, PO, e-way bill, custom fields), label to value. */
+    /** Printable document details (original or supplier document number, transport, export, PO, e-way bill, custom fields), label to value. */
     fun detailRows(date: (LocalDate) -> String = { it.toString() }): List<Pair<String, String>> = buildList {
+        val referenceLabel = when (type) {
+            VoucherType.CREDIT_NOTE, VoucherType.DEBIT_NOTE -> "Original invoice no."
+            VoucherType.PURCHASE -> "Supplier bill no."
+            else -> null
+        }
+        if (referenceLabel != null && !referenceNumber.isNullOrBlank()) add(referenceLabel to referenceNumber)
         ecommerceGstin?.let { add("E-commerce operator GSTIN" to it) }
         poNumber?.let { add("PO no." to it) }
         poDate?.let { add("PO date" to date(it)) }

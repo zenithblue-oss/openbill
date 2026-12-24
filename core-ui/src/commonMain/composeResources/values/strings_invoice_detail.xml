@@ -2,7 +2,7 @@
 <resources>
     <!-- TopBar & Sharing -->
     <string name="invd_could_not_create_pdf">Could not create the PDF: %1$s</string>
-    <string name="invd_paid_in_full">nil, paid in full. Thank you</string>
+    <string name="invd_paid_in_full">nil, nothing left to pay. Thank you</string>
     <string name="invd_could_not_prepare_message">Could not prepare the message: %1$s</string>
     <string name="invd_draft_doc">Draft %1$s</string>
     <string name="invd_share_pdf">Share PDF</string>
@@ -129,6 +129,7 @@
     <string name="invd_gst_rate_incl">GST %1$s% (incl.)</string>
     <string name="invd_gst_rate">GST %1$s%</string>
     <string name="invd_hsn_sac">HSN/SAC</string>
+    <string name="invd_batch">Batch</string>
     <string name="invd_billed_qty">Billed %1$s</string>
     <string name="invd_done">Done</string>
     <string name="invd_short_closed_qty">Short-closed %1$s</string>
@@ -139,5 +140,7 @@
     <string name="invd_attachments_count">Attachments (%1$d)</string>
     <string name="invd_removed_attachment">Removed %1$s</string>
     <string name="invd_remove">Remove</string>
+    <string name="invd_remove_attachment_title">Remove %1$s?</string>
+    <string name="invd_remove_attachment_text">The file is deleted and cannot be brought back.</string>
     <string name="invd_attach_image_or_pdf">Attach image or PDF</string>
 </resources>

@@ -62,9 +62,11 @@ import androidx.compose.ui.unit.dp
 import app.openbill.ui.AppContainer
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.LoadingState
+import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.PickerSheet
 import app.openbill.ui.labelRes
@@ -159,7 +161,7 @@ fun InvoicePdfScreen(
     }
 
     if (printers.isNotEmpty()) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { printers = emptyList() },
             title = { Text(stringResource(Res.string.ipdf_print_receipt_mm, if (style.template.paper == Paper.THERMAL_58) "58" else "80")) },
             text = {
@@ -192,7 +194,7 @@ fun InvoicePdfScreen(
                 }
                 Box {
                     IconButton(onClick = { menu = true }, enabled = layout != null) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.ipdf_more_actions)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenu(expanded = menu && !LocalAppLocked.current, onDismissRequest = { menu = false }) {
                         listOf(PdfAction.IMAGE, PdfAction.PRINT, PdfAction.SAVE, PdfAction.OPEN).forEach { a ->
                             DropdownMenuItem(text = { Text(stringResource(a.labelRes())) }, onClick = { menu = false; run(a) }, enabled = !busy)
                         }

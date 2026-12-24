@@ -188,6 +188,7 @@ class StockChange(private val cli: CliState, private val transfer: Boolean) : Cl
         val inward = q > Quantity.ofScaledUnits(0)
         val abs = if (inward) q else Quantity.ofScaledUnits(-q.scaledUnits)
         if (transfer && toGodown == null) fail(Exit.USAGE, "transfer needs --to")
+        if (transfer && !inward) fail(Exit.VALIDATION, "Transfer quantity must be above zero")
         val line = StockLineInput(
             itemId = i.id, description = i.name, quantity = abs, godownId = from,
             direction = if (inward) StockDirection.INWARD else StockDirection.OUTWARD,

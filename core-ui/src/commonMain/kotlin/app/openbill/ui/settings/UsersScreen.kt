@@ -14,7 +14,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -42,8 +41,10 @@ import app.openbill.core.domain.model.AuditEvent
 import app.openbill.core.domain.model.Role
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
+import app.openbill.ui.components.AskToDiscard
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.FormField
 import app.openbill.ui.components.LocalAppMessages
@@ -162,12 +163,15 @@ private fun UserDialog(container: AppContainer, session: Session, existing: AppU
     var pin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val opened = remember { listOf(name, role, active, pin, confirm) }
+    val dirty = listOf(name, role, active, pin, confirm) != opened
+    val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
     fun digits(s: String) = s.filter(Char::isDigit).take(AppLockController.PIN_MAX)
     val nameTaken = users.any { it.id != existing?.id && it.name.trim().equals(name.trim(), ignoreCase = true) }
     val newPinOk = AppLockController.pinError(pin) == null && pin == confirm
     val pinOk = if (existing == null) newPinOk else pin.isEmpty() || newPinOk
     AlertDialog(
-        onDismissRequest = close,
+        onDismissRequest = { if (dirty) leaving.value = close else close() },
         title = { Text(if (existing == null) stringResource(Res.string.users_add_user) else stringResource(Res.string.users_edit_user, existing.name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -247,4 +251,5 @@ private fun UserDialog(container: AppContainer, session: Session, existing: AppU
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(Res.string.users_cancel)) } },
     )
+    AskToDiscard(dirty, leaving, close)
 }

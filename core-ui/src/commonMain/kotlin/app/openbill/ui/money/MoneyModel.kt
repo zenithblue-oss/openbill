@@ -115,7 +115,12 @@ fun rememberMoneyOverview(container: AppContainer, firmId: String): State<MoneyO
         repos.ledger.observePartyMovements(firmId),
         repos.ledger.observeAccounts(firmId),
         repos.ledger.observeAccountBalances(firmId),
-    ) { parties, movements, accounts, balances -> MoneyOverview.of(parties, movements, accounts, balances, container.today()) }
+        repos.ledger.observePartyBalances(firmId, container.today()),
+    ) { parties, movements, accounts, balances, partyBalances ->
+        // A deleted party that still owes or is owed counts here as it does in the dashboard's totals.
+        val deleted = (partyBalances.keys - parties.mapTo(HashSet()) { it.id }).mapNotNull { repos.parties.findParty(it) }
+        MoneyOverview.of(parties + deleted, movements, accounts, balances, container.today())
+    }
 }.collectAsState(initial = null)
 
 fun moneyTitle(type: VoucherType): StringResource = when (type) {

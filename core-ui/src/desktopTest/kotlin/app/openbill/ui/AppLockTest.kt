@@ -111,4 +111,24 @@ class AppLockTest {
 
     private fun pbkdf2Hex(pin: String, salt: ByteArray, rounds: Int) =
         app.openbill.ui.theme.pbkdf2(pin.toCharArray(), salt, rounds).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+
+    @Test
+    fun enabledFollowsThePin(): Unit = runBlocking {
+        val lock = AppLockController(InMemorySettingsStore())
+        assertFalse(lock.enabled.value)
+        lock.setPin("4821")
+        assertTrue(lock.enabled.value)
+        lock.setPin(null)
+        assertFalse(lock.enabled.value)
+    }
+
+    /** Such windows show above the lock screen, so each must check the lock (see LocalAppLocked); OpenBillApp does it for the palette. */
+    @Test
+    fun windowsOfTheirOwnCheckTheAppLock() {
+        val window = Regex("""\b(Dialog|DatePickerDialog|ModalBottomSheet|DropdownMenu|Popup)\(|\bmaterial3\.AlertDialog\b""")
+        val offenders = listOf("src/commonMain/kotlin", "src/androidMain/kotlin", "src/desktopMain/kotlin")
+            .flatMap { java.io.File(it).walk().filter { f -> f.extension == "kt" && f.name != "CommandPalette.kt" } }
+            .filter { f -> f.readText().let { window.containsMatchIn(it) && "LocalAppLocked.current" !in it } }
+        assertTrue(offenders.isEmpty(), "Check LocalAppLocked before opening a window in: $offenders")
+    }
 }

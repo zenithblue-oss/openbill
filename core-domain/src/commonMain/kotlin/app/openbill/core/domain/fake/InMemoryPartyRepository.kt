@@ -17,6 +17,13 @@ class InMemoryPartyRepository : PartyRepository {
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
         }
 
+    /** Deleted parties too, for the balances of [InMemoryLedgerRepository]. */
+    internal fun observeWithDeleted(firmId: String): Flow<List<Party>> =
+        parties.map { values -> values.filter { it.firmId == firmId } }
+
+    override suspend fun deletedPartyIds(firmId: String): List<String> =
+        parties.value.filter { it.firmId == firmId && it.deletedAt != null }.map { it.id }
+
     override fun observeParty(id: String): Flow<Party?> =
         parties.map { values -> values.firstOrNull { it.id == id } }
 

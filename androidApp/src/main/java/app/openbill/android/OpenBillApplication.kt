@@ -50,14 +50,31 @@ class OpenBillApplication : Application() {
     val startUpProgress = MutableStateFlow<Progress?>(null)
 
     /**
+     * Set when the data of an interrupted restore could not be put back: its folder and the reason. [container] must
+     * not be touched then, because opening the database would create an empty one. The next process start tries again.
+     */
+    @Volatile
+    var failedRecovery: Pair<String, String>? = null
+        private set
+
+    /** The database is open and [container] may be used. */
+    val isStarted: Boolean get() = startUp.isCompleted && failedRecovery == null
+
+    /**
      * Automatic pre-migration backup (docs/03-architecture.md section 14, best effort), then the first
      * query, which runs pending Room migrations. Off the main thread; MainActivity shows the overlay meanwhile.
      */
     val startUp: Deferred<Unit> by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).async {
+            val location = androidDataLocation(this@OpenBillApplication, DATABASE_NAME)
+            runCatching { OpenBillBackup.recoverInterruptedRestore(location) }.onFailure { e ->
+                val folder = location.databaseFile.parentFile?.listFiles { f -> f.name.startsWith("restore-safety-") }?.maxByOrNull { it.name }
+                failedRecovery = (folder ?: location.databaseFile.parentFile)?.path.orEmpty() to (e.message ?: e.toString())
+                return@async
+            }
             runCatching {
                 OpenBillBackup.backupBeforeMigration(
-                    androidDataLocation(this@OpenBillApplication, DATABASE_NAME), File(filesDir, "backups"),
+                    location, File(filesDir, "backups"),
                     OPENBILL_DATABASE_VERSION, platformServices.appVersion,
                 ) { _, done, total -> startUpProgress.value = Progress(STARTUP_BACKUP_STAGE, done, total) }
             }

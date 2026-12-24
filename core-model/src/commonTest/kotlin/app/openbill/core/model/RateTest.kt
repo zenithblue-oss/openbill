@@ -106,11 +106,18 @@ class RateTest {
     }
 
     @Test
+    fun appliesRateWhenOnlyTheProductExceedsALong() {
+        // 2 x 9,223,372,036,854,775,807 / 1,000,000 is 18,446,744,073,709.551614.
+        val rate = Rate.ofBasisPointsHundredths(Long.MAX_VALUE)
+        assertEquals(Money.of(18_446_744_073_710L), rate.applyTo(Money.of(2L), RoundingMode.HALF_UP))
+    }
+
+    @Test
     fun rejectsOverflow() {
         assertFailsWith<ArithmeticException> { Rate.ofPercent(Long.MAX_VALUE) }
         assertFailsWith<ArithmeticException> { Rate.ofBasisPoints(Long.MAX_VALUE) }
         assertFailsWith<ArithmeticException> {
-            Rate.ofBasisPointsHundredths(Long.MAX_VALUE).applyTo(Money.of(2L), RoundingMode.HALF_UP)
+            Rate.ofBasisPointsHundredths(Long.MAX_VALUE).applyTo(Money.of(Long.MAX_VALUE), RoundingMode.HALF_UP)
         }
     }
 }

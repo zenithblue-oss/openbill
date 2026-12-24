@@ -5,6 +5,7 @@ import app.openbill.core.domain.model.Firm
 import app.openbill.core.domain.model.FirmSettings
 import app.openbill.core.domain.model.UnitOfMeasure
 import app.openbill.core.domain.model.VoucherNumbering
+import app.openbill.core.model.Ulid
 import app.openbill.ui.AppContainer
 import app.openbill.ui.forms.Validation
 import app.openbill.ui.pdf.ImageKind
@@ -63,6 +64,10 @@ object FirmSetupRules {
         val end = LocalDate(startYear + 1, startMonth, 1).minus(1, DateTimeUnit.DAY)
         return FinancialYear(id = id, firmId = firmId, startDate = start, endDate = end)
     }
+
+    /** [financialYear] with the id every device gives it (the one `BooksLock` uses): two that both create the year make one row. */
+    fun sharedFinancialYear(firmId: String, startYear: Int, startMonth: Int = FY_START_MONTH): FinancialYear =
+        financialYear(Ulid.derived("financialYear", firmId, LocalDate(startYear, startMonth, 1).toString()).toString(), firmId, startYear, startMonth)
 
     /** Applies an edit, keeping the state in step with the GSTIN and re-validating after a failed submit. */
     fun applyEdit(old: SetupForm, transform: (SetupForm) -> SetupForm): SetupForm {
@@ -139,7 +144,9 @@ object FirmSetupRules {
     fun defaultUnits(firmId: String, container: AppContainer, existing: List<UnitOfMeasure> = emptyList()): List<UnitOfMeasure> {
         val now = container.now()
         return missingDefaultUnits(existing).map { (name, symbol, dp) ->
-            UnitOfMeasure(container.newId(), firmId, name, symbol, dp, now, now)
+            // Same id on every device; a new one when a renamed default unit still has it.
+            val id = Ulid.derived("unit", firmId, name).toString().takeIf { id -> existing.none { it.id == id } } ?: container.newId()
+            UnitOfMeasure(id, firmId, name, symbol, dp, now, now)
         }
     }
 }
@@ -190,7 +197,7 @@ class FirmSetupModel(private val container: AppContainer, private val scope: Cor
                         FirmSettings(firmId = newFirmId, invoicePrefix = form.invoicePrefix.trim()),
                     )
                     repos.firms.saveFinancialYear(
-                        FirmSetupRules.financialYear(container.newId(), newFirmId, form.fyStartYear),
+                        FirmSetupRules.sharedFinancialYear(newFirmId, form.fyStartYear),
                     )
                     newFirmId
                 }
@@ -218,8 +225,7 @@ class FirmSetupModel(private val container: AppContainer, private val scope: Cor
             if (years.none { today >= it.startDate && today <= it.endDate }) {
                 val startMonth = repos.firms.findSettings(firmId)?.financialYearStartMonth ?: FirmSetupRules.FY_START_MONTH
                 repos.firms.saveFinancialYear(
-                    FirmSetupRules.financialYear(
-                        container.newId(),
+                    FirmSetupRules.sharedFinancialYear(
                         firmId,
                         FirmSetupRules.fyStartYearFor(today, startMonth),
                         startMonth,

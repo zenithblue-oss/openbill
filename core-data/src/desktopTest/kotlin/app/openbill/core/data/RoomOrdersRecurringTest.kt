@@ -12,6 +12,7 @@ import app.openbill.core.domain.report.ReportData
 import app.openbill.core.domain.report.ReportPeriod
 import app.openbill.core.domain.report.Reports
 import app.openbill.core.domain.usecase.GenerateRecurring
+import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -111,6 +112,58 @@ class RoomOrdersRecurringTest {
         // The fulfilled part stays: cancelling the invoice leaves the order closed with all of it pending.
         r.vouchers.cancel("inv", "wrong", POSTED_AT)
         assertEquals(app.openbill.core.domain.model.OrderStatus.CLOSED, Orders.status(r.vouchers.findVoucher("so")!!))
+    }
+
+    @Test
+    fun aReturnCannotExceedItsInvoiceWhenPostedOrRestored(): Unit = runBlocking {
+        val r = seed()
+        for ((type, note) in listOf(VoucherType.SALE to VoucherType.CREDIT_NOTE, VoucherType.PURCHASE to VoucherType.DEBIT_NOTE)) {
+            val inv = "inv-$type"
+            r.vouchers.saveDraft(testVoucher(inv, type = type, lines = listOf(testLine("$inv-l")), charges = emptyList()))
+            r.vouchers.post(inv, POSTED_AT)
+            for (id in listOf("a-$type", "b-$type")) {
+                val line = testLine("$id-l").copy(sourceLineId = "$inv-l")
+                r.vouchers.saveDraft(testVoucher(id, type = note, lines = listOf(line), charges = emptyList()).copy(referenceVoucherId = inv))
+            }
+            r.vouchers.post("a-$type", POSTED_AT)
+            assertFailsWith<IllegalArgumentException>("the second draft") { r.vouchers.post("b-$type", POSTED_AT) }
+            assertEquals(null, r.vouchers.findVoucher("b-$type")!!.number, "the refused return stays a draft")
+
+            r.vouchers.cancel("a-$type", "wrong", POSTED_AT)
+            r.vouchers.post("b-$type", POSTED_AT)
+            assertFailsWith<IllegalArgumentException> { r.vouchers.restoreCancelled("a-$type", "wrong", "back", POSTED_AT) }
+
+            val number = r.vouchers.findVoucher("b-$type")!!.number!!
+            val refused = assertFailsWith<IllegalArgumentException> { r.vouchers.cancel(inv, "wrong", POSTED_AT) }
+            assertTrue(number in refused.message.orEmpty(), refused.message)
+            r.vouchers.cancel("b-$type", "wrong", POSTED_AT)
+            r.vouchers.cancel(inv, "wrong", POSTED_AT)
+            assertFailsWith<IllegalArgumentException>("its invoice is cancelled") { r.vouchers.restoreCancelled("b-$type", "wrong", "back", POSTED_AT) }
+        }
+    }
+
+    @Test
+    fun returnsWithoutACreditStillPost(): Unit = runBlocking {
+        val r = seed()
+        val post = app.openbill.core.domain.usecase.PostVoucher(r.vouchers)
+        r.vouchers.saveDraft(testVoucher("inv", lines = listOf(testLine("inv-l").copy(freeQuantity = Quantity.of(2))), charges = emptyList()))
+        post("inv", POSTED_AT)
+        suspend fun note(id: String, billed: Long, free: Long, taxable: Long, tax: Long) {
+            val line = testLine("$id-l", quantity = Quantity.of(billed)).copy(freeQuantity = Quantity.of(free), sourceLineId = "inv-l")
+            r.vouchers.saveDraft(
+                testVoucher(id, type = VoucherType.CREDIT_NOTE, lines = listOf(line), charges = emptyList()).copy(
+                    referenceVoucherId = "inv", taxable = Money.of(taxable), tax = Money.of(tax), roundOff = Money.of(-taxable - tax), total = Money.ZERO,
+                ),
+            )
+            post(id, POSTED_AT)
+        }
+        note("paise", billed = 1, free = 0, taxable = 51, tax = 9)
+        val entries = r.ledger.journalEntriesForVoucher("paise")
+        assertEquals(Money.of(60), entries.fold(Money.ZERO) { t, e -> t + e.debit })
+        assertEquals(Money.of(60), entries.fold(Money.ZERO) { t, e -> t + e.credit })
+        note("free", billed = 0, free = 2, taxable = 0, tax = 0)
+        assertTrue(r.ledger.journalEntriesForVoucher("free").isEmpty())
+        assertFailsWith<IllegalArgumentException>("no more free units") { note("free-2", billed = 0, free = 1, taxable = 0, tax = 0) }
     }
 
     @Test

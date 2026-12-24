@@ -7,11 +7,11 @@ import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.model.isPayment
 import app.openbill.core.domain.model.postsLedger
+import app.openbill.core.domain.model.isReturn
 import app.openbill.core.model.Money
 import app.openbill.core.model.Ulid
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.LocalDate
 
 class LedgerJournalDerivation(
     private val entryId: (Instant) -> String = {
@@ -33,7 +33,7 @@ class LedgerJournalDerivation(
         require(voucher.status == VoucherStatus.POSTED) {
             "Only posted vouchers can derive journal entries"
         }
-        require(voucher.total > Money.ZERO) { "Voucher total must be positive" }
+        require(voucher.total > Money.ZERO || (voucher.total == Money.ZERO && voucher.isReturn())) { "Voucher total must be positive" }
 
         val entries = when (voucher.type) {
             VoucherType.SALE -> saleEntries(voucher, accounts, at, creditControl = true)
@@ -98,12 +98,13 @@ class LedgerJournalDerivation(
         return entries
     }
 
+    /** [cancellationDate] is the user's local date of the cancellation. */
     fun deriveReversal(
         voucher: Voucher,
         entries: List<JournalEntry>,
         at: Instant,
+        cancellationDate: LocalDate,
     ): List<JournalEntry> {
-        val cancellationDate = at.toLocalDateTime(TimeZone.UTC).date
         val label = voucher.number ?: voucher.id
         return entries
             .filter { it.voucherId == voucher.id }

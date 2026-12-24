@@ -140,7 +140,9 @@ open class ReportNamed(private val cli: CliState, private val fixed: ReportKind?
         }
         val data = reportData(from, to, kind)
         val partyId = party?.let { p ->
-            data.parties.filter { it.id == p || it.name.equals(p, true) }.singleOrNull()?.id ?: fail(Exit.NOT_FOUND, "No single party matches '$p'")
+            val hits = data.parties.filter { it.id == p || it.name.equals(p, true) }
+            // An archived party with the same name does not make the active one ambiguous.
+            (hits.singleOrNull() ?: hits.singleOrNull { it.deletedAt == null })?.id ?: fail(Exit.NOT_FOUND, "No single party matches '$p'")
         }
         if (kind.needsParty && partyId == null) fail(Exit.USAGE, "${kind.key} needs --party")
         cli.render(Reports.run(kind, data, partyId), fmt, out, data.period)

@@ -55,7 +55,9 @@ import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.Permission
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
+import app.openbill.ui.components.AskToDiscard
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.CollapsingTopBar
 import app.openbill.ui.components.LocalAppMessages
@@ -338,8 +340,8 @@ fun MoreScreen(
                 }
 
                 SectionHeader(stringResource(Res.string.more_purchases_and_stock))
-                listOf(
-                    Triple(stringResource(Res.string.more_purchases), stringResource(Res.string.more_supplier_bills_and_purchase_returns), onPurchases),
+                listOfNotNull(
+                    Triple(stringResource(Res.string.more_purchases), stringResource(Res.string.more_supplier_bills_and_purchase_returns), onPurchases).takeIf { can(Permission.VIEW_PURCHASES) },
                     Triple(stringResource(Res.string.more_stock), stringResource(Res.string.more_stock_summary_valuation), onStock),
                     Triple(stringResource(Res.string.more_godowns), stringResource(Res.string.more_stock_locations), onGodowns),
                 ).forEach { (title, sub, action) ->
@@ -552,7 +554,10 @@ fun MoreScreen(
                 if (can(Permission.BACKUP_RESTORE)) BackupSection(listColors, container)
                 if (can(Permission.OWNER_CONTROLS)) DeleteFirmItem(firm.name, listColors, container.sync) {
                     // Files go only after the erase transaction commits, so a rollback never loses them.
-                    container.repositories.firms.eraseFirm(firm.id).forEach { runCatching { container.platform.deleteAllAttachments(it) } }
+                    container.repositories.firms.eraseFirm(firm.id).forEach { id ->
+                        runCatching { container.platform.deleteAllAttachments(id) }
+                        runCatching { container.platform.saveItemImage(id, null) }
+                    }
                     app.openbill.ui.pdf.ImageKind.entries.forEach { runCatching { container.platform.saveFirmImage(firm.id, it, null) } }
                 }
 
@@ -602,6 +607,9 @@ private fun ItemFieldsDialog(container: AppContainer, session: Session, onDone: 
     var busy by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val messages = LocalAppMessages.current
+    val opened = remember { labels.toList() to print }
+    val dirty = !busy && (labels.toList() to print) != opened
+    val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
     val trimmed = labels.map { it.trim() }
     val errMaxChars = stringResource(Res.string.more_at_most_30_characters)
     val errAlreadyUsed = stringResource(Res.string.more_already_used)
@@ -614,8 +622,8 @@ private fun ItemFieldsDialog(container: AppContainer, session: Session, onDone: 
             else -> null
         }
     }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = { if (!busy) onDone() },
+    AlertDialog(
+        onDismissRequest = { if (dirty) leaving.value = onDone else if (!busy) onDone() },
         title = { Text(stringResource(Res.string.more_custom_item_fields)) },
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
@@ -639,6 +647,7 @@ private fun ItemFieldsDialog(container: AppContainer, session: Session, onDone: 
         },
         dismissButton = { androidx.compose.material3.TextButton(enabled = !busy, onClick = onDone) { Text(stringResource(Res.string.more_cancel)) } },
     )
+    AskToDiscard(dirty, leaving, onDone)
 }
 
 @Composable
@@ -653,8 +662,12 @@ private fun ReminderTemplateItem(container: AppContainer, firmId: String, colors
         modifier = Modifier.clickable(role = Role.Button) { editing = app.openbill.ui.money.Reminders.template(store, firmId) },
     )
     val text = editing ?: return
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = { editing = null },
+    val opened = remember { text }
+    val dirty = text != opened
+    val close = { editing = null }
+    val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (dirty) leaving.value = close else close() },
         title = { Text(stringResource(Res.string.more_payment_reminder_message)) },
         text = {
             Column {
@@ -669,6 +682,7 @@ private fun ReminderTemplateItem(container: AppContainer, firmId: String, colors
                 editing = null
             }) { Text(stringResource(Res.string.more_save)) }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { editing = null }) { Text(stringResource(Res.string.more_cancel)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = close) { Text(stringResource(Res.string.more_cancel)) } },
     )
+    AskToDiscard(dirty, leaving, close)
 }

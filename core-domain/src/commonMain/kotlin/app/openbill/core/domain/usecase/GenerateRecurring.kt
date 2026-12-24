@@ -4,6 +4,7 @@ import app.openbill.core.domain.model.RecurringSchedule
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.repository.RecurringRepository
 import app.openbill.core.domain.repository.VoucherRepository
+import app.openbill.core.model.Ulid
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DatePeriod
@@ -14,7 +15,9 @@ import kotlinx.datetime.plus
 /**
  * Makes the invoices every active schedule of a firm owes up to today, catching up periods missed
  * while the app was closed. Each period is claimed atomically ([RecurringRepository.claimOccurrence]),
- * so running this twice, or from two places at once, never bills a period twice.
+ * so running this twice, or from two places at once, never bills a period twice. Offline devices
+ * cannot see each other's claim, so the invoice's id comes from the schedule and the date: both make
+ * the same document, and the sync server keeps the copy posted first (docs/10-server.md 6.2.2).
  */
 class GenerateRecurring(
     private val recurring: RecurringRepository,
@@ -48,7 +51,13 @@ class GenerateRecurring(
                     error = "No financial year covers ${date}; add it in More to continue"
                     break
                 }
-                val draft = copyOf(template, newId(), date, fy, newId, at)
+                val id = Ulid.derived("recurring", s.id, date.toString()).toString()
+                if (vouchers.findVoucher(id) != null) {
+                    // Another device's copy arrived before its claim did: step over the period.
+                    if (!recurring.claimOccurrence(s.id, n, null)) break
+                    continue
+                }
+                val draft = copyOf(template, id, date, fy, newId, at)
                 if (!recurring.claimOccurrence(s.id, n, draft)) break
                 made++
                 if (s.autoPost) {

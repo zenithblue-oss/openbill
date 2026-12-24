@@ -39,6 +39,7 @@ import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.EmptyState
 import app.openbill.ui.components.LoadingState
+import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.SelectableChip
 import app.openbill.ui.pdf.LabelStock
@@ -121,7 +122,7 @@ fun BarcodeLabelsScreen(
                 IconButton(onClick = { run(PdfAction.SHARE) }, enabled = ready) { Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.bcl_share_pdf)) }
                 Box {
                     IconButton(onClick = { menu = true }, enabled = ready) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.bcl_more_actions)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenu(expanded = menu && !LocalAppLocked.current, onDismissRequest = { menu = false }) {
                         listOf(PdfAction.SAVE, PdfAction.PRINT, PdfAction.OPEN).forEach { a ->
                             DropdownMenuItem(text = { Text(stringResource(a.labelRes())) }, onClick = { menu = false; run(a) })
                         }

@@ -1,9 +1,13 @@
 package app.openbill.core.sync
 
 import androidx.room.useReaderConnection
+import app.openbill.core.database.AuditEventEntity
 import app.openbill.core.database.DatabaseTransactionRunner
 import app.openbill.core.database.OpenBillDatabase
+import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.VoucherNumbering
+import app.openbill.core.model.Ulid
+import kotlin.time.Clock
 
 /**
  * This device's unsent operations (docs/10-server.md section 6.2). The sync triggers fill it in
@@ -53,7 +57,44 @@ class SyncOutbox(private val database: OpenBillDatabase) {
         dao.acknowledge(seq)
     }
 
+    /**
+     * The device chosen to make the recurring invoices (docs/10-server.md 6.5), or null when none was chosen yet. Choices
+     * are audit events: append-only and on every device, so the latest one is the same device everywhere. One not
+     * yet accepted by the server does not count.
+     */
+    suspend fun recurringDevice(): String? = database.useReaderConnection { c ->
+        c.usePrepared(
+            "SELECT entityId FROM audit_events WHERE action = '$RECURRING_CHOSEN' " +
+                "AND id NOT IN (SELECT entityId FROM sync_outbox WHERE entity = 'audit_events') ORDER BY createdAt DESC, id DESC LIMIT 1",
+        ) { s -> if (s.step()) s.getText(0) else null }
+    }
+
+    /** Whether this install makes the recurring invoices: always when standalone, else only as the chosen device. */
+    suspend fun makesRecurring(): Boolean {
+        val state = dao.state() ?: return true
+        return !state.enabled || recurringDevice()?.let { it == state.deviceId } ?: (state.series == RECURRING_DEFAULT_SERIES)
+    }
+
+    /** Chooses this device to make the recurring invoices; does nothing before a business exists. */
+    suspend fun chooseForRecurring(): Unit = DatabaseTransactionRunner(database) { Access.actorId }.writeWith("sync.recurringDevice") { c ->
+        val firmId = c.usePrepared("SELECT id FROM firms ORDER BY id LIMIT 1") { s -> if (s.step()) s.getText(0) else null } ?: return@writeWith
+        // Later than every choice known here, even one made on a device whose clock is ahead.
+        val last = c.usePrepared("SELECT COALESCE(MAX(createdAt), 0) FROM audit_events WHERE action = '$RECURRING_CHOSEN'") { s -> s.step(); s.getLong(0) }
+        val at = maxOf(Clock.System.now().toEpochMilliseconds(), last + 1)
+        val state = dao.state()!!
+        database.auditDao().insert(
+            AuditEventEntity(
+                id = Ulid.create(at).toString(), firmId = firmId, entityType = "sync", entityId = state.deviceId, voucherId = null, action = RECURRING_CHOSEN,
+                detailsJson = state.series?.let { """{"series":"$it"}""" }, actor = Access.actorId, createdAt = at,
+            ),
+        )
+    }
+
     companion object {
+        private const val RECURRING_CHOSEN = "recurring.device_chosen"
+
+        /** Until a device is chosen: the server gives each series to one device only, and "A" to the first one connected. */
+        const val RECURRING_DEFAULT_SERIES = "A"
         private val SERIES = Regex("[A-Z0-9]{1,3}")
 
         /** Refuses a bad [series], or one that would push an invoice number past GST's 16 characters (other document prefixes are 3 letters at most). */

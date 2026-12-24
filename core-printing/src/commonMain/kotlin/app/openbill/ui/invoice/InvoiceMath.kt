@@ -43,7 +43,7 @@ data class DraftLine(
     val freeQuantity: Quantity = Quantity.of(0),
     /** Purchase lines: GST claimable as input credit. */
     val itcEligible: Boolean = true,
-    /** Order line this line fulfils, when converted from a sales/purchase order. */
+    /** Order line this line fulfils, when converted from a sales/purchase order; on a return, the invoice line it takes back. */
     val sourceLineId: String? = null,
 ) {
     val gross: Money get() = InvoiceMath.gross(quantity, rate)

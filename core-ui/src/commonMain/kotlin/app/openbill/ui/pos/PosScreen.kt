@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,6 +74,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusable
+import app.openbill.ui.nav.AskBeforeLeaving
 import app.openbill.ui.nav.LocalKeyRootFocus
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,6 +103,7 @@ import app.openbill.ui.AppContainer
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
 import app.openbill.ui.barcode.BarcodeScanButton
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AmountRow
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
@@ -369,11 +370,15 @@ fun PosScreen(
         if (unsaved) pending = action else action()
     }
 
+    /** The counter shows no date: a bill opened before midnight, or held on an earlier day, is sold today. */
+    fun useToday() = model.setDate(container.today().toString())
+
     fun hold(then: () -> Unit = ::newBill) {
         if (state.lines.isEmpty()) {
             messages?.show(msgAddItemBeforeHolding)
             return
         }
+        useToday()
         model.save(post = false, hold = true) { _, _ ->
             messages?.show(msgBillHeldResumeF6)
             then()
@@ -425,19 +430,22 @@ fun PosScreen(
         }
     }
 
-    val q = query.trim()
-    val shown = if (q.isEmpty()) items else items.filter {
+    fun matching(q: String) = if (q.isEmpty()) items else items.filter {
         it.name.contains(q, true) || it.sku?.contains(q, true) == true || it.barcode?.equals(q, true) == true || it.hsnSac?.startsWith(q) == true ||
             it.customFields.any { f -> f.value.contains(q, true) }
     }
+    val q = query.trim()
+    val shown = matching(q)
 
     fun enter() {
-        if (q.isEmpty()) return
+        // Read now, not at the last composition: a scanner sets the query and enters it at once.
+        val code = query.trim()
+        if (code.isEmpty()) return
         scope.launch {
-            val item = items.firstOrNull { it.barcode.equals(q, true) || it.sku.equals(q, true) }
-                ?: runCatching { repos.catalog.findItemByBarcode(firm.id, q) }.getOrNull()
-                ?: shown.firstOrNull()
-            if (item == null) searchError = getString(Res.string.pos_no_item_matches, q) else addItem(item)
+            val item = items.firstOrNull { it.barcode.equals(code, true) || it.sku.equals(code, true) }
+                ?: runCatching { repos.catalog.findItemByBarcode(firm.id, code) }.getOrNull()
+                ?: matching(code).firstOrNull()
+            if (item == null) searchError = getString(Res.string.pos_no_item_matches, code) else addItem(item)
         }
     }
 
@@ -463,6 +471,7 @@ fun PosScreen(
 
     val requestClose = { guarded(onClose) }
     backHandler(unsaved) { pending = onClose }
+    AskBeforeLeaving(unsaved) { go -> pending = { onClose(); go() } }
     backHandler(lineForm != null) { lineForm = null }
 
     val searchFocus = remember { FocusRequester() }
@@ -742,6 +751,7 @@ fun PosScreen(
             onComplete = { tenders, settlement ->
                 // Posting and payments are one transaction: a failure leaves the bill an unposted draft.
                 var number: String? = null
+                useToday()
                 model.save(
                     post = true,
                     poster = { id ->

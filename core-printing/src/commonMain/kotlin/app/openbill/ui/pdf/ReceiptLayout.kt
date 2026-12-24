@@ -66,7 +66,7 @@ class ReceiptLayout(
         if (opt.showDueDate) doc.dueDate?.let { row("Due", it) }
         val buyer = doc.buyer
         if (buyer != null) {
-            y += pen.paragraph(m.wrap("To: ${buyer.name}", bold, cw, 2), left, y, bold)
+            y += pen.paragraph(m.wrap("${if (doc.partyLabel == "SUPPLIER") "Supplier" else "To"}: ${buyer.name}", bold, cw, 2), left, y, bold)
             buyer.gstin?.let { row("GSTIN", it) }
             buyer.phone?.let { row("Phone", it) }
         }
@@ -88,8 +88,8 @@ class ReceiptLayout(
                 if (withTax) append("  GST ${line.gstRate}")
             }
             val aw = pen.text(line.amount, right, y + small.ascent, bold.sized(small.size), Align.RIGHT, cw * 0.45f, shrink = true)
-            pen.text(detail, left + 8f * k, y + small.ascent, small, maxWidth = cw - aw - 12f * k)
-            y += small.lineHeight + 2f * k
+            // Wrapped, not cut: the rate and discount are amounts.
+            y += pen.paragraph(m.wrap(detail, small, cw - aw - 12f * k), left + 8f * k, y, small) + 2f * k
         }
         dashed()
         doc.totals.forEach { (l, v) -> row(l, v) }

@@ -34,6 +34,7 @@ import app.openbill.core.backup.OpenBillBackup
 import app.openbill.core.database.OPENBILL_DATABASE_VERSION
 import androidx.compose.runtime.CompositionLocalProvider
 import app.openbill.ui.more.LocalBackupService
+import app.openbill.ui.more.RecoveryFailedScreen
 import app.openbill.ui.AppContainer
 import app.openbill.ui.OpenBillApp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -130,7 +131,15 @@ fun main() {
         // Pre-migration backup and the Room migration run off the UI thread behind a progress screen.
         var started by remember { mutableStateOf<Pair<AppContainer, DesktopBackupService>?>(null) }
         var progress by remember { mutableStateOf<Progress?>(null) }
-        LaunchedEffect(Unit) { started = withContext(Dispatchers.IO) { startUp(dataDir, platform) { progress = it } } }
+        // The folder and the reason when the data of an interrupted restore could not be put back. The database stays
+        // closed then, because opening it would create an empty one; the next start tries again.
+        var failedRecovery by remember { mutableStateOf<Pair<String, String>?>(null) }
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) {
+                failedRecovery = recoverInterruptedRestore(dataDir)
+                if (failedRecovery == null) started = startUp(dataDir, platform) { progress = it }
+            }
+        }
         val windowState = remember { initialWindowState() }
         Window(
             onCloseRequest = ::exitApplication,
@@ -139,6 +148,7 @@ fun main() {
             state = windowState,
         ) {
             window.minimumSize = Dimension(minOf(1024, windowState.size.width.value.toInt()), minOf(700, windowState.size.height.value.toInt()))
+            failedRecovery?.let { (folder, reason) -> return@Window OpenBillTheme { RecoveryFailedScreen(folder, reason) } }
             val (container, backupService) = started ?: return@Window OpenBillTheme { ProgressOverlay(progress, "Starting OpenBill") }
             val lock = container.appLock
             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -164,6 +174,14 @@ fun main() {
         }
     }
 }
+
+/** Null when there was nothing to put back or it went well; otherwise the safety folder and the reason. */
+private fun recoverInterruptedRestore(dataDir: File): Pair<String, String>? =
+    runCatching { OpenBillBackup.recoverInterruptedRestore(desktopDataLocation(dataDir)) }.exceptionOrNull()?.let { e ->
+        System.err.println("Recovery of an interrupted restore failed: $e")
+        val folder = dataDir.listFiles { f -> f.name.startsWith("restore-safety-") }?.maxByOrNull { it.name } ?: dataDir
+        folder.path to (e.message ?: e.toString())
+    }
 
 /** Opens the database: automatic pre-migration backup (docs/03-architecture.md section 14), then the migration itself. */
 private fun startUp(dataDir: File, platform: DesktopPlatformServices, onProgress: OnProgress): Pair<AppContainer, DesktopBackupService> {
@@ -204,5 +222,7 @@ private fun startUp(dataDir: File, platform: DesktopPlatformServices, onProgress
     )
     sync.start()
     sync.kick()
-    return AppContainer(repositories, platform, sync = sync) to DesktopBackupService(dataDir, platform.appVersion) { database.close() }
+    val container = AppContainer(repositories, platform, sync = sync)
+    platform.isLocked = { container.appLock.locked.value }
+    return container to DesktopBackupService(dataDir, platform.appVersion, platform.isLocked) { database.close() }
 }

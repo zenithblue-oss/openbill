@@ -1,15 +1,19 @@
 package app.openbill.ui
 
+import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.FinancialYear
 import app.openbill.core.domain.model.Firm
 import app.openbill.core.domain.model.FirmSettings
+import app.openbill.core.domain.model.Permission
 import app.openbill.core.domain.repository.Repositories
+import app.openbill.core.domain.repository.VoucherRepository
 import app.openbill.core.domain.usecase.CancelVoucher
 import app.openbill.core.domain.usecase.PostVoucher
 import app.openbill.core.domain.usecase.RestoreVoucher
 import app.openbill.core.model.Ulid
 import androidx.compose.ui.graphics.ImageBitmap
 import app.openbill.ui.invoice.InvoiceDocument
+import app.openbill.ui.invoice.isPurchaseSide
 import app.openbill.ui.pdf.FontMetrics
 import app.openbill.ui.pdf.ImageKind
 import app.openbill.ui.pdf.InvoiceLayout
@@ -233,6 +237,25 @@ class AppContainer(
     fun today(): LocalDate = clock.now().toLocalDateTime(timeZone).date
 
     fun newId(): String = Ulid.create(clock.now().toEpochMilliseconds()).toString()
+
+    /** [PlatformServices.addAttachment] for users who may change the owner. */
+    suspend fun addAttachment(ownerId: String): String? {
+        repositories.vouchers.requireAttachmentAccess(ownerId)
+        return platform.addAttachment(ownerId)
+    }
+
+    /** [PlatformServices.deleteAttachment] for users who may change the owner. */
+    suspend fun deleteAttachment(ownerId: String, name: String) {
+        repositories.vouchers.requireAttachmentAccess(ownerId)
+        platform.deleteAttachment(ownerId, name)
+    }
+}
+
+/** Refuses users who may not change the document, or else the party, that [ownerId] names. */
+internal suspend fun VoucherRepository.requireAttachmentAccess(ownerId: String) {
+    val type = findVoucher(ownerId)?.type
+    Access.require(if (type == null) Permission.EDIT_PARTIES else Permission.CREATE_VOUCHERS)
+    if (type?.isPurchaseSide() == true) Access.require(Permission.VIEW_PURCHASES)
 }
 
 /** The active business and its configuration, loaded once the firm exists. */

@@ -63,6 +63,19 @@ class RoomCatalogRepository(
                     "Barcode $code is already used by ${clash?.name}"
                 }
             }
+            if (existing != null) {
+                // Recorded quantities cannot be converted to another unit, nor given a batch or serial they lack.
+                // Tracking switched off by mistake can come back while every entry still has its own.
+                val movements = database.stockMovementDao()
+                val blocked = listOfNotNull(
+                    "change its unit".takeIf { item.unitId != existing.unitId && movements.existsForItem(item.id) },
+                    "turn on batch tracking".takeIf { item.trackBatch && !existing.trackBatch && movements.existsWithoutBatch(item.id) },
+                    "turn on serial tracking".takeIf { item.trackSerial && !existing.trackSerial && movements.existsWithoutSerial(item.id) },
+                )
+                require(blocked.isEmpty()) {
+                    "${existing.name} already has stock entries, so you cannot ${blocked.joinToString(" or ")}; add a new item instead"
+                }
+            }
             val entity = item.toEntity(existing)
             if (existing == null) {
                 items.insert(entity)

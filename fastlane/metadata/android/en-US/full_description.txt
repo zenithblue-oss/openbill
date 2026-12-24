@@ -2,22 +2,23 @@ OpenBill is free, open-source GST billing and invoicing for Indian small busines
 
 Features
 • GST invoices with live totals: CGST/SGST or IGST by place of supply
-• Percentage or amount discounts, round-off, and additional charges such as freight
+• Percentage or amount discounts on each line, round-off, and additional charges such as freight
 • Drafts, automatic numbering, and cancelling with a reason
-• Parties and items with search and a recycle bin
+• Parties and items with search; a recycle bin for deleted drafts
 • Offline GSTIN check-digit validation that fills in the state
 • 12 original A4, A5 and thermal receipt templates with live previews
-• Your logo, signature, accent colour, bank details, and a UPI QR code made on-device
+• Your logo, signature, accent colour, and a UPI QR code made on-device
 • Built-in PDF viewer; share invoices as PDF
 • Inventory: batches, serials, godowns, transfers, valuation and barcode labels
 • Purchase bills, returns, quotations, proforma invoices and challans
 • Payments with split tender, expenses, ageing and payment reminders
 • Reports, GSTR-1 JSON, GSTR-3B, HSN summary, Tally XML export and books lock
-• CSV import and export, voucher attachments, daily automatic backups, several businesses
+• CSV import and export, voucher attachments, several businesses
+• Daily automatic backups kept inside the app, and password-protected backups you save yourself
 • Optional sync between devices through your own OpenBill Server
 • Material 3 design with light, dark and dynamic colour themes
 
 Privacy
-Camera is used only for scanning barcodes and QR codes, and Bluetooth only for receipt printing. Internet is used only if you connect a sync server that you run yourself. Your data stays on your phone unless you share or export it, or turn on sync.
+Camera is used only for scanning barcodes and QR codes and for item photos you take, and Bluetooth only for receipt printing. Internet is used only if you connect a sync server that you run yourself. Your data stays on your phone unless you share or export it, or turn on sync.
 
 Please confirm GST treatment with your CA before relying on OpenBill for real books.

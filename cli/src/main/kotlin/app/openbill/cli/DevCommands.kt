@@ -1,7 +1,5 @@
 package app.openbill.cli
 
-import androidx.room.Transactor
-import androidx.room.useWriterConnection
 import app.openbill.core.data.roomRepositories
 import app.openbill.core.database.openBillDatabase
 import app.openbill.core.domain.model.FinancialYear
@@ -24,6 +22,7 @@ import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rounding
 import app.openbill.core.model.RoundingMode
+import app.openbill.core.tax.Gstin
 import app.openbill.core.tax.InvoiceTaxCalculator
 import app.openbill.core.tax.InvoiceTaxInput
 import app.openbill.core.tax.TaxContext
@@ -106,7 +105,7 @@ class DevCsv : CliktCommand("csv") {
             for (i in 1..parties) {
                 val supplier = i % 5 == 0
                 val state = STATES[rnd.nextInt(STATES.size)]
-                val gstin = if (rnd.nextInt(2) == 0) "%s%s%04dF1Z%d".format(state, pan(rnd), i % 10_000, rnd.nextInt(10)) else ""
+                val gstin = if (rnd.nextInt(2) == 0) "%s%s%04dF1Z".format(state, pan(rnd), i % 10_000).let { it + Gstin.checksum(it) } else ""
                 w.write("${if (supplier) "Supplier" else "Customer"} ${word(rnd)} $i,${if (supplier) "supplier" else "customer"},9${"%09d".format(rnd.nextInt(1_000_000_000))},,$gstin,$state\r\n")
             }
         }
@@ -171,38 +170,36 @@ class DevVouchers(private val cli: CliState) : CliktCommand("vouchers") {
         val t0 = System.nanoTime()
         while (done < stopAt) {
             val n = minOf(batch, stopAt - done)
-            database.useWriterConnection { t ->
-                t.withTransaction(Transactor.SQLiteTransactionType.IMMEDIATE) {
-                    repeat(n) {
-                        val i = done + it
-                        val date = LocalDate.fromEpochDays(start.toEpochDays() + (i.toLong() * days / total).toInt())
-                        val fy = years.first { y -> date >= y.startDate && date <= y.endDate }.id
-                        val at = Instant.fromEpochMilliseconds(date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() + 36_000_000L + it)
-                        // Weighted pick that keeps each kind's share constant over time.
-                        val kind = when {
-                            p * total.toLong() < purchases.toLong() * i -> 1
-                            m * total.toLong() < payments.toLong() * i && s > 0 -> 2
-                            s < sales -> 0
-                            p < purchases -> 1
-                            else -> 2
-                        }
-                        when (kind) {
-                            0 -> { s++; post(saveTrade(f, settings, fy, VoucherType.SALE, date, at, customers[rnd.nextInt(customers.size)], goods, godowns, rnd), at) }
-                            1 -> { p++; post(saveTrade(f, settings, fy, VoucherType.PURCHASE, date, at, suppliers[rnd.nextInt(suppliers.size)], goods, godowns, rnd), at) }
-                            else -> {
-                                m++
-                                val type = if (rnd.nextInt(5) == 0) VoucherType.PAYMENT_OUT else VoucherType.PAYMENT_IN
-                                val party = (if (type == VoucherType.PAYMENT_IN) customers else suppliers).let { l -> l[rnd.nextInt(l.size)] }
-                                val open = repos.payments.outstandingInvoices(f.id, party.id, MoneyVouchers.invoiceTypeFor(type))
-                                val amount = open.minByOrNull { o -> o.date }?.outstanding?.takeIf { a -> a > Money.ZERO } ?: Money.of(100_000L + rnd.nextLong(1_000_000L))
-                                money.record(
-                                    MoneyVoucherInput(
-                                        type = type, id = cli.env.newId(), firmId = f.id, financialYearId = fy, stateCode = f.stateCode, date = date,
-                                        amount = amount, accountId = cash, method = PaymentMethod.CASH, partyId = party.id, allocations = MoneyVouchers.fifo(open, amount),
-                                    ),
-                                    at,
-                                )
-                            }
+            repos.transaction {
+                repeat(n) {
+                    val i = done + it
+                    val date = LocalDate.fromEpochDays(start.toEpochDays() + (i.toLong() * days / total).toInt())
+                    val fy = years.first { y -> date >= y.startDate && date <= y.endDate }.id
+                    val at = Instant.fromEpochMilliseconds(date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() + 36_000_000L + it)
+                    // Weighted pick that keeps each kind's share constant over time.
+                    val kind = when {
+                        p * total.toLong() < purchases.toLong() * i -> 1
+                        m * total.toLong() < payments.toLong() * i && s > 0 -> 2
+                        s < sales -> 0
+                        p < purchases -> 1
+                        else -> 2
+                    }
+                    when (kind) {
+                        0 -> { s++; post(saveTrade(f, settings, fy, VoucherType.SALE, date, at, customers[rnd.nextInt(customers.size)], goods, godowns, rnd), at) }
+                        1 -> { p++; post(saveTrade(f, settings, fy, VoucherType.PURCHASE, date, at, suppliers[rnd.nextInt(suppliers.size)], goods, godowns, rnd), at) }
+                        else -> {
+                            m++
+                            val type = if (rnd.nextInt(5) == 0) VoucherType.PAYMENT_OUT else VoucherType.PAYMENT_IN
+                            val party = (if (type == VoucherType.PAYMENT_IN) customers else suppliers).let { l -> l[rnd.nextInt(l.size)] }
+                            val open = repos.payments.outstandingInvoices(f.id, party.id, MoneyVouchers.invoiceTypeFor(type))
+                            val amount = open.minByOrNull { o -> o.date }?.outstanding?.takeIf { a -> a > Money.ZERO } ?: Money.of(100_000L + rnd.nextLong(1_000_000L))
+                            money.record(
+                                MoneyVoucherInput(
+                                    type = type, id = cli.env.newId(), firmId = f.id, financialYearId = fy, stateCode = f.stateCode, date = date,
+                                    amount = amount, accountId = cash, method = PaymentMethod.CASH, partyId = party.id, allocations = MoneyVouchers.fifo(open, amount),
+                                ),
+                                at,
+                            )
                         }
                     }
                 }

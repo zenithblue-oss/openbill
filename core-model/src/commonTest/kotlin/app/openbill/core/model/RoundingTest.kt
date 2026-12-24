@@ -74,6 +74,17 @@ class RoundingTest {
     }
 
     @Test
+    fun multiplyDivideHandlesProductsBeyondALong() {
+        val e9 = 1_000_000_000L
+        assertEquals(11_333_333_333L, Rounding.multiplyDivide(17 * e9, 20 * e9, 30 * e9, RoundingMode.HALF_UP))
+        assertEquals(-11_333_333_333L, Rounding.multiplyDivide(-17 * e9, 20 * e9, 30 * e9, RoundingMode.HALF_UP))
+        // 10e9 x 3,000,000,001 / 20e9 is 1,500,000,000.5.
+        assertEquals(1_500_000_001L, Rounding.multiplyDivide(10 * e9, 3 * e9 + 1, 20 * e9, RoundingMode.HALF_UP))
+        assertEquals(-1_500_000_001L, Rounding.multiplyDivide(10 * e9, -3 * e9 - 1, 20 * e9, RoundingMode.HALF_UP))
+        assertEquals(1_500_000_000L, Rounding.multiplyDivide(10 * e9, 3 * e9 + 1, 20 * e9, RoundingMode.HALF_EVEN))
+    }
+
+    @Test
     fun roundedResultIsWithinHalfOfDenominator() {
         val random = Random(20261023)
         repeat(1_000) {

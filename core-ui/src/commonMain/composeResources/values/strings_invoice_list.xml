@@ -64,7 +64,7 @@
     <string name="invl_no_title_yet">No %1$s yet</string>
     <string name="invl_empty_po_desc">Send one to the supplier; convert it to a purchase bill when the goods arrive.</string>
     <string name="invl_empty_doc_desc">Issue one to the party; convert it to an invoice when they confirm.</string>
-    <string name="invl_empty_purchase_desc">Record a supplier\'s bill to add its items to stock and claim input GST.</string>
+    <string name="invl_empty_purchase_desc">Record a supplier's bill to add its items to stock and claim input GST.</string>
     <string name="invl_no_invoices_yet">No invoices yet</string>
     <string name="invl_empty_sales_add_customer">Add the customer you bill first, then create your first GST invoice.</string>
     <string name="invl_empty_sales_create_invoice">Create your first GST invoice. Pick items from your list or type a custom line.</string>

@@ -113,6 +113,7 @@ fun <T> PickerSheet(
     /** Optional per-row leading content, such as an item photo. */
     leading: (@Composable (T) -> Unit)? = null,
 ) {
+    if (LocalAppLocked.current) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = searchable)
     var query by rememberSaveable { mutableStateOf("") }
     val q = query.trim()
@@ -224,7 +225,7 @@ fun DateField(
     }
     if (open) {
         val state = rememberDatePickerState(initialSelectedDateMillis = date?.let { PickerDates.toUtcMillis(it) })
-        DatePickerDialog(
+        if (!LocalAppLocked.current) DatePickerDialog(
             onDismissRequest = { open = false },
             confirmButton = {
                 TextButton(

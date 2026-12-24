@@ -1,8 +1,21 @@
 package app.openbill.ui.pdf
 
+import app.openbill.core.domain.model.Firm
+import app.openbill.core.domain.model.FirmSettings
+import app.openbill.core.domain.model.Party
+import app.openbill.core.domain.model.PartyType
+import app.openbill.core.domain.model.Voucher
+import app.openbill.core.domain.model.VoucherLine
+import app.openbill.core.domain.model.VoucherStatus
+import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.model.Money
+import app.openbill.core.model.Quantity
 import app.openbill.ui.invoice.InvoiceDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 class EscPosTest {
     private val doc = InvoiceDocument(
@@ -46,6 +59,27 @@ class EscPosTest {
         val lines = EscPos.receipt(doc, Paper.THERMAL_80).show().lines()
         assertEquals("-".repeat(48), lines.first { it.startsWith("---") })
         assertEquals("TOTAL" + "Rs.945.00".padStart(43), lines.first { it.contains("TOTAL") }.substringAfterLast("<01>"))
+    }
+
+    @Test
+    fun purchaseBillNamesTheSupplierAndTheirBillNumber() {
+        val at = Instant.fromEpochMilliseconds(0)
+        val money = Money.parse("100.00")
+        val bill = InvoiceDocument.build(
+            Voucher(
+                id = "V1", firmId = "F1", financialYearId = "FY1", type = VoucherType.PURCHASE, date = LocalDate(2026, 4, 1), partyId = "P1",
+                status = VoucherStatus.DRAFT, placeOfSupplyStateCode = "27", referenceNumber = "BS/77",
+                lines = listOf(VoucherLine(id = "L1", lineNumber = 1, description = "Rice", quantity = Quantity.of(1), rate = money, taxable = money, total = money)),
+                taxable = money, total = money, createdAt = at, updatedAt = at,
+            ),
+            Firm(id = "F1", name = "Sharma Stores", stateCode = "27", addressLine1 = "12 MG Road", city = "Pune", createdAt = at, updatedAt = at),
+            FirmSettings(firmId = "F1"),
+            Party(id = "P1", firmId = "F1", name = "Bharat Supplies", type = PartyType.SUPPLIER, createdAt = at, updatedAt = at),
+            emptyMap(),
+        )
+        assertEquals("SUPPLIER", bill.partyLabel)
+        val receipt = EscPos.receipt(bill, Paper.THERMAL_80).show().lines()
+        assertTrue("Supplier: Bharat Supplies" in receipt && "Supplier bill no.: BS/77" in receipt, receipt.joinToString("\n"))
     }
 
     private companion object {

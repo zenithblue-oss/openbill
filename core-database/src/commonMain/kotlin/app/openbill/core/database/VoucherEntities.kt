@@ -81,7 +81,7 @@ data class VoucherEntity(
     @ColumnInfo(defaultValue = "NULL") val transportDocNumber: String? = null,
     @ColumnInfo(defaultValue = "NULL") val transportDocDate: String? = null,
     @ColumnInfo(defaultValue = "NULL") val transportDistanceKm: Int? = null,
-    /** GSTR-1 code: WPAY, WOPAY, SEZWP or SEZWOP. */
+    /** Stored code: WPAY, WOPAY, SEZWP or SEZWOP; the GSTR-1 export writes the SEZ ones as SEWP and SEWOP. */
     @ColumnInfo(defaultValue = "NULL") val exportType: String? = null,
     @ColumnInfo(defaultValue = "NULL") val shippingBillNumber: String? = null,
     @ColumnInfo(defaultValue = "NULL") val shippingBillDate: String? = null,

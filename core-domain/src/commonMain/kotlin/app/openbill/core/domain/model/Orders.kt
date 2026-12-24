@@ -25,7 +25,8 @@ enum class OrderStatus(val label: String) {
 
 /**
  * Partial conversion of sales/purchase orders. Each invoice or bill line made from an order
- * line carries [VoucherLine.sourceLineId]; posted ones count as delivered.
+ * line carries [VoucherLine.sourceLineId]; posted ones count as delivered. Only the billed quantity
+ * keeps an order open: free units go out with billed ones, as an invoice without value cannot be posted.
  */
 object Orders {
     fun status(order: Voucher): OrderStatus = when (order.status) {
@@ -38,14 +39,14 @@ object Orders {
         }
     }
 
-    /** Billed quantity per order line id over [conversions] that count (posted, or drafts too). */
-    fun converted(conversions: List<Voucher>, includeDrafts: Boolean = false): Map<String, Quantity> =
+    /** Billed quantity (or another one, by [of]) per order line id over [conversions] that count (posted, or drafts too). */
+    fun converted(conversions: List<Voucher>, includeDrafts: Boolean = false, of: (VoucherLine) -> Quantity = { it.quantity }): Map<String, Quantity> =
         conversions.asSequence()
             .filter { it.deletedAt == null && (it.status == VoucherStatus.POSTED || (includeDrafts && it.status == VoucherStatus.DRAFT)) }
             .flatMap { it.lines.asSequence() }
             .filter { it.sourceLineId != null }
             .groupBy { it.sourceLineId!! }
-            .mapValues { (_, l) -> Quantity.ofScaledUnits(l.sumOf { it.quantity.scaledUnits }) }
+            .mapValues { (_, l) -> Quantity.ofScaledUnits(l.sumOf { of(it).scaledUnits }) }
 
     /** Quantity still to convert per order line (never negative); drafts reserve what they hold when [includeDrafts]. */
     fun pending(order: Voucher, conversions: List<Voucher>, includeDrafts: Boolean = false): Map<String, Quantity> {
@@ -65,12 +66,13 @@ object Orders {
 
     /**
      * A draft invoice/bill for what is still pending on [order]: lines keep their price and tax,
-     * take the pending quantity, and link back with [VoucherLine.sourceLineId]. Fully converted
-     * lines are left out. Null when nothing is pending.
+     * take the pending quantity and the free units not given yet, and link back with
+     * [VoucherLine.sourceLineId]. Fully converted lines are left out. Null when nothing is pending.
      */
     fun conversionLines(order: Voucher, conversions: List<Voucher>, newId: () -> String): List<VoucherLine>? {
         if (order.shortClosedAt != null) return null
         val pending = pending(order, conversions, includeDrafts = true)
+        val freeDone = converted(conversions, includeDrafts = true) { it.freeQuantity }
         val lines = order.lines.sortedBy { it.lineNumber }.filter { (pending[it.id]?.scaledUnits ?: 0L) > 0L }
             .mapIndexed { i, l ->
                 val qty = pending.getValue(l.id)
@@ -78,10 +80,10 @@ object Orders {
                 l.copy(
                     id = newId(), lineNumber = i + 1, quantity = qty, sourceLineId = l.id,
                     batchId = null, serialNumbers = emptyList(),
-                    // A part of the line takes its share of the discount; free units carry over only when the whole line is billed at once (add them by hand otherwise).
+                    // A part of the line takes its share of the discount.
                     discount = if (whole) l.discount else Money.of(Rounding.multiplyDivide(l.discount.paise, qty.scaledUnits, l.quantity.scaledUnits, RoundingMode.HALF_UP)),
                     foreignDiscount = l.foreignDiscount?.let { d -> if (whole) d else Money.of(Rounding.multiplyDivide(d.paise, qty.scaledUnits, l.quantity.scaledUnits, RoundingMode.HALF_UP)) },
-                    freeQuantity = if (whole) l.freeQuantity else Quantity.of(0),
+                    freeQuantity = Quantity.ofScaledUnits(maxOf(0L, l.freeQuantity.scaledUnits - (freeDone[l.id]?.scaledUnits ?: 0L))),
                 )
             }
         return lines.ifEmpty { null }

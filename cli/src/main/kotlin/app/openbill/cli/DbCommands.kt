@@ -120,14 +120,14 @@ class DbCheck(private val cli: CliState) : CliktCommand("check") {
             val unbalanced = rows(
                 "SELECT voucherId, SUM(debit), SUM(credit) FROM journal_entries GROUP BY voucherId HAVING SUM(debit) <> SUM(credit)",
             )
-            val triggers = rows("SELECT name FROM sqlite_master WHERE type = 'trigger'")
+            val missingTriggers = listOf("audit_events_no_update", "audit_events_no_delete") - rows("SELECT name FROM sqlite_master WHERE type = 'trigger'").toSet()
             val schema = rows("PRAGMA user_version").single().toInt()
             listOf(
                 "schema version" to (if (schema == OPENBILL_DATABASE_VERSION) null else "$schema, expected $OPENBILL_DATABASE_VERSION"),
                 "integrity" to (if (integrity == listOf("ok")) null else integrity.take(5).joinToString("; ")),
                 "foreign keys" to (if (fk.isEmpty()) null else "${fk.size} violation(s): ${fk.take(3).joinToString("; ")}"),
                 "journal balance" to (if (unbalanced.isEmpty()) null else "${unbalanced.size} unbalanced voucher(s): ${unbalanced.take(3).joinToString("; ")}"),
-                "audit triggers" to (if (triggers.isNotEmpty()) null else "missing"),
+                "audit triggers" to (if (missingTriggers.isEmpty()) null else "missing: ${missingTriggers.joinToString(", ")}"),
             )
     }
 }

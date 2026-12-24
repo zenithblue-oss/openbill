@@ -27,6 +27,7 @@
     <string name="setup_invoicing">Invoicing</string>
     <string name="setup_invoice_number_prefix">Invoice number prefix</string>
     <string name="setup_invoices_numbered_like">Invoices will be numbered like %1$s-0001</string>
+    <string name="setup_invoices_numbered_on">New invoice numbers start with %1$s- and go on from the last number</string>
     <string name="setup_financial_year">Financial year</string>
     <string name="setup_financial_year_with_months">%1$s (April to March)</string>
     <string name="setup_set_up_your_business">Set up your business</string>

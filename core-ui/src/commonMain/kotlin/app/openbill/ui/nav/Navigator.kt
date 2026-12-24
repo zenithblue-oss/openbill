@@ -1,11 +1,14 @@
 package app.openbill.ui.nav
 
+import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.Permission
 import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.domain.repository.VoucherRepository
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import app.openbill.ui.invoice.isPurchaseSide
 import app.openbill.ui.res.Res
 import app.openbill.ui.res.nav_invoices
 import app.openbill.ui.res.nav_items
@@ -73,7 +76,11 @@ sealed interface Route {
     /** What the signed-in user needs to open this screen; writes inside are checked again by the repositories. */
     val permission: Permission?
         get() = when (this) {
-            is InvoiceEditor, is MoneyEditor, is Pos -> Permission.CREATE_VOUCHERS
+            // A return or conversion takes its real type from the original document: see [showsHiddenPurchase].
+            is InvoiceEditor -> if (returnOf == null && type.isPurchaseSide() && !Access.can(Permission.VIEW_PURCHASES)) Permission.VIEW_PURCHASES else Permission.CREATE_VOUCHERS
+            is MoneyEditor, is Pos -> Permission.CREATE_VOUCHERS
+            Purchases -> Permission.VIEW_PURCHASES
+            is Documents -> if (type.isPurchaseSide()) Permission.VIEW_PURCHASES else null
             is StockEntry, Recurring -> Permission.MANAGE_MASTERS
             // Without these the lists open the read-only item stock / party ledger instead.
             is ItemEdit -> Permission.MANAGE_MASTERS
@@ -83,6 +90,15 @@ sealed interface Route {
             BusinessEdit, InvoiceTemplates, BooksLock -> Permission.SETTINGS
             Users -> Permission.MANAGE_USERS
             SyncServer -> Permission.OWNER_CONTROLS
+            else -> null
+        }
+
+    /** The stored document this screen shows or starts from; the route does not tell its real type. */
+    val documentId: String?
+        get() = when (this) {
+            is InvoiceDetail -> voucherId
+            is InvoicePdf -> voucherId
+            is InvoiceEditor -> voucherId ?: returnOf
             else -> null
         }
 
@@ -205,13 +221,26 @@ class Navigator(initial: List<Route> = listOf(Route.Home(Tab.INVOICES))) {
     val depth: Int get() = stack.size
     val routes: List<Route> get() = stack.toList()
 
+    /** Lets a form with unsaved input ask first when something outside it navigates ([open], [openTab]). */
+    val leaveGuard = LeaveGuard()
+
+    /** The route already on top is ignored: two entries would share one saved-state key and crash. */
     fun push(route: Route) {
-        stack.add(route)
+        if (route != current) stack.add(route)
     }
+
+    /** [push] from outside the current screen (command palette, deep link, shortcut). */
+    fun open(route: Route) {
+        if (route != current) leaveGuard.leave { push(route) }
+    }
+
+    /** [selectTab] from outside the current screen. */
+    fun openTab(tab: Tab) = leaveGuard.leave { selectTab(tab) }
 
     fun replace(route: Route) {
         val old = stack.removeAt(stack.lastIndex)
-        stack.add(route)
+        // Item stock > Edit > Stock returns to the entry below instead of stacking a second one (see [push]).
+        if (stack.lastOrNull() != route) stack.add(route)
         if (old != route) onRemoved(old)
     }
 
@@ -251,3 +280,7 @@ enum class WidthClass {
         }
     }
 }
+
+/** Whether this screen would show a stored purchase document to someone who may not open those (a cashier). */
+internal suspend fun Route.showsHiddenPurchase(vouchers: VoucherRepository): Boolean =
+    !Access.can(Permission.VIEW_PURCHASES) && documentId?.let { vouchers.findVoucher(it) }?.type?.isPurchaseSide() == true

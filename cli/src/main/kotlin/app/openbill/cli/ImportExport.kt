@@ -12,8 +12,6 @@ import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.usecase.PostVoucher
 import app.openbill.core.domain.usecase.StockVouchers
 import kotlinx.coroutines.flow.first
-import androidx.room.Transactor
-import androidx.room.useWriterConnection
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
@@ -41,43 +39,41 @@ class ImportCsv(private val cli: CliState, private val entity: String) : CliktCo
         val result: CsvImport<*> = if (entity == "parties") MasterCsv.parties(text, f.id, cli.env.newId, now())
         else MasterCsv.items(text, f.id, units(f.id), items(f.id), cli.env.newId, now(), repos.catalog.observeGodowns(f.id).first())
         val errors = result.errors
-        if (cli.json) {
-            cli.printJson(jsonOf("rows" to result.rows, "valid" to result.valid.size, "errors" to errors.map { jsonOf("row" to it.first, "message" to it.second) }, "imported" to (!dryRun && errors.isEmpty())))
-        } else {
-            errors.forEach { (row, msg) -> cli.env.err.println("row $row: $msg") }
+        fun printResult(imported: Boolean) =
+            cli.printJson(jsonOf("rows" to result.rows, "valid" to result.valid.size, "errors" to errors.map { jsonOf("row" to it.first, "message" to it.second) }, "imported" to imported))
+        if (errors.isNotEmpty()) {
+            if (cli.json) printResult(imported = false) else errors.forEach { (row, msg) -> cli.env.err.println("row $row: $msg") }
+            fail(Exit.VALIDATION, "${errors.size} invalid row(s); nothing imported")
         }
-        if (errors.isNotEmpty()) fail(Exit.VALIDATION, "${errors.size} invalid row(s); nothing imported")
         // Opening stock is posted as one "Opening stock" adjustment dated today, as in the app.
         val openingYear = if (result.openings.isEmpty()) null else dateAndYear(f, null)
         if (dryRun) {
-            if (!cli.json) cli.out.println("${result.valid.size} row(s) valid (dry run; nothing written)")
+            if (cli.json) printResult(imported = false) else cli.out.println("${result.valid.size} row(s) valid (dry run; nothing written)")
             return@withData
         }
         // One outer transaction: repository writes nest inside it, so a failure rolls back every row.
-        database.useWriterConnection { t ->
-            t.withTransaction(Transactor.SQLiteTransactionType.IMMEDIATE) {
-                val total = result.valid.size.toLong()
-                result.valid.forEachIndexed { i, it ->
-                    if (it is Party) repos.parties.saveParty(it) else repos.catalog.saveItem(it as Item)
-                    cli.progress(Progress("Importing $entity", i + 1L, total))
-                }
-                if (openingYear != null) {
-                    val (today, fy) = openingYear
-                    StockVouchers(repos.vouchers, PostVoucher(repos.vouchers)).postOpenings(
-                        cli.env.newId(), f.id, fy, f.stateCode, today, result.valid.filterIsInstance<Item>(), result.openings,
-                        {
-                            val godowns = repos.catalog.observeGodowns(f.id).first()
-                            repos.firms.findSettings(f.id)?.defaultGodownId?.takeIf { id -> godowns.any { it.id == id } }
-                                ?: godowns.firstOrNull { it.isDefault }?.id ?: godowns.firstOrNull()?.id
-                                ?: error("No godown; add one before importing opening stock")
-                        },
-                        now(),
-                    )
-                }
+        repos.transaction {
+            val total = result.valid.size.toLong()
+            result.valid.forEachIndexed { i, it ->
+                if (it is Party) repos.parties.saveParty(it) else repos.catalog.saveItem(it as Item)
+                cli.progress(Progress("Importing $entity", i + 1L, total))
+            }
+            if (openingYear != null) {
+                val (today, fy) = openingYear
+                StockVouchers(repos.vouchers, PostVoucher(repos.vouchers)).postOpenings(
+                    cli.env.newId(), f.id, fy, f.stateCode, today, result.valid.filterIsInstance<Item>(), result.openings,
+                    {
+                        val godowns = repos.catalog.observeGodowns(f.id).first()
+                        repos.firms.findSettings(f.id)?.defaultGodownId?.takeIf { id -> godowns.any { it.id == id } }
+                            ?: godowns.firstOrNull { it.isDefault }?.id ?: godowns.firstOrNull()?.id
+                            ?: error("No godown; add one before importing opening stock")
+                    },
+                    now(),
+                )
             }
         }
         cli.progressDone()
-        if (!cli.json) cli.out.println("Imported ${result.valid.size} $entity" + if (result.openings.isEmpty()) "" else " (${result.openings.size} with opening stock)")
+        if (cli.json) printResult(imported = true) else cli.out.println("Imported ${result.valid.size} $entity" + if (result.openings.isEmpty()) "" else " (${result.openings.size} with opening stock)")
     }
 }
 

@@ -281,6 +281,24 @@ class RoomVoucherRepositoryTest {
     }
 
     @Test
+    fun changedInvoicePrefixAppliesWithinTheYearAndNeverReusesANumber(): Unit = runBlocking {
+        seedMasterData()
+        // One year that is still running whenever this test runs, and one that ended.
+        firms.saveFinancialYear(testFinancialYear(endDate = LocalDate(2099, 3, 31)))
+        firms.saveFinancialYear(testFinancialYear(id = "fy-old", startDate = LocalDate(2020, 4, 1), endDate = LocalDate(2021, 3, 31)))
+        val numbers = listOf("INV", "BILL", "INV").mapIndexed { i, prefix ->
+            firms.saveSettings(testSettings(invoicePrefix = prefix))
+            listOf("fy-1" to LocalDate(2026, 5, 10), "fy-old" to LocalDate(2021, 3, 31)).map { (year, date) ->
+                val id = "$year-$i"
+                repository.saveDraft(testVoucher(id = id, financialYearId = year, date = date, lines = listOf(testLine(id = "$id-l")), charges = emptyList()))
+                repository.post(id, POSTED_AT).number
+            }
+        }
+        assertEquals(listOf("INV-0001", "BILL-0002", "INV-0003"), numbers.map { it[0] })
+        assertEquals(listOf("INV-0001", "INV-0002", "INV-0003"), numbers.map { it[1] }, "a late invoice keeps its year's prefix")
+    }
+
+    @Test
     fun cancelRetainsNumberWritesAuditAndRejectsDraft(): Unit = runBlocking {
         seedMasterData()
         val draft = testVoucher()

@@ -32,6 +32,13 @@ import kotlinx.coroutines.withContext
 import org.apache.pdfbox.printing.PDFPageable
 
 internal class DesktopPlatformServices(private val dataDir: File) : PlatformServices {
+    /**
+     * Whether the app lock is on now; set once the container exists. Native dialogs stay usable above the lock screen,
+     * so what one returns while locked counts as cancelled.
+     */
+    @Volatile
+    var isLocked: () -> Boolean = { false }
+
     override val isDebugBuild: Boolean = System.getProperty("openbill.debug") == "true"
     // jpackage launchers (the installed .msi/.exe/.deb/AppImage builds) set this property;
     // only `gradlew run` falls back to "dev".
@@ -92,16 +99,17 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
             }
         }
         PdfAction.IMAGE -> {
-            val image = withContext(Dispatchers.Default) { PdfBoxPainter.preview(layout, 0, 1240) }
             val target = withContext(Dispatchers.IO) { chooseSaveFile("$stem.png") }
             if (target == null) {
                 null
             } else {
+                // One file per page, next to the chosen one: name.png, name-page2.png, ...
+                val files = layout.pages.indices.map { i -> if (i == 0) target else File(target.parentFile, "${target.nameWithoutExtension}-page${i + 1}.png") }
                 withContext(Dispatchers.IO) {
-                    ImageIO.write(image, "png", target)
+                    files.forEachIndexed { i, file -> ImageIO.write(PdfBoxPainter.preview(layout, i, 1240), "png", file) }
                     revealInFolder(target)
                 }
-                "Saved ${target.name}"
+                "Saved ${files.joinToString { it.name }}"
             }
         }
         PdfAction.PRINT -> withContext(Dispatchers.IO) {
@@ -110,7 +118,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
                 job.jobName = title
                 job.setPageable(PDFPageable(doc))
                 val silent = silentPrinter()?.also { job.printService = it }
-                if (silent != null || job.printDialog()) {
+                if (silent != null || (job.printDialog() && !isLocked())) {
                     job.print()
                     "Sent to ${job.printService?.name ?: "the printer"}"
                 } else {
@@ -172,7 +180,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
     override suspend fun bulkPdf(pdfs: List<Pair<String, suspend () -> InvoiceLayout>>, print: Boolean, onProgress: (Int) -> Unit): String? {
         // One dialog up front (folder or printer); then a sequential loop with per-invoice failures.
         val dir = if (print) null else withContext(Dispatchers.IO) { chooseFolder() } ?: return null
-        val printer = if (print) withContext(Dispatchers.IO) { silentPrinter() ?: PrinterJob.getPrinterJob().takeIf { it.printDialog() }?.printService } ?: return null else null
+        val printer = if (print) withContext(Dispatchers.IO) { silentPrinter() ?: PrinterJob.getPrinterJob().takeIf { it.printDialog() && !isLocked() }?.printService } ?: return null else null
         val failed = mutableListOf<String>()
         pdfs.forEachIndexed { i, (stem, render) ->
             currentCoroutineContext().ensureActive()
@@ -227,7 +235,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
                 result.complete(if (chooser.showSaveDialog(owner) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null)
             }.onFailure { result.completeExceptionally(it) }
         }
-        return result.get()
+        return result.get()?.takeUnless { isLocked() }
     }
 
     override suspend fun saveTextFile(fileName: String, text: String): String? = saveFile(fileName, text.toByteArray(Charsets.UTF_8))
@@ -386,7 +394,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
                 result.complete(if (name == null || dir == null) null else File(dir, name))
             }.onFailure { result.completeExceptionally(it) }
         }
-        return result.get()
+        return result.get()?.takeUnless { isLocked() }
     }
 
     private fun chooseSaveFile(suggested: String): File? {
@@ -407,7 +415,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
                 result.complete(if (name == null || dir == null) null else File(dir, if (name.endsWith(".$ext", true)) name else "$name.$ext"))
             }.onFailure { result.completeExceptionally(it) }
         }
-        return result.get()
+        return result.get()?.takeUnless { isLocked() }
     }
 
     /** "Open containing folder": best effort, falls back to xdg-open for the parent directory. */

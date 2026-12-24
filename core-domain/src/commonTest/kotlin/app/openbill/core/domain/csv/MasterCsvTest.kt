@@ -50,6 +50,9 @@ class MasterCsvTest {
         assertEquals("1006", rice.hsnSac)
         assertEquals(Money.parse("1050"), rice.salePrice)
         assertEquals(app.openbill.core.model.Quantity.of(4), i.openings[rice.id]?.quantity)
+        // Our own export brings the opening balance and credit days back.
+        val again = MasterCsv.parties(MasterCsv.partiesCsv(p.valid), "F1", id, at).valid
+        assertEquals(p.valid.map { listOf(it.name, it.openingBalance, it.openingBalanceType, it.creditDays) }, again.map { listOf(it.name, it.openingBalance, it.openingBalanceType, it.creditDays) })
         // Our own column wins over an alias for the same field.
         assertEquals(listOf("name", "item_name"), MasterCsv.canonicalHeader(listOf("name", "Item Name")))
         // Templates read back.
@@ -90,5 +93,28 @@ class MasterCsvTest {
         assertEquals(OpeningStock(app.openbill.core.model.Quantity.of(12), Money.parse("90"), "G1", "B1", kotlinx.datetime.LocalDate(2027, 3, 31)), r.openings[oil.id])
         assertEquals(OpeningStock(app.openbill.core.model.Quantity.of(5), Money.parse("0.5"), null, null, null), r.openings[r.valid[1].id])
         assertEquals(false, r.valid[1].trackBatch)
+    }
+
+    @Test
+    fun zeroOpeningQuantityIsNoOpeningStock() {
+        val r = MasterCsv.items("name,opening_qty,opening_cost,is_service\nNut,0,5,\nFix,0.00,,yes\n", "F1", units, emptyList(), id, at)
+        assertEquals(emptyList(), r.errors)
+        assertEquals(listOf("Nut", "Fix"), r.valid.map { it.name })
+        assertEquals(emptyMap(), r.openings)
+    }
+
+    @Test
+    fun quoteInsideAnUnquotedCellIsText() {
+        assertEquals(
+            listOf(listOf("Pipe 2\"", "P1"), listOf("Rod", "R1"), listOf("3\" x 4\"", "a,b"), listOf("say \"hi\"", "")),
+            Csv.parse("Pipe 2\",P1\nRod,R1\n3\" x 4\", \"a,b\"\n\"say \"\"hi\"\"\",\n").map { row -> row.map { it.trim() } },
+        )
+    }
+
+    @Test
+    fun partyGstinChecksumIsVerified() {
+        val r = MasterCsv.parties("name,gstin\nGood,27AAPFU0939F1ZV\nTypo,27AAPFU0939F1ZX\n", "F1", id, at)
+        assertEquals(listOf("Good"), r.valid.map { it.name })
+        assertEquals(listOf(3 to "Invalid GSTIN '27AAPFU0939F1ZX'"), r.errors)
     }
 }

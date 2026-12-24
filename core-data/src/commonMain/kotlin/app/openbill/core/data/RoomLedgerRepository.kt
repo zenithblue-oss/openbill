@@ -121,8 +121,8 @@ class RoomLedgerRepository(
     override suspend fun journalEntriesForVouchers(voucherIds: List<String>): List<JournalEntry> =
         voucherIds.chunked(500).flatMap { ids -> accounts.entriesForVouchers(ids).map { it.toDomain() } }
 
-    override suspend fun partyAgeingSums(firmId: String, asOf: LocalDate): Map<String, AgeingSums> {
-        fun back(days: Int) = asOf.minus(DatePeriod(days = days)).toString()
+    override suspend fun partyAgeingSums(firmId: String, asOf: LocalDate, measuredOn: LocalDate): Map<String, AgeingSums> {
+        fun back(days: Int) = measuredOn.minus(DatePeriod(days = days)).toString()
         fun b(a: Long, b: Long, c: Long, d: Long) = AgeingBuckets(Money.of(a), Money.of(b), Money.of(c), Money.of(d))
         return accounts.partyAgeingSums(firmId, asOf.toString(), back(30), back(60), back(90))
             .associate { it.partyId to AgeingSums(b(it.p0, it.p1, it.p2, it.p3), b(it.n0, it.n1, it.n2, it.n3)) }

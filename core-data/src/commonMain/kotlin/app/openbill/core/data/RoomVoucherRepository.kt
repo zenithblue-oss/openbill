@@ -20,15 +20,17 @@ import app.openbill.core.model.Money
 import app.openbill.core.database.VoucherNumberSequenceEntity
 import app.openbill.core.domain.model.FirmSettings
 import app.openbill.core.domain.model.JournalEntry
+import app.openbill.core.domain.model.StockDirection
 import app.openbill.core.domain.model.StockMovement
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherNumbering
 import app.openbill.core.domain.model.OrderFulfilment
 import app.openbill.core.domain.model.Orders
+import app.openbill.core.domain.model.Returns
+import app.openbill.core.domain.model.isExchangeAccount
 import app.openbill.core.domain.model.isOrder
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
-import app.openbill.core.domain.model.booksLockedThrough
 import app.openbill.core.domain.model.requireBooksOpen
 import app.openbill.core.domain.model.isPayment
 import app.openbill.core.domain.model.isPaymentAccount
@@ -43,6 +45,7 @@ import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rounding
 import app.openbill.core.model.RoundingMode
 import app.openbill.core.model.Ulid
+import app.openbill.core.tax.TaxMode
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -140,6 +143,7 @@ class RoomVoucherRepository(
         require(voucher.number == null) { "Draft voucher must not have a number" }
         transactions.write("voucher.saveDraft") {
             requireListPrices(voucher)
+            requireNoWriteOff(voucher)
             val existing = vouchers.findById(voucher.id)
             if (existing != null) {
                 require(
@@ -184,6 +188,8 @@ class RoomVoucherRepository(
      * invoice's exchange rate (as the editor fills it in), so conversion is not a price change.
      * The exchange rate itself is a price too: a cashier keeps the currency and rate already on
      * this draft or on the document it was made from (an order or quotation), and sets no other.
+     * Free quantity, tax-inclusive rates and a GST rate other than the item's follow the same rule.
+     * A return from an invoice keeps the price and discount of the invoice line it takes back instead.
      */
     private suspend fun requireListPrices(voucher: Voucher) {
         if (Access.can(Permission.MANAGE_MASTERS) || voucher.type !in SALES_SIDE) return
@@ -193,8 +199,39 @@ class RoomVoucherRepository(
                 .any { it.currency == voucher.currency && it.exchangeRate == fx.scaledUnits }
             if (!allowed) throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
         }
+        val sources = listOfNotNull(voucher.id, voucher.referenceVoucherId).mapNotNull { findVoucher(it) }.filter { it.type in SALES_SIDE }
+        val zeroRated = voucher.export?.type?.withTax == false
+        val saved = sources.filter { it.id == voucher.id }
+        val source = sources.filter { it.id != voucher.id }
+        // What other bills made from the same order already give away is no longer free here; drafts reserve theirs.
+        val isReturn = voucher.type == VoucherType.CREDIT_NOTE
+        val siblings = if (source.isEmpty() || (!isReturn && voucher.lines.none { it.freeQuantity.scaledUnits > 0L })) {
+            emptyList()
+        } else {
+            withDetails(vouchers.byReference(source.single().id))
+                .filter { it.id != voucher.id && it.deletedAt == null && it.status != VoucherStatus.CANCELLED }
+        }
+        fun List<Voucher>.linesOf(itemId: String) = flatMap { it.lines }.filter { it.itemId == itemId }
+        fun List<Voucher>.freeOf(itemId: String) = linesOf(itemId).sumOf { it.freeQuantity.scaledUnits }
+        fun List<Voucher>.billedOf(itemId: String) = linesOf(itemId).sumOf { it.quantity.scaledUnits }
+        val bill = listOf(voucher)
         for (line in voucher.lines) {
             val item = line.itemId?.let { items.findById(it) } ?: continue
+            val approved = sources.flatMap { it.lines }.filter { it.itemId == item.id }
+            val free = bill.freeOf(item.id)
+            val freeKept = free == 0L || free <= source.freeOf(item.id) - siblings.freeOf(item.id) ||
+                (free <= saved.freeOf(item.id) && saved.billedOf(item.id) <= bill.billedOf(item.id))
+            val termsKept = freeKept &&
+                (line.taxMode == TaxMode.EXCLUSIVE || approved.any { it.taxMode == line.taxMode })
+            // A zero-rated source holds 0%, which is no approval for a taxed document.
+            val taxKept = line.taxRate.units == item.taxRateUnits || (zeroRated && line.taxRate.units == 0L) ||
+                sources.filter { it.export?.type?.withTax != false }.flatMap { it.lines }.any { it.itemId == item.id && it.taxRate == line.taxRate }
+            if (!termsKept || !taxKept) throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
+            // A return keeps the invoice's own price and discount, whatever the list says now.
+            if (isReturn && source.isNotEmpty()) {
+                if (source.none { Returns.keepsPrice(it, siblings, line) }) throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
+                continue
+            }
             // The party's own special rate for the item counts as a list price too.
             val partyPrice = voucher.partyId?.let { database.partyDao().findPrice(it, item.id)?.price }
             val prices = listOfNotNull(item.salePrice, item.wholesalePrice, partyPrice).filter { it != 0L }
@@ -210,6 +247,13 @@ class RoomVoucherRepository(
                 throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
             }
         }
+    }
+
+    /** A settlement discount writes off a balance, so it needs price rights; an exchange difference only follows from the rates. */
+    private suspend fun requireNoWriteOff(voucher: Voucher) {
+        if (Access.can(Permission.MANAGE_MASTERS) || !voucher.type.isPayment() || voucher.discount == Money.ZERO) return
+        val account = voucher.ledgerAccountId?.let { ledgerDao().findAccountById(it) }?.toDomain()
+        if (account == null || !isExchangeAccount(account)) throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
     }
 
     override suspend fun deleteDraft(id: String) {
@@ -252,6 +296,7 @@ class RoomVoucherRepository(
             val order = entity.referenceVoucherId?.let { vouchers.findById(it) }
             require(order?.shortClosedAt == null) { "Order ${order?.number.orEmpty()} was closed; what it still had pending is no longer billed from it".replace("  ", " ") }
         }
+        requireWithinInvoice(voucher)
         val firmSettings = settingsFor(entity.firmId)
         val type = decodeEnum<VoucherType>(entity.type, "voucher type")
         // Business setting: a sale that takes the customer past its credit limit is refused (the editor warns otherwise).
@@ -291,6 +336,13 @@ class RoomVoucherRepository(
         audits.insert(auditEvent(updated, POSTED_ACTION, at))
         refreshOrder(updated.referenceVoucherId)
         posted
+    }
+
+    /** A return takes back no more than its invoice still has. Only posting asks: synced rows from another device are never refused for this. */
+    private suspend fun requireWithinInvoice(voucher: Voucher) {
+        if (voucher.type != VoucherType.CREDIT_NOTE && voucher.type != VoucherType.DEBIT_NOTE) return
+        val invoice = voucher.referenceVoucherId?.let { findVoucher(it) } ?: return
+        Returns.requireWithin(invoice, withDetails(vouchers.byReference(invoice.id)), voucher)
     }
 
     override fun observeConversions(sourceId: String): Flow<List<Voucher>> =
@@ -350,17 +402,22 @@ class RoomVoucherRepository(
         }
         require(reason.isNotBlank()) { "Cancellation reason cannot be blank" }
         requireOpen(entity.firmId, entity.date)
+        // The reversal is dated today, so today must be open too.
+        val cancellationDate = at.toLocalDateTime(TimeZone.currentSystemDefault()).date
+        requireOpen(entity.firmId, cancellationDate.toString())
 
         val lines = vouchers.linesFor(voucherId)
         val charges = vouchers.chargesFor(voucherId)
         val voucher = entity.toDomain(lines, charges)
+        Returns.requireNoneFor(voucher, withDetails(vouchers.byReference(voucherId)))
         val firmSettings = settingsFor(entity.firmId)
         val originalMovements = stockMovements.movementsForVoucher(voucherId)
             .map { it.toDomain() }
-        val reversals = derivation.deriveCancellation(voucher, originalMovements, at)
-        enforceStock(reversals, firmSettings)
+        val reversals = derivation.deriveCancellation(voucher, originalMovements, at, cancellationDate)
+        val soldAgain = "The goods of this return are no longer in stock, so it cannot be cancelled. ".takeIf { voucher.type == VoucherType.CREDIT_NOTE }
+        enforceStock(reversals, firmSettings, soldAgain.orEmpty())
         applySerials(voucher, firmSettings, at, reverse = true)
-        val journalReversals = deriveJournalCancelled(voucher, at)
+        val journalReversals = deriveJournalCancelled(voucher, at, cancellationDate)
 
         // A device clock behind the one that posted (docs/10-server.md 6.4) never makes the history go backwards.
         val atMillis = maxOf(at.toEpochMillis(), entity.sync.updatedAt)
@@ -373,13 +430,14 @@ class RoomVoucherRepository(
                 revision = entity.sync.revision + 1L,
             ),
         )
+        // Before its entries, so a sync server checks the voucher itself first and can say why it refuses.
+        vouchers.update(updated)
         if (reversals.isNotEmpty()) {
             stockMovements.insertAll(reversals.map { it.toEntity() })
         }
         if (journalReversals.isNotEmpty()) {
             ledgerDao().insertEntries(journalReversals.map { it.toEntity() })
         }
-        vouchers.update(updated)
         audits.insert(auditEvent(updated, CANCELLED_ACTION, at))
         refreshOrder(updated.referenceVoucherId)
         updated.toDomain(lines, charges)
@@ -399,6 +457,8 @@ class RoomVoucherRepository(
         }
         require(entity.sync.deletedAt == null) { "Deleted vouchers cannot be restored" }
         requireOpen(entity.firmId, entity.date)
+        val restoreDate = at.toLocalDateTime(TimeZone.currentSystemDefault()).date
+        requireOpen(entity.firmId, restoreDate.toString())
         val recordedReason = entity.cancellationReason
         require(!recordedReason.isNullOrBlank()) {
             "Cancelled voucher has no cancellation reason"
@@ -418,14 +478,25 @@ class RoomVoucherRepository(
                     "${invoice.number ?: "The invoice"} was settled by another payment after this one was cancelled; restoring it would over-allocate the invoice"
                 }
             }
+            require(allocations.totalAllocatedForPayment(voucherId) <= entity.total) {
+                "An invoice this payment settled was restored after its money went to another; restoring the payment would over-allocate it"
+            }
+        }
+        // The other way round: money freed by cancelling an invoice may have settled another one since.
+        for (a in database.paymentAllocationDao().allocationsForInvoice(voucherId)) {
+            val payment = vouchers.findById(a.paymentVoucherId) ?: continue
+            if (decodeEnum<VoucherStatus>(payment.status, "voucher status") != VoucherStatus.POSTED) continue
+            require(database.paymentAllocationDao().totalAllocatedForPayment(payment.id) + a.amount <= payment.total) {
+                "${payment.number ?: "The payment"} was used for another invoice after this one was cancelled; cancel that payment before restoring"
+            }
         }
 
         val lines = vouchers.linesFor(voucherId)
         val charges = vouchers.chargesFor(voucherId)
         val cancelled = entity.toDomain(lines, charges)
         val posted = cancelled.copy(status = VoucherStatus.POSTED)
+        requireWithinInvoice(posted)
         val firmSettings = settingsFor(entity.firmId)
-        val restoreDate = at.toLocalDateTime(TimeZone.UTC).date
         val movements = derivePosted(posted, firmSettings, at).map { it.copy(date = restoreDate) }
         enforceStock(movements, firmSettings)
         applySerials(posted, firmSettings, at, reverse = false)
@@ -440,13 +511,14 @@ class RoomVoucherRepository(
                 revision = entity.sync.revision + 1L,
             ),
         )
+        // Before its entries, so a sync server checks the voucher itself first and can say why it refuses.
+        vouchers.update(updated)
         if (movements.isNotEmpty()) {
             stockMovements.insertAll(movements.map { it.toEntity() })
         }
         if (journalEntries.isNotEmpty()) {
             ledgerDao().insertEntries(journalEntries.map { it.toEntity() })
         }
-        vouchers.update(updated)
         audits.insert(
             auditEvent(
                 updated,
@@ -573,10 +645,11 @@ class RoomVoucherRepository(
     private suspend fun deriveJournalCancelled(
         voucher: Voucher,
         at: Instant,
+        cancellationDate: LocalDate,
     ): List<JournalEntry> {
         if (!voucher.type.postsLedger()) return emptyList()
         val entries = ledgerDao().entriesForVoucher(voucher.id).map { it.toDomain() }
-        return ledgerDerivation.deriveReversal(voucher, entries, at)
+        return ledgerDerivation.deriveReversal(voucher, entries, at, cancellationDate)
     }
 
     private suspend fun settingsFor(firmId: String): FirmSettings =
@@ -603,8 +676,20 @@ class RoomVoucherRepository(
             val godowns = listOfNotNull(line.godownId ?: settings.defaultGodownId, line.toGodownId)
             for (godown in godowns) {
                 val key = Triple(item.id, godown, number)
-                if (key in batchIds) continue
                 val existing = batches.findByNumber(item.id, godown, number)
+                val expiry = line.expiryDate?.toString()
+                // Goods received with another expiry correct the batch; restoring an old document must not undo that.
+                // A sales return does not: its line carries the expiry printed on the original sale.
+                val received = voucher.type == VoucherType.PURCHASE ||
+                    (voucher.type == VoucherType.STOCK_ADJUSTMENT && line.stockDirection == StockDirection.INWARD)
+                if (existing != null && expiry != null && expiry != existing.expiryDate && voucher.status == VoucherStatus.DRAFT && received) {
+                    batches.update(
+                        existing.copy(
+                            expiryDate = expiry,
+                            sync = existing.sync.copy(updatedAt = at.toEpochMillis(), revision = existing.sync.revision + 1),
+                        ),
+                    )
+                }
                 batchIds[key] = existing?.id ?: Ulid.derived("batch", item.id, godown, number).toString().also { id ->
                     batches.insert(
                         BatchEntity(
@@ -673,6 +758,7 @@ class RoomVoucherRepository(
     private suspend fun enforceStock(
         movements: List<StockMovement>,
         settings: FirmSettings,
+        reason: String = "",
     ) {
         if (settings.negativeStockAllowed) return
         val balances = mutableMapOf<StockKey, Quantity>()
@@ -690,10 +776,11 @@ class RoomVoucherRepository(
                 )
             }
             val next = current + movement.quantity
-            require(next >= Quantity.of(0)) {
+            // Goods coming in are never refused, even while the balance is still below zero.
+            require(movement.quantity >= Quantity.of(0) || next >= Quantity.of(0)) {
                 val name = runCatching { items.findById(movement.itemId)?.name }.getOrNull() ?: movement.itemId
                 val godown = runCatching { database.catalogDao().findGodownById(movement.godownId)?.name }.getOrNull() ?: movement.godownId
-                "Insufficient stock for $name in $godown (available ${current.format()}); " +
+                reason + "Insufficient stock for $name in $godown (available ${current.format()}); " +
                     "allow negative stock in settings to override"
             }
             balances[key] = next
@@ -751,11 +838,7 @@ class RoomVoucherRepository(
 
     /** Books lock: posting, cancelling and restoring are refused inside the locked period. */
     private suspend fun requireOpen(firmId: String, date: String) {
-        val locked = booksLockedThrough(
-            settings.findByFirm(firmId)?.lockDate?.let(LocalDate::parse),
-            database.financialYearDao().latestClosedEndDate(firmId)?.let(LocalDate::parse),
-        )
-        requireBooksOpen(LocalDate.parse(date), locked)
+        requireBooksOpen(LocalDate.parse(date), database.lockedThrough(firmId))
     }
 
     private fun auditEvent(

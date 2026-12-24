@@ -130,9 +130,11 @@ class GstDetailedLayout(input: LayoutInput, paper: Paper, copy: String?) : BaseL
             pen.text(doc.grandTotal, x + rightW - 2 * pad, top + 5f * k + totalSt.ascent, totalSt, Align.RIGHT, rightW * 0.7f, shrink = true)
         }
         val sumLook = look().copy(body = ts(7f, color = Ink.BLACK), head = ts(6.6f, FontRole.BOLD, dark), padV = 2.2f * k, headPadV = 2.6f * k, padH = 3f * k)
-        // Rate-wise breakup sits under the totals; the HSN summary spans the page below.
-        val rate = taxSummaryBlock(rightW - 2 * pad, sumLook, title, totalFill = Ink.SHADE)
-        val rightContent = Block.stack(listOf(totals, grand, rate), gap = 4f * k)
+        // Rate-wise breakup sits under the totals, or spans the page when its figures need the room; the HSN summary spans the page below.
+        val rateFits = !taxSummaryTable(doc.rateSummary, rightW - 2 * pad, sumLook, "GST rate").squeezed
+        val rate = taxSummaryBlock(if (rateFits) rightW - 2 * pad else cw - 2 * pad, sumLook, title, totalFill = Ink.SHADE)
+        val rateBox = if (!rateFits && rate.height > 0f) boxed(rate, cw, pad, g) else Block.EMPTY
+        val rightContent = Block.stack(if (rateFits) listOf(totals, grand, rate) else listOf(totals, grand), gap = 4f * k)
         val first = boxedPair(leftContent, leftW, rightContent, rightW, pad, g)
 
         val hsn = taxSummaryBlock(cw - 2 * pad, sumLook, title, hsn = true, totalFill = Ink.SHADE)
@@ -141,7 +143,7 @@ class GstDetailedLayout(input: LayoutInput, paper: Paper, copy: String?) : BaseL
         val receiver = label("RECEIVER'S SIGNATURE", ts(6.5f, FontRole.BOLD, Ink.FAINT))
         val sign = signatureBlock(rightW - 2 * pad, ts(8f, FontRole.BOLD, Ink.BLACK), ts(7.2f, color = Ink.MUTED))
         val last = boxedPair(receiver, leftW, sign, rightW, pad, g)
-        return listOf(first, taxBox, last)
+        return listOf(first, rateBox, taxBox, last)
     }
 }
 

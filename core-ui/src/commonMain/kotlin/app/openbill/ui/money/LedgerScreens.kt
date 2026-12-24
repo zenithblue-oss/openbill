@@ -54,6 +54,7 @@ import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.format.Fmt
+import app.openbill.ui.invoice.isPurchaseSide
 import app.openbill.ui.res.Res
 import app.openbill.ui.res.led_account
 import app.openbill.ui.res.led_ageing_days
@@ -86,6 +87,7 @@ import app.openbill.ui.res.led_total_to_receive
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** Cash or bank account: balance, running statement and manual reconciliation (bank). */
@@ -163,7 +165,7 @@ fun AccountScreen(
                                 )
                             }
                         } else null,
-                        headlineContent = { Text(listOfNotNull(moneyTitle(t.voucherType), t.voucherNumber).joinToString(" "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        headlineContent = { Text(listOfNotNull(stringResource(moneyTitle(t.voucherType)), t.voucherNumber).joinToString(" "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = {
                             Text(
                                 listOfNotNull(Fmt.date(e.date), e.narration, e.clearedOn?.let { stringResource(Res.string.led_cleared_on, Fmt.date(it)) }).joinToString(" · "),
@@ -253,6 +255,7 @@ fun PartyLedgerScreen(
     partyId: String,
     onBack: () -> Unit,
     onRecordPayment: (VoucherType) -> Unit,
+    onOpenVoucher: (String, VoucherType) -> Unit,
     onStatement: (() -> Unit)? = null,
 ) {
     val repos = container.repositories
@@ -290,7 +293,7 @@ fun PartyLedgerScreen(
                     Reminders.template(container.platform.settingsStore, session.firm.id),
                 )
             } else {
-                statementText(session.firm.name, p.name, l.openingBalance, l.entries.map { Triple(it.date, listOfNotNull(moneyTitle(it.voucherType), it.voucherNumber).joinToString(" "), it.net) })
+                statementText(session.firm.name, p.name, l.openingBalance, l.entries.map { Triple(it.date, listOfNotNull(getString(moneyTitle(it.voucherType)), it.voucherNumber).joinToString(" "), it.net) })
             }
             container.platform.shareText(if (closing > Money.ZERO) sharePaymentReminder else shareStatement, text)?.let { messages?.show(it) }
         }
@@ -326,8 +329,10 @@ fun PartyLedgerScreen(
                 }
                 if (rows.isEmpty()) item { SectionHeader(stringResource(Res.string.led_no_entries_yet), Modifier.padding(horizontal = pageGutter)) }
                 items(rows.reversed(), key = { it.first.id }) { (e, balance) ->
+                    val opens = !e.voucherType.isPurchaseSide() || app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.VIEW_PURCHASES)
                     ListItem(
-                        headlineContent = { Text(listOfNotNull(moneyTitle(e.voucherType), e.voucherNumber).joinToString(" ")) },
+                        modifier = if (opens) Modifier.clickable { onOpenVoucher(e.voucherId, e.voucherType) } else Modifier,
+                        headlineContent = { Text(listOfNotNull(stringResource(moneyTitle(e.voucherType)), e.voucherNumber).joinToString(" ")) },
                         supportingContent = { Text(listOfNotNull(Fmt.date(e.date), e.narration).joinToString(" · ")) },
                         trailingContent = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {

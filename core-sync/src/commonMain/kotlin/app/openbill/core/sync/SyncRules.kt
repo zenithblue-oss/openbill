@@ -108,10 +108,15 @@ object SyncRules {
             }
         }
         if (bad.isNotEmpty()) throw AllocationsRejected(bad.map { it.opId }.toSet(), "Allocation exceeds what is left on the payment or invoice, or one of them is no longer posted")
-        // A restored payment counts again: it must still fit every invoice it settled.
+        // A restored payment counts again: it must still fit every invoice it settled. So does a restored invoice, for the payments that settled it.
         upserts.filter { it.entity == "vouchers" && SyncRows.text(it.payload, "status") == "posted" }.forEach { op ->
-            val touched = listOf(op.entityId) + rows.texts("SELECT invoiceVoucherId FROM payment_allocations WHERE paymentVoucherId = ?1", op.entityId)
-            if (!touched.all { fits(it) }) throw Rejected("Voucher ${SyncRows.text(op.payload, "number") ?: op.entityId} would over-allocate an invoice")
+            val touched = listOf(op.entityId) + rows.texts("SELECT invoiceVoucherId FROM payment_allocations WHERE paymentVoucherId = ?1", op.entityId) +
+                rows.texts(
+                    "SELECT a.paymentVoucherId FROM payment_allocations a JOIN vouchers p ON p.id = a.paymentVoucherId " +
+                        "WHERE a.invoiceVoucherId = ?1 AND p.status = 'posted' AND p.deletedAt IS NULL",
+                    op.entityId,
+                )
+            if (!touched.all { fits(it) }) throw Rejected("Voucher ${SyncRows.text(op.payload, "number") ?: op.entityId} would over-allocate a payment or an invoice")
         }
     }
 

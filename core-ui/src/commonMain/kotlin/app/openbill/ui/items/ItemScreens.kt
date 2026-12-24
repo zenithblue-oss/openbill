@@ -3,6 +3,7 @@ package app.openbill.ui.items
 import kotlinx.coroutines.flow.flatMapLatest
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.GrowLimitOnScroll
 import app.openbill.ui.components.PAGE_SIZE
 import androidx.compose.ui.semantics.Role
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingCart
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -82,6 +82,7 @@ import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.CollapsingTopBar
 import app.openbill.ui.components.DiscardChangesDialog
+import app.openbill.ui.nav.AskBeforeLeaving
 import app.openbill.ui.components.EmptyState
 import app.openbill.ui.components.FormColumn
 import app.openbill.ui.components.FormField
@@ -307,7 +308,7 @@ fun ItemListScreen(
             if (!LocalWidthClass.current.usesRail && canEdit && !selecting) ExtendedFloatingActionButton(
                 onClick = { onOpen(null) },
                 expanded = !listState.lastScrolledForward || !listState.canScrollBackward,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.item_new_item)) }, // Material hides the text from screen readers
                 text = { Text(stringResource(Res.string.item_new_item)) },
             )
         },
@@ -573,6 +574,7 @@ class ItemEditorModel(
 
     fun save(onSaved: (Item) -> Unit) {
         val form = _state.value
+        if (form.saving) return
         val errors = ItemRules.validate(form)
         if (errors.isNotEmpty()) {
             _state.update { it.copy(errors = errors, rejectedSaves = it.rejectedSaves + 1) }
@@ -612,30 +614,33 @@ class ItemEditorModel(
                     },
                     updatedAt = now,
                 )
-                container.repositories.catalog.saveItem(item)
-                val opening = Parse.quantity(form.openingQty)
-                if (old == null && item.trackInventory && opening != null && opening.scaledUnits > 0) {
-                    val godown = Inventory.ensureDefaultGodown(container, firmId)
-                    val today = container.today()
-                    val fy = container.repositories.firms.observeFinancialYears(firmId).first()
-                        .firstOrNull { today >= it.startDate && today <= it.endDate }
-                        ?: error("No financial year covers today")
-                    val firm = container.repositories.firms.findFirm(firmId) ?: error("Unknown firm")
-                    val id = container.newId()
-                    StockVouchers(container.repositories.vouchers, container.postVoucher).adjust(
-                        id, firmId, fy.id, firm.stateCode, today, "Opening stock",
-                        listOf(
-                            StockLineInput(
-                                itemId = item.id,
-                                description = item.name,
-                                quantity = opening,
-                                godownId = godown,
-                                unitCost = Parse.money(form.openingCost) ?: item.purchasePrice,
+                // Together or not at all: an item kept after its opening stock failed would be saved again on retry.
+                container.repositories.transaction {
+                    container.repositories.catalog.saveItem(item)
+                    val opening = Parse.quantity(form.openingQty)
+                    if (old == null && item.trackInventory && opening != null && opening.scaledUnits > 0) {
+                        val godown = Inventory.ensureDefaultGodown(container, firmId)
+                        val today = container.today()
+                        val fy = container.repositories.firms.observeFinancialYears(firmId).first()
+                            .firstOrNull { today >= it.startDate && today <= it.endDate }
+                            ?: error("No financial year covers today")
+                        val firm = container.repositories.firms.findFirm(firmId) ?: error("Unknown firm")
+                        val id = container.newId()
+                        StockVouchers(container.repositories.vouchers, container.postVoucher).adjust(
+                            id, firmId, fy.id, firm.stateCode, today, "Opening stock",
+                            listOf(
+                                StockLineInput(
+                                    itemId = item.id,
+                                    description = item.name,
+                                    quantity = opening,
+                                    godownId = godown,
+                                    unitCost = Inventory.unitCost(form.openingCost, item.purchasePrice),
+                                ),
                             ),
-                        ),
-                        { i -> "$id-$i" },
-                        container.now(),
-                    )
+                            { i -> "$id-$i" },
+                            container.now(),
+                        )
+                    }
                 }
                 item
             }.onSuccess { saved ->
@@ -660,7 +665,8 @@ fun ItemEditScreen(
     val model = remember(itemId) { ItemEditorModel(container, session.firm.id, itemId, scope, session.settings.itemFieldLabels) }
     val form by model.state.collectAsState()
     var confirmRemove by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    /** How the user is leaving while the discard question is open. */
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
     val scroll = rememberScrollState()
     LaunchedEffect(form.rejectedSaves) { if (form.rejectedSaves > 0) scroll.animateScrollTo(0) }
     val units by remember { container.repositories.catalog.observeUnits(session.firm.id) }.collectAsState(initial = emptyList<UnitOfMeasure>())
@@ -675,16 +681,15 @@ fun ItemEditScreen(
     var photoChanged by remember { mutableStateOf(false) }
     LaunchedEffect(itemId) { if (itemId != null) photo = runCatching { container.platform.loadItemImage(itemId) }.getOrNull() }
     val dirty = (ItemRules.hasChanges(model.baseline, form) || photoChanged) && !form.saving
-    val requestClose = { if (dirty) confirmDiscard = true else onDone() }
-    backHandler(dirty) { confirmDiscard = true }
-    val save = {
-        model.save { saved ->
-            scope.launch {
-                val stored = !photoChanged || runCatching { container.platform.saveItemImage(saved.id, photo) }.isSuccess
-                if (photoChanged) container.invoiceStyles.imageVersion.value++
-                messages?.show(getString(if (itemId == null) Res.string.item_added else Res.string.item_saved, saved.name) + if (stored) "" else getString(Res.string.item_photo_not_stored))
-                onDone()
-            }
+    val requestClose = { if (dirty) leaving = onDone else onDone() }
+    backHandler(dirty) { leaving = onDone }
+    AskBeforeLeaving(dirty) { go -> leaving = { onDone(); go() } }
+    fun save(leave: () -> Unit = onDone) = model.save { saved ->
+        scope.launch {
+            val stored = !photoChanged || runCatching { container.platform.saveItemImage(saved.id, photo) }.isSuccess
+            if (photoChanged) container.invoiceStyles.imageVersion.value++
+            messages?.show(getString(if (itemId == null) Res.string.item_added else Res.string.item_saved, saved.name) + if (stored) "" else getString(Res.string.item_photo_not_stored))
+            leave()
         }
     }
 
@@ -693,7 +698,7 @@ fun ItemEditScreen(
         topBar = {
             AppTopBar(if (itemId == null) stringResource(Res.string.item_new_item) else stringResource(Res.string.item_edit_item), onBack = requestClose) {
                 if (itemId != null && form.trackInventory) {
-                    TextButton(onClick = { onOpenStock(itemId) }) { Text(stringResource(Res.string.item_stock)) }
+                    TextButton(onClick = { if (dirty) leaving = { onOpenStock(itemId) } else onOpenStock(itemId) }) { Text(stringResource(Res.string.item_stock)) }
                 }
                 if (itemId != null && app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.CANCEL_DELETE)) {
                     IconButton(onClick = { confirmRemove = true }, enabled = !form.saving) {
@@ -912,12 +917,12 @@ fun ItemEditScreen(
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.item_keep)) } },
         )
     }
-    if (confirmDiscard) {
+    leaving?.let { leave ->
         DiscardChangesDialog(
             message = stringResource(Res.string.item_discard_changes_message),
-            onDiscard = { confirmDiscard = false; onDone() },
-            onKeepEditing = { confirmDiscard = false },
-            onSave = { confirmDiscard = false; save() },
+            onDiscard = { leaving = null; leave() },
+            onKeepEditing = { leaving = null },
+            onSave = { leaving = null; save(leave) },
             saveLabel = stringResource(Res.string.item_save_item),
         )
     }

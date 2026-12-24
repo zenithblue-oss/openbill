@@ -34,7 +34,7 @@
     <!-- Items catalog pane -->
     <string name="pos_search_items_placeholder">Scan or search items (F2)</string>
     <string name="pos_no_items_yet">No items yet. Add them in the Items tab to bill them here.</string>
-    <string name="pos_no_item_matches">No item matches \"%1$s\"</string>
+    <string name="pos_no_item_matches">No item matches "%1$s"</string>
     <string name="pos_add_item_cd">Add %1$s, %2$s</string>
     <string name="pos_add_item_with_stock_cd">Add %1$s, %2$s, %3$s</string>
     <string name="pos_set_price">Set price</string>
@@ -78,7 +78,7 @@
     <string name="pos_sale_complete_number">Sale complete · %1$s</string>
     <string name="pos_change_due">Change due</string>
     <string name="pos_paid">Paid</string>
-    <string name="pos_on_customer_account">On the customer\'s account</string>
+    <string name="pos_on_customer_account">On the customer's account</string>
     <string name="pos_new_bill">New bill</string>
     <string name="pos_open_invoice">Open invoice</string>
     <string name="pos_print_receipt">Print receipt</string>
@@ -124,7 +124,7 @@
     <string name="pos_optional">(optional)</string>
     <string name="pos_add_payment_method">+ %1$s</string>
     <string name="pos_tendered">Tendered</string>
-    <string name="pos_on_party_account">On %1$s\'s account</string>
+    <string name="pos_on_party_account">On %1$s's account</string>
     <string name="pos_still_to_pay">Still to pay</string>
     <string name="pos_complete_sale">Complete sale (Enter)</string>
     <string name="pos_posting">Posting…</string>

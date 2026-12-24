@@ -85,11 +85,20 @@ openbill
   version
 ```
 
+Not built yet from this tree: `context`, `server` and `completion` (C4); `firm create`,
+`update` and `use`; `party archive`, `ledger` and `statement` (use `report party-statement`);
+`item archive`; the generic `voucher` group with `update`, `duplicate` and `print` (use
+`invoice`, and `invoice pdf`); `payment allocate`, `show`, `cancel` and `restore` (allocate with
+`payment in --allocate`); `import opening-stock`; `backup list`; `db reindex`; `audit export` and
+`verify`. Parties and items are created with `add`, not `create`.
+
 `server ...` commands use the API and require an owner or instance-admin token. Bootstrap
 and recovery when the API is down use the separate `openbill-server admin` commands on the
 server host.
 
 ### 3.1 Key commands
+
+Where a row says `voucher`, the built command is `invoice`.
 
 | Command | Behavior |
 | --- | --- |
@@ -98,7 +107,7 @@ server host.
 | `voucher post ID` | Validates and posts in one transaction; prints the assigned number. Irreversible except by cancel or a correcting note. |
 | `voucher cancel ID --reason TEXT` | Reverses stock and ledger effects; reason required. |
 | `voucher restore ID --reason TEXT` | Restores a cancelled voucher; reason required. |
-| `voucher print ID --theme NAME --size a4\|a5\|58mm\|80mm --out FILE.pdf` | Renders through the shared document model; writes a file. Sending to a printer is out of scope for the first CLI release. |
+| `voucher print ID --theme NAME --size a4\|a5\|58mm\|80mm --out FILE.pdf` | Built as `invoice pdf REF --template NAME --out FILE.pdf`. Renders through the shared document model; writes a file. Sending to a printer is out of scope for the first CLI release. |
 | `payment in --party P --amount 1500.00 --account Cash --allocate INV-12:1000.00` | Records a payment and optional allocations as one group. |
 | `report run NAME --from DATE --to DATE --format table\|csv\|json\|pdf [--out FILE]` | Runs any report listed by `report list`. |
 | `gst gstr1 --period 2026-09 --format json\|csv --out DIR` | GSTR-1 export in the published schema for supported document types. |
@@ -108,13 +117,13 @@ server host.
 | `report ca-pack [--from] [--to] --out FILE.zip` | The app's CA pack: registers, day book, GSTR-1 (CSV and monthly JSON), GSTR-2 (CSV and JSON), GSTR-3B, HSN, outstanding, party ledgers and Tally XML, each identical to the single export. |
 | `export tally --from --to [--out]` | Same as `tally export`. |
 | `audit list [--limit N]` | Newest audit events (post, cancel, restore, lock, year close). |
-| `import csv items --file F.csv [--mapping M.toml] --dry-run` | Validates every row and reports errors with row numbers; no writes in dry-run. Without `--dry-run`, imports in one transaction or not at all. |
+| `import csv items --file F.csv [--mapping M.toml] --dry-run` | Built as `import parties\|items FILE [--dry-run]`; `--mapping` is not built yet. Validates every row and reports errors with row numbers; no writes in dry-run. Without `--dry-run`, imports in one transaction or not at all. |
 | `backup create [--out DIR]` | Snapshot via SQLite backup API, verified before the final rename. Prints the archive path. With `OPENBILL_BACKUP_PASSWORD` set, the archive is encrypted (AES-256-GCM); `backup verify`/`restore` and `--backup` read the same variable. |
 | `backup verify FILE` | Manifest, checksums, schema version, and `integrity_check` on a temporary copy. |
 | `backup restore FILE --yes` | Validates, keeps a pre-restore safety copy, then replaces local data. |
-| `db check` | Integrity check, foreign keys, ledger invariants (journal balance, allocation bounds, stock sums, FTS counts), and audit trigger presence. |
+| `db check` | Integrity check, foreign keys, journal balance, schema version, and audit trigger presence. Not built yet: allocation bounds, stock sums and search counts. |
 | `db migrate [--dry-run]` | Takes an automatic backup, then migrates to the current schema. |
-| `audit verify` | Checks audit append-only guarantees locally, or the server hash chain in remote mode. |
+| `audit verify` | Not built yet. Checks audit append-only guarantees locally, or the server hash chain in remote mode. |
 
 ### 3.2 Commands for app features added since 1.0.1
 
@@ -125,7 +134,7 @@ server host.
 | `invoice restore REF [--reason]`, `invoice delete`, `invoice recycle-bin [--purge]` | Restore a cancelled invoice (reason required) or a deleted draft. |
 | `invoice create ... --reverse-charge --export wpay\|wopay\|sezwp\|sezwop --currency USD --exchange-rate 83.50 --transporter ... --po-number ... --eway-bill ... --field LABEL=VALUE --line SKU:QTY@RATE+FREE` | The app's document fields; totals use the app's invoice math. Party special rates and credit terms apply. |
 | `order list\|show\|create\|post\|convert [--qty LINE=QTY]\|short-close\|cancel --type sales\|purchase` | Sales and purchase orders; converting bills the pending quantity. |
-| `recurring list\|show\|pause\|resume\|delete\|run [--today]` | Recurring invoice schedules; `run` catches up missed periods and is safe to repeat (cron). |
+| `recurring list\|show\|pause\|resume\|delete\|run [--today]` | Recurring invoice schedules; `run` catches up missed periods and is safe to repeat (cron); it exits 3 when a schedule it worked on failed. |
 | `pos held list\|discard` | Bills on hold at the counter. |
 | `payment in\|out ... --discount AMOUNT`, `--settle-exchange INVOICE` | Settlement discount; exchange gain or loss on a foreign-currency invoice. |
 | `party update REF --credit-limit --credit-days --group --currency`, `party price list\|set\|remove` | Credit terms (owner or manager), group, default currency, special rates. `none` clears a value. |
@@ -162,7 +171,7 @@ strings with up to two places; the CLI never parses money as floating point.
 | Streams | Data to stdout; progress, warnings, and errors to stderr |
 | Default format | Human-readable table when stdout is a terminal; `--json` otherwise recommended for scripts |
 | `--json` | One JSON document per command, using `core-api-contract` DTOs; lists are arrays |
-| `--ndjson` | One JSON object per line for large lists and streaming exports |
+| `--ndjson` | Not built yet (C4). One JSON object per line for large lists and streaming exports |
 | `--format csv` | RFC 4180, UTF-8, header row, `.` decimal separator, no thousands grouping |
 | Money | JSON and CSV: decimal string with two places (`"1234.50"`). Tables: Indian digit grouping (`12,34,567.00`) |
 | Color | Only on a terminal; disabled by `NO_COLOR` or `--no-color` |
@@ -183,15 +192,15 @@ Exit codes:
 | 6 | Database locked or busy |
 | 7 | Integrity check failed (`backup verify`, `db check`, `audit verify`) |
 | 8 | Authentication or permission denied |
-| 9 | Network or server unavailable |
+| 9 | Network or server unavailable (not used yet; remote mode, C4) |
 | 10 | Schema version incompatible (needs `db migrate`, or archive is from a newer version) |
-| 130 | Interrupted |
+| 130 | Interrupted (not set by the CLI yet) |
 
 Non-interactive behavior:
 
 - The CLI never prompts when stdin is not a terminal. A command that would prompt fails with
   exit code 2 unless `--yes` is given.
-- Create commands accept `--idempotency-key KEY`. A retry with the same key returns the
+- Not built yet (C4): create commands accept `--idempotency-key KEY`. A retry with the same key returns the
   original result instead of creating a duplicate. In remote mode the key becomes the
   `Idempotency-Key` header; in direct mode it is stored locally with the result.
 
@@ -199,8 +208,8 @@ Non-interactive behavior:
 
 | Operation | Safeguard |
 | --- | --- |
-| `voucher post` | Explicit command; prints number and totals. `--dry-run` shows computed totals and tax trace without posting. |
-| `voucher cancel`, `voucher restore`, `payment cancel` | `--reason` required; confirmation on a terminal; `--yes` in scripts |
+| `voucher post` | Explicit command; prints number and totals. Not built yet: `--dry-run`, which shows computed totals and tax trace without posting. |
+| `voucher cancel`, `voucher restore`, `payment cancel` (not built yet) | `--reason` required; confirmation on a terminal; `--yes` in scripts |
 | `voucher delete` | Drafts only; moves to the recycle bin |
 | `voucher purge` | Soft-deleted drafts only; confirmation or `--yes` |
 | `backup restore` | Confirmation shows firm name, archive date, and record counts; safety copy kept |
@@ -242,12 +251,12 @@ Reports from a client's backup without importing it:
 openbill --backup client.openbill.zip report run outstanding --format table
 ```
 
-Create and post an invoice from a script, safely retryable:
+Create and post an invoice from a script. A retry creates a second draft, because
+`--idempotency-key` is not built yet:
 
 ```sh
-id=$(openbill voucher create --type sales-invoice --input inv.json \
-       --idempotency-key "order-4812" -q)
-openbill voucher post "$id" --json | jq -r '.number'
+id=$(openbill -q invoice create --input inv.json)
+openbill -q invoice post "$id"
 ```
 
 Fail a CI job or monitoring check if the books do not reconcile:
@@ -325,7 +334,8 @@ plus generated shell completions and a man page.
 | C4 | Remote mode, contexts, `server` admin commands | Server S3 |
 | C5 | Native image binaries, if the spike passes | Post-1.0 |
 
-Status after 1.0.1: C0-C3 are complete in direct mode. Vouchers are handled by `invoice`
+Status (checked 2026-12-23): C0 is complete. C1-C3 work in direct mode, but the commands listed
+as not built under the command tree (section 3) are missing, so they are not complete. Vouchers are handled by `invoice`
 (`list`, `show`, `create`, `post`, `cancel`, `restore`, `delete`, `recycle-bin`, `pdf`)
 rather than a generic `voucher` group. The CLI also covers the app features added since
 1.0.1 (section 3.2). Release tags build unsigned CLI packages (section 8); to run from

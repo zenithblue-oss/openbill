@@ -4,6 +4,7 @@ import app.openbill.core.database.DatabaseTransactionRunner
 import app.openbill.core.database.OpenBillDatabase
 import app.openbill.core.domain.model.Access
 import app.openbill.core.database.PartyItemPriceEntity
+import app.openbill.core.domain.model.OpeningBalanceType
 import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.PartyItemPrice
 import app.openbill.core.model.Money
@@ -29,6 +30,8 @@ class RoomPartyRepository(
         values.map { party -> party.toDomain(addressesByParty[party.id].orEmpty()) }
     }
 
+    override suspend fun deletedPartyIds(firmId: String): List<String> = parties.deletedIds(firmId)
+
     override fun observePartyPage(firmId: String, types: Set<PartyType>, query: String, limit: Int, category: String?): Flow<List<Party>> =
         parties.observePage(firmId, types.map { it.name.lowercase() }, query.trim(), limit, category)
             .map { values -> values.map { it.toDomain(emptyList()) } }
@@ -49,13 +52,30 @@ class RoomPartyRepository(
             val existing = parties.findById(party.id)
             // Credit terms are a control, not contact details: only roles that manage masters set them.
             val creditChanged = party.creditLimit?.paise != existing?.creditLimit || party.creditDays != existing?.creditDays
-            if (creditChanged) Access.require(Permission.MANAGE_MASTERS)
+            // So is the opening balance. Changing it alters locked periods too; a new party may still bring one.
+            val opening = party.openingBalance.paise * if (party.openingBalanceType == OpeningBalanceType.CREDIT) -1 else 1
+            val oldOpening = existing?.let { if (it.openingBalanceType == "credit") -it.openingBalance else it.openingBalance } ?: 0L
+            val openingChanged = opening != oldOpening
+            if (creditChanged || openingChanged) Access.require(Permission.MANAGE_MASTERS)
+            if (openingChanged && existing != null) {
+                val locked = database.lockedThrough(party.firmId)
+                require(locked == null) { "Books are locked up to $locked; a party's opening balance cannot be changed" }
+            }
+            val details = buildList<Pair<String, Any?>> {
+                if (creditChanged && existing != null) {
+                    add("creditLimit" to party.creditLimit?.paise)
+                    add("oldCreditLimit" to existing.creditLimit)
+                    add("creditDays" to party.creditDays)
+                    add("oldCreditDays" to existing.creditDays)
+                }
+                if (openingChanged) {
+                    add("openingBalance" to opening)
+                    add("oldOpeningBalance" to oldOpening)
+                }
+            }
             database.audit(
                 party.firmId, "party", party.id, if (existing == null) "party.created" else "party.updated",
-                if (creditChanged && existing != null) AuditDetails.json(
-                    "creditLimit" to party.creditLimit?.paise, "oldCreditLimit" to existing.creditLimit,
-                    "creditDays" to party.creditDays, "oldCreditDays" to existing.creditDays,
-                ) else null,
+                if (details.isEmpty()) null else AuditDetails.json(*details.toTypedArray()),
             )
             val addressEntities = parties.addressesFor(party.id).associateBy { it.id }
             val entity = party.toEntity(existing)

@@ -7,7 +7,7 @@
 
     <!-- Connect form -->
     <string name="sync_err_not_pairing_link">That is not an OpenBill pairing link. It starts with openbill://pair</string>
-    <string name="sync_connected_seeded">Connected. This device\'s data is now on the server.</string>
+    <string name="sync_connected_seeded">Connected. This device's data is now on the server.</string>
     <string name="sync_the_server">the server</string>
     <string name="sync_connected_resumed">Connected again. Changes made while disconnected are being sent.</string>
     <string name="sync_could_not_connect">Could not connect</string>
@@ -27,12 +27,12 @@
     <string name="sync_connecting">Connecting…</string>
     <string name="sync_connect_device_title">Connect this device?</string>
     <string name="sync_confirm_replace_left">If this code is for %1$s, the workspace this device left, nothing is replaced: its kept changes are sent and numbering carries on in series %2$s.\n\nOtherwise:</string>
-    <string name="sync_confirm_replace_text">If the server is empty, this device\'s businesses are uploaded to it. If the server already holds data, that data replaces what is on this device; the current data is kept as a safety copy on this device first.</string>
+    <string name="sync_confirm_replace_text">If the server is empty, this device's businesses are uploaded to it. If the server already holds data, that data replaces what is on this device; the current data is kept as a safety copy on this device first.</string>
     <string name="sync_cancel">Cancel</string>
 
     <!-- Joined dialog -->
     <string name="sync_connected_to_name">Connected to %1$s</string>
-    <string name="sync_joined_dialog_text">This device now has the server\'s data. OpenBill restarts to open it (on a computer it closes: start it again).</string>
+    <string name="sync_joined_dialog_text">This device now has the server's data. OpenBill restarts to open it (on a computer it closes: start it again).</string>
     <string name="sync_restart_now">Restart now</string>
 
     <!-- Connected section -->
@@ -53,13 +53,13 @@
     <string name="sync_could_not_download_backup">Could not download the backup</string>
     <string name="sync_preparing_backup">Preparing backup…</string>
     <string name="sync_download_server_backup">Download server backup</string>
-    <string name="sync_backup_instructions">Owner only. Saves the server\'s copy of this business, with pictures, as a backup file. To use it without a server, choose Restore from backup in the Backup section (the app asks to leave the server first; the restored business is standalone).</string>
+    <string name="sync_backup_instructions">Owner only. Saves the server's copy of this business, with pictures, as a backup file. To use it without a server, choose Restore from backup in the Backup section (the app asks to leave the server first; the restored business is standalone).</string>
     <string name="sync_wait_for_wifi">Wait for Wi-Fi: no background sync on mobile data</string>
 
     <!-- Refused changes -->
     <string name="sync_refused_changes">Refused changes (%1$d)</string>
     <string name="sync_dismiss_all">Dismiss all</string>
-    <string name="sync_refused_changes_description">The server did not take these changes of this device, for the reason given. The server\'s version was kept; check the records and enter again what is still needed.</string>
+    <string name="sync_refused_changes_description">The server did not take these changes of this device, for the reason given. The server's version was kept; check the records and enter again what is still needed.</string>
 
     <!-- Devices list -->
     <string name="sync_devices_on_workspace">Devices on this workspace</string>
@@ -76,15 +76,23 @@
     <string name="sync_remove_device_text">%1$s is signed out of the server at once and stops syncing. Its own copy of the data stays on it; changes it has not sent yet are not lost, but cannot be sent until it is paired again.</string>
     <string name="sync_could_not_remove_device">Could not remove the device</string>
 
+    <!-- Which device makes recurring invoices -->
+    <string name="sync_recurring_on">%1$s creates them automatically, while the app is open there and can reach the server. No other device does.</string>
+    <string name="sync_recurring_none">No device creates recurring invoices until one is chosen: the device that did is no longer connected. The chosen device also creates the missed ones.</string>
+    <string name="sync_recurring_move">Create on this device</string>
+    <string name="sync_recurring_later">Saved. This device takes over once it has reached the server.</string>
+    <string name="sync_recurring_could_not_move">Could not move recurring invoices to this device</string>
+    <string name="sync_recurring_left">Recurring invoices are not created on this device until it is connected again or you forget the workspace.</string>
+
     <!-- Disconnect dialog -->
     <string name="sync_disconnect_device_title">Disconnect this device?</string>
     <string name="sync_disconnect_device_text">All data stays on this device and it works on its own again. Numbering carries on from where it stands, so no number is repeated.</string>
     <string name="sync_keep_changes_for_workspace">Keep my changes for %1$s: ones not sent yet, and new ones made while disconnected, are sent when this device connects to it again</string>
-    <string name="sync_disconnect_keep_changes_info">Connecting to another workspace later replaces this device\'s data with it (a safety copy is kept) and drops these changes.</string>
-    <string name="sync_disconnect_drop_changes">These changes stay in this device\'s data but are never sent. Connecting later starts from the server\'s data.</string>
+    <string name="sync_disconnect_keep_changes_info">Connecting to another workspace later replaces this device's data with it (a safety copy is kept) and drops these changes.</string>
+    <string name="sync_disconnect_drop_changes">These changes stay in this device's data but are never sent. Connecting later starts from the server's data.</string>
     <plurals name="sync_disconnect_drop_changes_pending">
-        <item quantity="one">These changes stay in this device\'s data but are never sent. Connecting later starts from the server\'s data (%1$d unsent change now).</item>
-        <item quantity="other">These changes stay in this device\'s data but are never sent. Connecting later starts from the server\'s data (%1$d unsent changes now).</item>
+        <item quantity="one">These changes stay in this device's data but are never sent. Connecting later starts from the server's data (%1$d unsent change now).</item>
+        <item quantity="other">These changes stay in this device's data but are never sent. Connecting later starts from the server's data (%1$d unsent changes now).</item>
     </plurals>
     <string name="sync_disconnected_data_stays">Disconnected. Your data stays on this device.</string>
 
@@ -97,7 +105,7 @@
     <string name="sync_left_card_numbering_series">This device keeps numbering in series %1$s. Ask the owner for a new code to connect again.</string>
     <string name="sync_forget_workspace">Forget %1$s</string>
     <string name="sync_forget_workspace_title">Forget %1$s?</string>
-    <string name="sync_forget_dialog_text">Changes not sent yet stay in this device\'s data but are never sent, and connecting later starts from the server\'s data.</string>
+    <string name="sync_forget_dialog_text">Changes not sent yet stay in this device's data but are never sent, and connecting later starts from the server's data.</string>
     <string name="sync_no_longer_remembers">This device no longer remembers %1$s.</string>
     <string name="sync_forget">Forget</string>
 

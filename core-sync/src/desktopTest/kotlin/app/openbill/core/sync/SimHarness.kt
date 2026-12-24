@@ -6,6 +6,8 @@ import app.openbill.core.data.roomRepositories
 import app.openbill.core.database.OpenBillDatabase
 import app.openbill.core.database.SyncTriggers
 import app.openbill.core.database.openBillDatabase
+import app.openbill.core.domain.model.Account
+import app.openbill.core.domain.model.AccountType
 import app.openbill.core.domain.model.AllocationRequest
 import app.openbill.core.domain.model.FinancialYear
 import app.openbill.core.domain.model.Firm
@@ -16,12 +18,15 @@ import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.PartyType
 import app.openbill.core.domain.model.PaymentDetails
 import app.openbill.core.domain.model.PaymentMethod
+import app.openbill.core.domain.model.RecurrenceFrequency
+import app.openbill.core.domain.model.RecurringSchedule
 import app.openbill.core.domain.model.UnitOfMeasure
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherLine
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.repository.Repositories
+import app.openbill.core.domain.usecase.GenerateRecurring
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rate
@@ -79,6 +84,7 @@ internal class SimDevice(
     seed: Long,
     link: SyncTransport = server,
     private val workspace: String = WS,
+    private val pageSize: Int = 50,
 ) {
     val random = Random(seed)
     val transport = FlakyTransport(link, Random(seed + 1), faults = 0.0)
@@ -99,7 +105,7 @@ internal class SimDevice(
         dir.mkdirs()
         db = openBillDatabase(Room.databaseBuilder<OpenBillDatabase>(name = file.path))
         repos = db.roomRepositories()
-        client = SyncClient(db, transport, workspace, blobs = blobs, random = Random(random.nextLong()), sleep = {}, pageSize = 50)
+        client = SyncClient(db, transport, workspace, blobs = blobs, random = Random(random.nextLong()), sleep = {}, pageSize = pageSize)
     }
 
     fun close() = db.close()
@@ -156,9 +162,9 @@ internal fun bill(id: String, type: VoucherType, partyId: String, date: LocalDat
     )
 }
 
-/** Receipt of [amount] from [partyId] into the firm's cash account, allocated to [invoiceId]; one group when [together]. */
-internal suspend fun receive(repos: Repositories, id: String, partyId: String, amount: Long, invoiceId: String?, date: LocalDate, at: Instant, together: Boolean) {
-    val cash = repos.ledger.ensureSystemAccounts(FIRM, at).cash
+/** Receipt of [amount] from [partyId] into [accountId] (default: the firm's cash account), allocated to [invoiceId]; one group when [together]. */
+internal suspend fun receive(repos: Repositories, id: String, partyId: String, amount: Long, invoiceId: String?, date: LocalDate, at: Instant, together: Boolean, accountId: String? = null) {
+    val account = accountId ?: repos.ledger.ensureSystemAccounts(FIRM, at).cash.id
     suspend fun run() {
         repos.vouchers.saveDraft(
             Voucher(
@@ -166,7 +172,7 @@ internal suspend fun receive(repos: Repositories, id: String, partyId: String, a
                 placeOfSupplyStateCode = "27", total = Money.of(amount), createdAt = at, updatedAt = at,
             ),
         )
-        repos.payments.savePaymentDetails(PaymentDetails(voucherId = id, firmId = FIRM, accountId = cash.id, method = PaymentMethod.CASH, createdAt = at, updatedAt = at))
+        repos.payments.savePaymentDetails(PaymentDetails(voucherId = id, firmId = FIRM, accountId = account, method = PaymentMethod.CASH, createdAt = at, updatedAt = at))
         repos.vouchers.post(id, at)
         if (invoiceId != null) repos.payments.allocate(id, listOf(AllocationRequest(invoiceId, Money.of(amount))), at)
     }
@@ -174,6 +180,49 @@ internal suspend fun receive(repos: Repositories, id: String, partyId: String, a
 }
 
 internal fun newId(device: SimDevice) = Ulid.create(device.now().toEpochMilliseconds(), device.random).toString()
+
+/** The invoice [startSchedule]'s schedule makes on 1 June 2026: one id on every device. */
+internal val RENT = Ulid.derived("recurring", "rent", "2026-06-01").toString()
+
+/** Posts the invoice `tpl` and saves a schedule that copies it monthly from 1 June 2026, [maxCount] times. */
+internal suspend fun SimDevice.startSchedule(autoPost: Boolean, maxCount: Int = 1) {
+    repos.vouchers.saveDraft(bill("tpl", VoucherType.SALE, "cust-1", LocalDate(2026, 6, 1), now(), listOf(Triple("item-bolt", 1L, 1_000L))))
+    repos.vouchers.post("tpl", now())
+    repos.recurring.saveSchedule(
+        RecurringSchedule(
+            id = "rent", firmId = FIRM, templateVoucherId = "tpl", name = "Rent", frequency = RecurrenceFrequency.MONTHLY,
+            startDate = LocalDate(2026, 6, 1), maxCount = maxCount, autoPost = autoPost, createdAt = BASE, updatedAt = BASE,
+        ),
+    )
+}
+
+/** Runs the recurring generator whichever device this is, as versions before the chosen device did; returns how many invoices it made. */
+internal suspend fun SimDevice.generateDue(today: LocalDate = LocalDate(2026, 6, 1)): Int {
+    val generate = GenerateRecurring(repos.recurring, repos.vouchers) { id, at -> repos.vouchers.post(id, at) }
+    return generate(FIRM, today, now(), { newId(this) }) { FY }
+}
+
+/** [generateDue] as the app does it: with sync on, only on the chosen device. */
+internal suspend fun SimDevice.generateIfChosen(today: LocalDate = LocalDate(2026, 6, 1)): Int = if (SyncOutbox(db).makesRecurring()) generateDue(today) else 0
+
+/** What each device does before it hears of the others: the next year and an account of the same name (ids of its own, both used by a document), and the due recurring invoice. */
+internal suspend fun SimDevice.makeSameRows() {
+    val year = newId(this)
+    repos.firms.saveFinancialYear(FinancialYear(year, FIRM, LocalDate(2027, 4, 1), LocalDate(2028, 3, 31)))
+    repos.vouchers.saveDraft(bill("quote-$name", VoucherType.QUOTATION, "cust-1", LocalDate(2027, 4, 5), now(), listOf(Triple("item-bolt", 1L, 1_000L))).copy(financialYearId = year))
+    repos.vouchers.post("quote-$name", now())
+    val bank = newId(this)
+    repos.ledger.saveAccount(Account(id = bank, firmId = FIRM, name = "HDFC Bank", type = AccountType.BANK, createdAt = now(), updatedAt = now()))
+    receive(repos, "bank-$name", "cust-1", 500L, null, today(), now(), together = true, accountId = bank)
+    generateDue()
+}
+
+/** [count] customers saved as one group, as a CSV import does. */
+internal suspend fun SimDevice.importParties(prefix: String, count: Int) = repos.transaction {
+    repeat(count) { i ->
+        repos.parties.saveParty(Party(id = "bulk-$prefix-$i", firmId = FIRM, name = "Bulk $prefix $i", type = PartyType.CUSTOMER, stateCode = "27", createdAt = now(), updatedAt = now()))
+    }
+}
 
 internal suspend fun OpenBillDatabase.query(sql: String, vararg args: String): List<List<String?>> = useReaderConnection { c ->
     c.usePrepared(sql) { s ->

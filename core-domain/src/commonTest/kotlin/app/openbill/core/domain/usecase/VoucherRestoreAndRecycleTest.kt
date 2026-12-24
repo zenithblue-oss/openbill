@@ -77,7 +77,7 @@ class VoucherRestoreAndRecycleTest {
 
         val movements = fixture.stock.observeMovements(draft.id).first()
         assertEquals(3, movements.size)
-        val restoreDate = restoredAt.toLocalDateTime(TimeZone.UTC).date
+        val restoreDate = restoredAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
         assertEquals(restoreDate, movements.last().date)
         assertEquals(1, movements.count { it.date == restoreDate })
 

@@ -277,7 +277,8 @@ fun Application.openBillApi(app: ServerApp) {
             call.guard {
                 val w = call.seededWorkspace(app, call.user(app))
                 val ops = SyncWire.parsePushRequest(call.limitedBody(config.maxRequestBytes).decodeToString())
-                if (ops.size > config.maxPushOps) throw ApiError(413, "too_many_ops", "At most ${config.maxPushOps} ops per push")
+                // One group cannot be split, so it is taken whatever its count; the body limit above bounds it.
+                if (ops.size > config.maxPushOps && ops.distinctBy { it.groupId ?: it.opId }.size > 1) throw ApiError(413, "too_many_ops", "At most ${config.maxPushOps} ops per push")
                 call.respondText(SyncWire.pushResponse(app.sync.push(w, ops)), ContentType.Application.Json)
             }
         }

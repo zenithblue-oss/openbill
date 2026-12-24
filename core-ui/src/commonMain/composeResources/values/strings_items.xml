@@ -82,7 +82,7 @@
     <string name="item_more_details">More details</string>
     <string name="item_custom_field_removed_supporting">No longer a field of this business; clear it to remove</string>
     <string name="item_barcode">Barcode</string>
-    <string name="item_barcode_supporting">Scan or type the product\'s code, or generate one for your own labels</string>
+    <string name="item_barcode_supporting">Scan or type the product's code, or generate one for your own labels</string>
     <string name="item_generate_barcode">Generate barcode</string>
     <string name="item_save_item">Save item</string>
     <string name="item_saving">Saving…</string>

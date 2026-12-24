@@ -51,7 +51,7 @@ fun paletteCommands(
             else -> null
         }
         if (hidden in modulesOff) return
-        if (route.permission?.let(app.openbill.core.domain.model.Access::can) != false) add(label to { nav.push(route) })
+        if (route.permission?.let(app.openbill.core.domain.model.Access::can) != false) add(label to { nav.open(route) })
     }
     go("New invoice", Route.InvoiceEditor(null))
     go("POS billing (counter)", Route.Pos())
@@ -62,7 +62,7 @@ fun paletteCommands(
     go("New party", Route.PartyEdit(null))
     go("New item", Route.ItemEdit(null))
     add("Search the current list" to focusSearch)
-    Tab.entries.forEach { t -> add("Go to ${t.label}" to { nav.selectTab(t) }) }
+    Tab.entries.forEach { t -> add("Go to ${t.label}" to { nav.openTab(t) }) }
     go("Purchases", Route.Purchases)
     go("Quotations", Route.Documents(VoucherType.QUOTATION))
     go("Proforma invoices", Route.Documents(VoucherType.PROFORMA))

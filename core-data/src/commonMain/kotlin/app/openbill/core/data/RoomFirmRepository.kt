@@ -8,12 +8,18 @@ import app.openbill.core.domain.model.FinancialYear
 import app.openbill.core.domain.model.Firm
 import app.openbill.core.domain.model.FirmSettings
 import app.openbill.core.domain.model.Permission
+import app.openbill.core.domain.model.VoucherNumbering
+import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.domain.model.booksLockedThrough
 import app.openbill.core.domain.repository.FirmRepository
 import app.openbill.core.domain.repository.SyncActiveException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 class RoomFirmRepository(
     private val database: OpenBillDatabase,
@@ -82,7 +88,7 @@ class RoomFirmRepository(
             if (synced && !whileSynced) {
                 throw SyncActiveException("This device is synced with a server. Deleting a business here would take it out of step with the other devices: disconnect from the sync server first (Settings > Sync server).")
             }
-            val owners = c.usePrepared("SELECT id FROM vouchers WHERE firmId = ?1 UNION SELECT id FROM parties WHERE firmId = ?1") { s ->
+            val owners = c.usePrepared("SELECT id FROM vouchers WHERE firmId = ?1 UNION SELECT id FROM parties WHERE firmId = ?1 UNION SELECT id FROM items WHERE firmId = ?1") { s ->
                 s.bindText(1, id)
                 buildList { while (s.step()) add(s.getText(0)) }
             }
@@ -108,6 +114,9 @@ class RoomFirmRepository(
             val switchChanged = settings.managersChangeSettings != (existing?.managersChangeSettings ?: false)
             if (switchChanged) Access.require(Permission.OWNER_CONTROLS)
             this@RoomFirmRepository.settings.upsert(settings.toEntity(existing, now))
+            if (existing != null && settings.invoicePrefix.trimEnd() != existing.invoicePrefix.trimEnd()) {
+                changeInvoicePrefix(settings.firmId, settings.invoicePrefix, now)
+            }
             if (switchChanged) {
                 audit(settings.firmId, "settings", "managersChangeSettings", "settings.managers_change_settings", AuditDetails.json("on" to settings.managersChangeSettings), now)
             }
@@ -118,6 +127,22 @@ class RoomFirmRepository(
             } else {
                 audit(settings.firmId, "firm", settings.firmId, "settings.saved", null, now)
             }
+        }
+    }
+
+    /** Years already numbered go on in the new prefix: the counter never restarts and skips past any number that prefix has used. */
+    private suspend fun changeInvoicePrefix(firmId: String, invoicePrefix: String, at: Instant) {
+        val sequences = database.voucherNumberSequenceDao()
+        val type = VoucherType.SALE.documentTypeCode()
+        val prefix = VoucherNumbering.seriesPrefix(invoicePrefix, database.syncDao().state()?.series)
+        val today = at.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+        for (sequence in sequences.allYears(firmId, type)) {
+            // A late invoice of a finished year keeps that year's prefix.
+            if (financialYears.findById(sequence.financialYearId)?.let { it.endDate < today } == true) continue
+            val stem = VoucherNumbering.format(prefix, 1L, 1).dropLast(1)
+            val used = database.voucherDao().numbersIn(firmId, type, sequence.financialYearId)
+                .filter { it.startsWith(stem) }.mapNotNull { it.removePrefix(stem).toLongOrNull() }.maxOrNull() ?: 0L
+            sequences.upsert(sequence.copy(prefix = prefix, nextNumber = maxOf(sequence.nextNumber, used + 1L), updatedAt = at.toEpochMillis()))
         }
     }
 
@@ -150,3 +175,9 @@ class RoomFirmRepository(
     private suspend fun audit(firmId: String, type: String, id: String, action: String, details: String?, at: Instant) =
         database.audit(firmId, type, id, action, details, at)
 }
+
+/** Last date of the firm's locked books, or null when nothing is locked. */
+internal suspend fun OpenBillDatabase.lockedThrough(firmId: String): LocalDate? = booksLockedThrough(
+    firmSettingsDao().findByFirm(firmId)?.lockDate?.let(LocalDate::parse),
+    financialYearDao().latestClosedEndDate(firmId)?.let(LocalDate::parse),
+)

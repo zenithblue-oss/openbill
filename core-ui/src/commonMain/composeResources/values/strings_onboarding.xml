@@ -83,7 +83,7 @@
     <!-- Intro page 6: Multi-platform -->
     <string name="onb_platforms_title">On your phone and computer</string>
     <string name="onb_platforms_body">OpenBill runs on Android, Windows and Linux.</string>
-    <string name="onb_platforms_chips_label">Coming next</string>
+    <string name="onb_platforms_chips_label">Also included</string>
     <string name="onb_platforms_chip_inventory">Inventory</string>
     <string name="onb_platforms_chip_payments">Payments</string>
     <string name="onb_platforms_chip_reports">Reports</string>

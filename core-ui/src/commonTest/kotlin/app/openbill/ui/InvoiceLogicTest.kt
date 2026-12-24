@@ -1,13 +1,16 @@
 package app.openbill.ui
 
+import app.openbill.core.domain.model.ReturnTerms
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rate
 import app.openbill.core.model.RoundingMode
 import app.openbill.core.tax.TaxMode
 import app.openbill.core.tax.ChargeTaxBasis
+import app.openbill.ui.invoice.DocFieldsForm
 import app.openbill.ui.invoice.DraftCharge
 import app.openbill.ui.invoice.DraftLine
+import app.openbill.ui.invoice.InvoiceEditorState
 import app.openbill.ui.invoice.InvoiceMath
 import app.openbill.ui.invoice.LineForm
 import app.openbill.ui.invoice.LineRules
@@ -36,6 +39,31 @@ class InvoiceLogicTest {
         assertEquals("24", LineRules.fromAltUnits("2", Quantity.of(12)))
         assertEquals("6", LineRules.fromAltUnits("0.5", Quantity.of(12)))
         assertNull(LineRules.fromAltUnits("two", Quantity.of(12)))
+    }
+
+    @Test
+    fun itemPriceOfferIsBeforeGstAndIsNotRepeated() {
+        val at = kotlin.time.Instant.fromEpochMilliseconds(0)
+        val item = app.openbill.core.domain.model.Item(
+            id = "i", firmId = "f", name = "Thing", unitId = "u",
+            salePrice = Money.parse("52.50"), purchasePrice = Money.parse("40"), createdAt = at, updatedAt = at,
+        )
+        fun offer(rate: String, gst: Int, mode: TaxMode, purchase: Boolean = false, of: app.openbill.core.domain.model.Item = item, list: List<Money> = emptyList()) =
+            LineRules.changedItemPrice(line("3", rate, gst, discount = "1", mode = mode), of, purchase, list)
+
+        assertEquals(Money.parse("63"), offer("63", 5, TaxMode.EXCLUSIVE))
+        assertEquals(Money.parse("60"), offer("63", 5, TaxMode.INCLUSIVE))
+        assertEquals(Money.parse("60"), offer("63", 5, TaxMode.INCLUSIVE, purchase = true))
+        assertNull(offer("42", 5, TaxMode.INCLUSIVE, purchase = true), "40 before GST is the purchase price already")
+        assertNull(offer("0", 5, TaxMode.EXCLUSIVE))
+        assertNull(offer("63", 5, TaxMode.INCLUSIVE, list = listOf(Money.parse("60"))), "a party's special rate")
+
+        // 100 including 18 % is 84.7457...: once saved as 84.75, neither way of typing it asks again.
+        val price = offer("100", 18, TaxMode.INCLUSIVE)
+        assertEquals(Money.parse("84.75"), price)
+        val saved = item.copy(salePrice = price!!)
+        assertNull(offer("100", 18, TaxMode.INCLUSIVE, of = saved))
+        assertNull(offer("84.75", 18, TaxMode.EXCLUSIVE, of = saved))
     }
 
     @Test
@@ -77,6 +105,101 @@ class InvoiceLogicTest {
         val rebuilt = InvoiceMath.summarizeStored(stored, "27", "27", s.roundOff, s.grandTotal, RoundingMode.HALF_UP)
         assertEquals(s.cgst, rebuilt.cgst)
         assertEquals(s.sgst, rebuilt.sgst)
+    }
+
+    @Test
+    fun settingACurrencyKeepsTheRupeeValueOfEnteredLines() {
+        fun InvoiceEditorState.after(change: (InvoiceEditorState) -> InvoiceEditorState) = change(this).repriced(this)
+        fun InvoiceEditorState.currency(code: String) = after { it.copy(fields = it.fields.copy(currency = code)) }
+        fun InvoiceEditorState.rate(text: String) = after { it.copy(fields = it.fields.copy(exchangeRate = text)) }
+        fun InvoiceEditorState.prices() = lines.map { it.rate.format() }
+        val percent = line("3", "100", 18).copy(discount = Money.parse("30"), discountPercent = Rate.ofPercent(10))
+        val rupees = InvoiceEditorState(
+            placeOfSupply = "96", dateText = "2026-12-24",
+            fields = DocFieldsForm(exportType = app.openbill.core.domain.model.ExportType.EXPORT_WITH_TAX),
+            lines = listOf(line("2", "1000", 18, discount = "171"), percent, line("1000", "101", 18, discount = "101000")),
+            charges = listOf(DraftCharge(key = "c", name = "Freight", amount = Money.parse("855"))),
+        )
+
+        // Typed key by key: 1,000 / 85.50 = 11.70, 100 / 85.50 = 1.17, 101 / 85.50 = 1.18; the half-typed 8 and 85 leave no trace.
+        val usd = listOf("8", "85", "85.5", "85.50").fold(rupees.currency("USD").also { assertEquals(rupees.lines, it.lines) }) { s, t -> s.rate(t) }
+        assertEquals(listOf("11.70", "1.17", "1.18"), usd.prices())
+        // 171 / 85.50 = 2.00; 10% of 3.51 = 0.35; a discount on all of 1,180.00 stays at that value (101,000 / 85.50 = 1,181.29).
+        assertEquals(listOf("2.00", "0.35", "1180.00"), usd.lines.map { it.discount.format() })
+        assertEquals("10.00", usd.charges.single().amount.format())
+
+        // Later only the rate changes, even through an empty field: the foreign prices stay.
+        val at90 = usd.after { it.copy(notes = "x") }.rate("").rate("9").rate("90")
+        assertEquals(usd.lines, at90.lines)
+        assertEquals(usd.charges, at90.charges)
+
+        // The currency removed right after the new rate, also letter by letter: 11.70 x 90 = 1,053.00, not x 85.50.
+        assertEquals("1053.00", at90.currency("").prices().first())
+        assertEquals("1053.00", at90.currency("US").currency("U").currency("").prices().first())
+        assertEquals(usd.lines, at90.currency("US").currency("USD").lines)
+
+        // Another currency, or none, keeps the rupee value: 11.70 x 90 = 1,053.00, at 100 to the euro 10.53.
+        val settled = at90.after { it.copy(notes = "y") }
+        assertEquals("10.53", settled.currency("EUR").rate("100").prices().first())
+        assertEquals("1053.00", settled.currency("").prices().first())
+        assertEquals("1053.00", settled.after { it.copy(fields = it.fields.copy(exportType = null)) }.prices().first())
+        // Cleared again in one go, the rupee lines come back as they were.
+        assertEquals(rupees.lines, usd.currency("").lines)
+    }
+
+    @Test
+    fun aPriceThatRoundingChangesByMoreThanOnePercentIsNamed() {
+        fun InvoiceEditorState.after(change: (InvoiceEditorState) -> InvoiceEditorState) = change(this).repriced(this)
+        fun InvoiceEditorState.rate(text: String) = after { it.copy(fields = it.fields.copy(exchangeRate = text)) }
+        fun usd(rate: String) = InvoiceEditorState(
+            placeOfSupply = "96", dateText = "2026-12-24", lines = listOf(line("10000", rate, 18)),
+            fields = DocFieldsForm(exportType = app.openbill.core.domain.model.ExportType.EXPORT_WITH_TAX, currency = "USD"),
+        ).rate("8").rate("83")
+
+        // 0.50 / 83 = 0.006, so USD 0.01: 10,000 pieces are 100.00 x 83 = 8,300. Nothing pops up while the rate is typed.
+        val bolts = usd("0.50")
+        assertEquals("0.01", bolts.lines.single().rate.format())
+        assertNull(bolts.rateNotice)
+        val notice = bolts.after { it.copy(notes = "x") }
+        assertTrue("Thing: ₹5,000.00 is now ₹8,300.00" in notice.rateNotice!!, notice.rateNotice)
+        assertNull(notice.copy(rateNotice = null).after { it.copy(notes = "y") }.rateNotice, "shown once")
+        assertTrue(notice.zeroPriced.isEmpty())
+
+        // 0.40 / 83 = 0.0048, so USD 0.00: named, and held back until the price is set.
+        val nuts = usd("0.40").after { it.copy(notes = "x") }
+        assertTrue("Thing: ₹4,000.00 is now ₹0.00" in nuts.rateNotice!!, nuts.rateNotice)
+        assertEquals(nuts.lines, nuts.rate("84").after { it.copy(notes = "y") }.zeroPriced)
+        assertTrue(nuts.after { s -> s.copy(lines = s.lines.map { it.copy(rate = Money.parse("0.01")) }) }.zeroPriced.isEmpty())
+
+        // Saved in the line form at 0, it is meant.
+        assertTrue(nuts.after { it.withLine(it.lines.single()) }.zeroPriced.isEmpty())
+
+        // 100 / 83 = 1.20, worth 99.60: under 1 %.
+        val fine = usd("100").after { it.copy(notes = "x") }
+        assertEquals("1.20", fine.lines.single().rate.format())
+        assertNull(fine.rateNotice)
+    }
+
+    @Test
+    fun aPriceEnteredAsZeroIsNeverHeldBack() {
+        fun InvoiceEditorState.after(change: (InvoiceEditorState) -> InvoiceEditorState) = change(this).repriced(this)
+        fun InvoiceEditorState.free() = zeroPriced.isEmpty() && rateNotice == null && roundingNotes.isEmpty()
+        val sample = line("5", "0", 18)
+        val export = DocFieldsForm(exportType = app.openbill.core.domain.model.ExportType.EXPORT_WITH_TAX, currency = "USD")
+        // Free samples next to a normal line, entered before and after the exchange rate.
+        val invoice = InvoiceEditorState(placeOfSupply = "96", dateText = "2026-12-24", fields = export, lines = listOf(line("2", "1000", 18), sample))
+            .after { it.copy(fields = it.fields.copy(exchangeRate = "83")) }
+            .after { it.withLine(sample.copy(key = "later")) }
+        assertEquals(listOf("12.05", "0.00", "0.00"), invoice.lines.map { it.rate.format() })
+        assertTrue(invoice.free())
+        assertTrue(invoice.after { it.copy(fields = it.fields.copy(currency = "")) }.after { it.copy(notes = "x") }.free())
+
+        // Their return (or a reopened draft) starts from the stored foreign lines, with the rate already set.
+        val note = InvoiceEditorState(
+            type = app.openbill.core.domain.model.VoucherType.CREDIT_NOTE, placeOfSupply = "96", dateText = "2026-12-24",
+            fields = export.copy(exchangeRate = "83"), lines = invoice.lines,
+        )
+        assertTrue(note.after { it.withLine(sample.copy(quantity = Quantity.of(1))) }.after { it.copy(notes = "x") }.free())
     }
 
     @Test
@@ -176,6 +299,23 @@ class InvoiceLogicTest {
         assertNotNull(line)
         assertNull(line.discountPercent)
         assertEquals("25.00", LineRules.fromDraft(line).discount)
+    }
+
+    @Test
+    fun returnDiscountFollowsTheQuantityUntilTypedByHand() {
+        val terms = ReturnTerms(Money.parse("100"), Quantity.of(10), Money.parse("10"), leftQuantity = Quantity.of(7), leftDiscount = Money.parse("7.01"))
+        val line = line("7", "100", 18, discount = "7.01")
+        val form = LineRules.asReturn(LineRules.fromDraft(line), line, terms)
+        val three = LineRules.withQuantity(LineRules.withQuantity(form, ""), "3")
+        assertEquals("3.00", three.discount)
+        assertEquals("7.01", LineRules.withQuantity(three, "7").discount, "all that is left takes the rest")
+        assertEquals("5", LineRules.withQuantity(three.copy(discount = "5"), "2").discount, "typed by hand")
+        assertEquals("7.01", LineRules.withQuantity(LineRules.fromDraft(line), "3").discount, "not a return")
+
+        val freeOnly = LineRules.withQuantity(form, "0").copy(freeQuantity = "2")
+        assertEquals(emptyMap(), LineRules.validate(freeOnly) { "k" }.second)
+        assertTrue("quantity" in LineRules.validate(freeOnly.copy(returnTerms = null)) { "k" }.second, "only on a return")
+        assertTrue("quantity" in LineRules.validate(freeOnly.copy(freeQuantity = "")) { "k" }.second)
     }
 
     private fun charge(amount: String, basis: ChargeTaxBasis, gst: Int = 0, inclusive: Boolean = false) =

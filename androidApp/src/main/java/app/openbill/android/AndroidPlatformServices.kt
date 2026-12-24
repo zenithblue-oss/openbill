@@ -351,17 +351,24 @@ class AndroidPlatformServices(
                 return null
             }
             PdfAction.IMAGE -> {
-                val file = withContext(Dispatchers.Default) {
-                    val bmp = painter.renderBitmap(layout, 0, 1240)
-                    File(File(context.cacheDir, "shared").apply { mkdirs() }, "$stem.png").also { f ->
-                        FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val uris = withContext(Dispatchers.Default) {
+                    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                    layout.pages.indices.map { i ->
+                        val bmp = painter.renderBitmap(layout, i, 1240)
+                        val file = File(dir, if (i == 0) "$stem.png" else "$stem-page${i + 1}.png")
+                        FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        bmp.recycle()
+                        uriFor(file)
                     }
                 }
-                val send = Intent(Intent.ACTION_SEND).apply {
+                val single = uris.size == 1
+                val send = Intent(if (single) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
                     type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, uriFor(file))
+                    if (single) putExtra(Intent.EXTRA_STREAM, uris[0]) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
                     putExtra(Intent.EXTRA_SUBJECT, title)
                     text?.let { putExtra(Intent.EXTRA_TEXT, it) }
+                    // Grants every page to the receiving app, not only the first.
+                    clipData = android.content.ClipData.newRawUri(title, uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(

@@ -11,6 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -262,6 +263,7 @@ class SyncManager(
                 )
             } else if (!redeemed.seeded) {
                 if (outbox.isEnabled()) outbox.disable() // changes kept from an earlier connection are in the data about to be uploaded
+                outbox.chooseForRecurring() // before recording starts, so the choice is part of the uploaded data
                 outbox.enable(redeemed.series)
                 resetMedia()
                 try {
@@ -339,6 +341,33 @@ class SyncManager(
             return
         }
         transport().revokeDevice(c.workspaceId, deviceId)
+    }
+
+    /**
+     * Whether this device may make the recurring invoices now (docs/10-server.md 6.5). Standalone: yes. Connected: only the
+     * chosen device, and only after a sync that began now, so a choice made elsewhere while it was away is known; waits
+     * for that sync as long as it takes. Disconnected with its changes kept: no, they still belong to the workspace.
+     */
+    suspend fun makesRecurring(): Boolean {
+        if (!outbox.makesRecurring()) return false
+        if (!outbox.isEnabled()) return true
+        val from = now()
+        kick()
+        state.first { it.connection == null || (it.lastSyncAt ?: 0) >= from }
+        return state.value.connection != null && outbox.makesRecurring()
+    }
+
+    /** The one of [devices] that makes the recurring invoices; null when it was removed or disconnected, so that none does. */
+    suspend fun recurringDevice(devices: List<ServerDevice>): ServerDevice? {
+        val chosen = outbox.recurringDevice()
+        return devices.firstOrNull { it.revokedAt == null && if (chosen != null) it.id == chosen else it.series == SyncOutbox.RECURRING_DEFAULT_SERIES }
+    }
+
+    /** Moves the recurring invoices to this device; false while the server has not accepted it yet. */
+    suspend fun makeRecurringHere(): Boolean {
+        outbox.chooseForRecurring()
+        syncNow()
+        return outbox.makesRecurring()
     }
 
     /** Sends and fetches changes now. Failures are in [status], not thrown. */

@@ -17,6 +17,9 @@ data class PairingLink(val url: String, val code: String, val workspaceId: Strin
     }
 
     companion object {
+        /** 127.0.0.0/8 as an address: a name such as `127.example.com` can point anywhere. */
+        private val LOOPBACK_V4 = Regex("127(\\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}")
+
         /** An `openbill://pair` link (as scanned or pasted), or null when [text] is not one. */
         fun parse(text: String): PairingLink? {
             val t = text.trim()
@@ -43,7 +46,7 @@ data class PairingLink(val url: String, val code: String, val workspaceId: Strin
                 "Enter the server address, for example https://192.168.1.10:8090"
             }
             if (url.protocol.name == "http") {
-                require(allowPlainHttp || url.host == "localhost" || url.host.startsWith("127.") || url.host == "[::1]" || url.host == "::1") {
+                require(allowPlainHttp || url.host in setOf("localhost", "[::1]", "::1") || LOOPBACK_V4.matches(url.host)) {
                     "This address uses plain http: business data would travel unencrypted. Use https, or allow plain http on your own network"
                 }
             }

@@ -4,6 +4,7 @@ import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.model.isPayment
+import app.openbill.core.domain.model.isReturn
 import app.openbill.core.domain.model.requiresParty
 import app.openbill.core.domain.model.usesPaymentAccount
 import app.openbill.core.domain.repository.VoucherRepository
@@ -28,7 +29,8 @@ class PostVoucher(private val vouchers: VoucherRepository) {
             "Voucher place of supply state code must have two characters"
         }
         if (voucher.type !in STOCK_ONLY_TYPES) {
-            require(voucher.total > Money.ZERO) { "Voucher total must be positive" }
+            // Free units, or a part worth less than the round-off, come back without a credit.
+            require(voucher.total > Money.ZERO || (voucher.total == Money.ZERO && voucher.isReturn())) { "Voucher total must be positive" }
         }
         if (voucher.type.requiresParty()) {
             require(voucher.partyId != null) { "Voucher must have a party to post to the ledger" }

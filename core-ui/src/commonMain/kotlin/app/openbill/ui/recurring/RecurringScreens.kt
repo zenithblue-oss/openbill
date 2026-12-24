@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -40,8 +39,10 @@ import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.usecase.GenerateRecurring
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
+import app.openbill.ui.components.AskToDiscard
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.DateField
 import app.openbill.ui.components.EmptyState
@@ -51,6 +52,7 @@ import app.openbill.ui.components.SelectableChip
 import app.openbill.ui.format.Fmt
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -128,10 +130,17 @@ import app.openbill.ui.res.rec_this_draft
 import app.openbill.ui.res.rec_title
 import app.openbill.ui.res.rec_update_success_with_invoices
 
-/** Makes every invoice the firm's schedules owe up to today; safe to call any number of times. */
+/** Makes every invoice the firm's schedules owe up to today; safe to call any number of times. Ask `SyncManager.makesRecurring` first: with sync on, one device makes them. */
 suspend fun generateRecurring(container: AppContainer, session: Session): Int =
     GenerateRecurring(container.repositories.recurring, container.repositories.vouchers) { id, at -> container.postVoucher(id, at) }
         .invoke(session.firm.id, container.today(), container.now(), container::newId) { session.financialYearFor(it)?.id }
+
+/** [generateRecurring] after a change on a screen, if this device makes them; out of reach of the server, it is left to the hourly run. */
+private suspend fun generateIfMine(container: AppContainer, session: Session): Int {
+    val sync = container.sync
+    val mine = sync == null || withTimeoutOrNull(10_000) { sync.makesRecurring() } == true
+    return if (mine) generateRecurring(container, session) else 0
+}
 
 /** "Monthly from 1 Jan 2026 until 31 Dec 2026", "Every 2 weeks from ..., 6 invoices". */
 fun RecurringSchedule.describe(): UiText {
@@ -199,9 +208,12 @@ fun RecurringScheduleDialog(
     var errors by remember { mutableStateOf(emptyMap<String, UiText>()) }
     var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    val opened = remember { form }
+    val dirty = !saving && (form != opened || endKind != EndKind.NEVER)
+    val leaving = remember { mutableStateOf<(() -> Unit)?>(null) }
     val defaultSaveFailure = stringResource(Res.string.rec_could_not_save_schedule)
     AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
+        onDismissRequest = { if (dirty) leaving.value = onDismiss else if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.rec_repeat_invoice_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -268,7 +280,7 @@ fun RecurringScheduleDialog(
                                 autoPost = form.autoPost, createdAt = now, updatedAt = now, copyLatest = form.copyLatest,
                             ),
                         )
-                        generateRecurring(container, session)
+                        generateIfMine(container, session)
                     }.onSuccess { onSaved() }.onFailure { failure = it.message ?: defaultSaveFailure }
                     saving = false
                 }
@@ -276,6 +288,7 @@ fun RecurringScheduleDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(Res.string.rec_cancel)) } },
     )
+    AskToDiscard(dirty, leaving, onDismiss)
 }
 
 @Composable
@@ -289,7 +302,7 @@ fun RecurringListScreen(container: AppContainer, session: Session, onBack: () ->
         scope.launch {
             runCatching {
                 repos.recurring.saveSchedule(s)
-                generateRecurring(container, session)
+                generateIfMine(container, session)
             }.onSuccess { made -> messages?.show(if (made > 0) getString(Res.string.rec_update_success_with_invoices, message, made) else message) }
                 .onFailure { messages?.show(it.message ?: getString(Res.string.rec_could_not_update_schedule)) }
         }

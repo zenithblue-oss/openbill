@@ -3,6 +3,7 @@ package app.openbill.core.domain.fake
 import app.openbill.core.domain.model.FirmSettings
 import app.openbill.core.domain.model.JournalEntry
 import app.openbill.core.domain.model.Orders
+import app.openbill.core.domain.model.Returns
 import app.openbill.core.domain.model.isOrder
 import app.openbill.core.domain.model.StockMovement
 import app.openbill.core.domain.model.Voucher
@@ -85,6 +86,12 @@ class InMemoryVoucherRepository(
         if (fulfilment != order.fulfilment) vouchers.update { c -> c.map { if (it.id == order.id) it.copy(fulfilment = fulfilment) else it } }
     }
 
+    private fun requireWithinInvoice(voucher: Voucher) {
+        if (voucher.type != VoucherType.CREDIT_NOTE && voucher.type != VoucherType.DEBIT_NOTE) return
+        val invoice = vouchers.value.firstOrNull { it.id == voucher.referenceVoucherId } ?: return
+        Returns.requireWithin(invoice, vouchers.value.filter { it.referenceVoucherId == invoice.id }, voucher)
+    }
+
     override fun observeRecycleBin(firmId: String): Flow<List<Voucher>> =
         vouchers.map { values ->
             values.filter {
@@ -122,6 +129,7 @@ class InMemoryVoucherRepository(
         if (draft.lines.any { it.sourceLineId != null }) {
             require(vouchers.value.firstOrNull { it.id == draft.referenceVoucherId }?.shortClosedAt == null) { "The order was closed" }
         }
+        requireWithinInvoice(draft)
         val key = NumberKey(draft.firmId, draft.type, draft.financialYearId)
         val next = nextNumbers[key] ?: 1L
         val posted = draft.copy(
@@ -148,6 +156,7 @@ class InMemoryVoucherRepository(
         val voucher = vouchers.value.firstOrNull { it.id == voucherId }
             ?: throw IllegalArgumentException("Unknown voucher: $voucherId")
         require(voucher.status == VoucherStatus.POSTED) { "Only posted vouchers can be cancelled" }
+        Returns.requireNoneFor(voucher, vouchers.value.filter { it.referenceVoucherId == voucherId })
         val cancelled = voucher.copy(
             status = VoucherStatus.CANCELLED,
             cancellationReason = reason,
@@ -187,7 +196,8 @@ class InMemoryVoucherRepository(
         require(trimmedRestoreReason.isNotEmpty()) { "Restore reason cannot be blank" }
 
         val posted = voucher.copy(status = VoucherStatus.POSTED)
-        val restoreDate = at.toLocalDateTime(TimeZone.UTC).date
+        requireWithinInvoice(posted)
+        val restoreDate = localDate(at)
         val movements = prepareStock(posted, at).map { it.copy(date = restoreDate) }
         val journalEntries = prepareLedgerPosted(posted, at).map { it.copy(date = restoreDate) }
         val restored = posted.copy(
@@ -262,8 +272,11 @@ class InMemoryVoucherRepository(
         val ledger = this.ledger ?: return emptyList()
         if (!voucher.type.postsLedger()) return emptyList()
         val entries = ledger.journalEntriesForVoucher(voucher.id)
-        return ledgerDerivation.deriveReversal(voucher, entries, at)
+        return ledgerDerivation.deriveReversal(voucher, entries, at, localDate(at))
     }
+
+    /** Cancel and restore entries are dated on the user's day, as in the Room repository. */
+    private fun localDate(at: Instant): LocalDate = at.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
     private suspend fun paymentAccountId(
         voucher: Voucher,
@@ -293,7 +306,7 @@ class InMemoryVoucherRepository(
         val firms = this.firms ?: return emptyList()
         val settings = firms.findSettings(voucher.firmId) ?: FirmSettings(firmId = voucher.firmId)
         val movements = if (reversalOf != null) {
-            derivation.deriveCancellation(voucher, reversalOf, at)
+            derivation.deriveCancellation(voucher, reversalOf, at, localDate(at))
         } else {
             val catalog = this.catalog ?: return emptyList()
             val itemIds = voucher.lines.mapNotNull { it.itemId }.distinct()
@@ -312,7 +325,8 @@ class InMemoryVoucherRepository(
                     stock.balance(movement.firmId, movement.itemId, movement.godownId)
                 }
                 val next = current + movement.quantity
-                require(next >= Quantity.of(0)) {
+                // Goods coming in are never refused, even while the balance is still below zero.
+                require(movement.quantity >= Quantity.of(0) || next >= Quantity.of(0)) {
                     "Insufficient stock for item ${movement.itemId} " +
                         "in godown ${movement.godownId}"
                 }

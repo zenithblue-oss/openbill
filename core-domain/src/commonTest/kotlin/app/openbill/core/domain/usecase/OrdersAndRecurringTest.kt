@@ -75,6 +75,40 @@ class OrdersAndRecurringTest {
     }
 
     @Test
+    fun partBillingCarriesTheFreeUnitsStillOpen(): Unit = runBlocking {
+        for ((type, target) in listOf(VoucherType.SALES_ORDER to VoucherType.SALE, VoucherType.PURCHASE_ORDER to VoucherType.PURCHASE)) {
+            val repo = InMemoryVoucherRepository()
+            val post = PostVoucher(repo)
+            repo.saveDraft(voucher("o", type, listOf(line("l1", 10).copy(freeQuantity = Quantity.of(2)))))
+            post("o", at)
+            suspend fun next() = Orders.conversionLines(repo.findVoucher("o")!!, repo.observeConversions("o").first(), ::id)
+            suspend fun bill(id: String, billed: Long, free: Long) = repo.saveDraft(
+                voucher(id, target, listOf(line("l1", billed).copy(id = "$id-l1", freeQuantity = Quantity.of(free), sourceLineId = "l1")), ref = "o"),
+            )
+            suspend fun open() = next()!!.single().let { it.quantity to it.freeQuantity }
+
+            assertEquals(Quantity.of(10) to Quantity.of(2), open())
+            bill("b1", 4, 1)
+            assertEquals(Quantity.of(6) to Quantity.of(1), open(), "a draft holds its free units too")
+            post("b1", at)
+            assertEquals(Quantity.of(6) to Quantity.of(1), open())
+            CancelVoucher(repo)("b1", "wrong", at)
+            assertEquals(Quantity.of(10) to Quantity.of(2), open(), "a cancelled part gives them back")
+
+            bill("b2", 4, 3)
+            post("b2", at)
+            assertEquals(Quantity.of(6) to Quantity.of(0), open(), "more free units than ordered leave none, never less")
+            CancelVoucher(repo)("b2", "wrong", at)
+
+            // The billed quantity alone closes an order, even with a free unit not given.
+            bill("b3", 10, 1)
+            post("b3", at)
+            assertEquals(OrderStatus.CLOSED, Orders.status(repo.findVoucher("o")!!))
+            assertNull(next())
+        }
+    }
+
+    @Test
     fun ordersNeverPostStockOrLedger(): Unit = runBlocking {
         val repo = InMemoryVoucherRepository()
         repo.saveDraft(voucher("po", VoucherType.PURCHASE_ORDER, listOf(line("l1", 3))))
@@ -177,6 +211,26 @@ class OrdersAndRecurringTest {
         recurring.saveSchedule(recurring.findSchedule("r")!!.copy(paused = false))
         assertEquals(0, generate("f", LocalDate(2026, 7, 10), at, ::id) { "fy" })
         assertEquals(2, recurring.findSchedule("r")!!.nextIndex)
+    }
+
+    @Test
+    fun twoDevicesMakeOneInvoiceIdAndAnArrivedCopyIsNotMadeAgain(): Unit = runBlocking {
+        suspend fun device(): Pair<InMemoryVoucherRepository, String> {
+            val vouchers = InMemoryVoucherRepository()
+            val recurring = InMemoryRecurringRepository(vouchers)
+            vouchers.saveDraft(voucher("tpl", VoucherType.SALE, listOf(line("l1", 1))))
+            recurring.saveSchedule(schedule(LocalDate(2026, 6, 10)))
+            assertEquals(1, GenerateRecurring(recurring, vouchers) { _, _ -> }("f", LocalDate(2026, 6, 10), at, ::id) { "fy" })
+            return vouchers to recurring.findSchedule("r")!!.lastVoucherId!!
+        }
+        val (vouchers, made) = device()
+        assertEquals(made, device().second)
+        // The invoice is here but the schedule does not know: the period is stepped over, the next one is made.
+        val behind = InMemoryRecurringRepository(vouchers)
+        behind.saveSchedule(schedule(LocalDate(2026, 6, 10)))
+        assertEquals(1, GenerateRecurring(behind, vouchers) { _, _ -> }("f", LocalDate(2026, 7, 10), at, ::id) { "fy" })
+        assertEquals(2, behind.findSchedule("r")!!.nextIndex)
+        assertEquals(3, vouchers.observeVouchers("f", LocalDate(2026, 5, 1), LocalDate(2026, 12, 31)).first().size)
     }
 
     @Test

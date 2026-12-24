@@ -16,6 +16,7 @@ import app.openbill.core.domain.repository.LedgerRepository
 import app.openbill.core.domain.repository.PaymentRepository
 import app.openbill.core.domain.repository.VoucherRepository
 import app.openbill.core.model.Money
+import app.openbill.core.model.Ulid
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
@@ -178,8 +179,12 @@ class MoneyVouchers(
             val same = ledger.observeAccounts(firmId).first().filter { it.deletedAt == null && it.name.equals(EXCHANGE_GAIN_LOSS, ignoreCase = true) }
             same.firstOrNull { isExchangeAccount(it) }?.let { return it }
             require(same.isEmpty()) { "An account named \"$EXCHANGE_GAIN_LOSS\" already exists with another type; rename it to settle an exchange difference" }
-            return Account(newId(), firmId, EXCHANGE_GAIN_LOSS, AccountType.INCOME, createdAt = at, updatedAt = at).also { ledger.createSystemAccount(it) }
+            return Account(systemAccountId(ledger, firmId, EXCHANGE_GAIN_LOSS, newId), firmId, EXCHANGE_GAIN_LOSS, AccountType.INCOME, createdAt = at, updatedAt = at).also { ledger.createSystemAccount(it) }
         }
+
+        /** Same id on every device (docs/10-server.md 6.2.2), so two that first use the account offline make one; [newId] when that id is taken (the account was renamed). */
+        private suspend fun systemAccountId(ledger: LedgerRepository, firmId: String, name: String, newId: () -> String): String =
+            Ulid.derived("account", firmId, name).toString().takeIf { ledger.findAccountById(it) == null } ?: newId()
 
         const val DISCOUNT_ALLOWED = "Discount allowed"
         const val DISCOUNT_RECEIVED = "Discount received"
@@ -193,7 +198,7 @@ class MoneyVouchers(
             val same = ledger.observeAccounts(firmId).first().filter { it.deletedAt == null && it.name.equals(name, ignoreCase = true) }
             same.firstOrNull { it.type == type && it.code == null }?.let { return it }
             require(same.isEmpty()) { "An account named \"$name\" already exists with another type; rename it to record a settlement discount" }
-            return Account(newId(), firmId, name, type, createdAt = at, updatedAt = at).also { ledger.createSystemAccount(it) }
+            return Account(systemAccountId(ledger, firmId, name, newId), firmId, name, type, createdAt = at, updatedAt = at).also { ledger.createSystemAccount(it) }
         }
 
         fun invoiceTypeFor(paymentType: VoucherType): VoucherType =
@@ -203,14 +208,14 @@ class MoneyVouchers(
          * [splitAcross] with a settlement [discount] carried by the first tender. Allocations above the
          * money already include the discount (₹980 paid + ₹20 discount against ₹1,000); any discount
          * left over settles what [open] still has outstanding, oldest first.
-         * With a discount, throws [IllegalArgumentException] when allocations exceed money plus discount
+         * Throws [IllegalArgumentException] when allocations exceed money plus discount (never cuts them)
          * or the discount exceeds what is open.
          */
         fun splitWithDiscount(requests: List<AllocationRequest>, open: List<OutstandingInvoice>, amounts: List<Money>, discount: Money): List<List<AllocationRequest>> {
-            if (discount == Money.ZERO) return splitAcross(requests, amounts)
             val money = amounts.fold(Money.ZERO) { t, a -> t + a }
             val requested = requests.fold(Money.ZERO) { t, a -> t + a.amount }
-            require(requested <= money + discount) { "Allocations are more than the amount and discount" }
+            require(requested <= money + discount) { "Allocations are more than the amount" + if (discount > Money.ZERO) " and discount" else "" }
+            if (discount == Money.ZERO) return splitAcross(requests, amounts)
             val topUp = discount - minOf(maxOf(requested - money, Money.ZERO), discount)
             val paid = requests.groupBy { it.invoiceVoucherId }.mapValues { (_, r) -> r.fold(Money.ZERO) { t, a -> t + a.amount } }
             val left = open.mapNotNull { inv -> (paid[inv.voucherId] ?: Money.ZERO).takeIf { it < inv.outstanding }?.let { inv.copy(allocated = inv.allocated + it) } }

@@ -509,15 +509,16 @@ class DaoQueryTest {
         assertEquals(
             2_500,
             db.paymentAllocationDao()
-                .observeEffectiveTotalAllocatedForInvoice("sale-posted")
+                .observeSettledForInvoice("sale-posted")
                 .firstValue(),
         )
+        // The baseline's other 2,500 goes to an invoice that is not posted, so it does not count.
         assertEquals(
-            5_000,
+            2_500,
             db.paymentAllocationDao().totalAllocatedForPayment(Fixture.PAYMENT_VOUCHER_ID),
         )
         assertEquals(
-            5_000,
+            2_500,
             db.paymentAllocationDao()
                 .observeTotalAllocatedForPayment(Fixture.PAYMENT_VOUCHER_ID)
                 .firstValue(),
@@ -573,7 +574,7 @@ class DaoQueryTest {
             db.paymentAllocationDao().effectiveTotalAllocatedForInvoice("sale-posted"),
         )
         assertEquals(
-            5_000,
+            2_500,
             db.paymentAllocationDao().totalAllocatedForPayment(Fixture.PAYMENT_VOUCHER_ID),
         )
         assertEquals(

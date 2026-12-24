@@ -7,6 +7,9 @@ Estimates are relative and should be re-sized after the foundation sprint.
 The scope of record is [ROADMAP.md](../ROADMAP.md#release-scope-of-record): 1.0 is Phases
 1-6, and every P0 item is required for 1.0 and cannot be cut.
 
+This is the plan, not a status list. Some P0 tasks are still open, for example FTS5 search (E3.1)
+and secure storage (E10.4); see [01-feature-inventory.md](01-feature-inventory.md).
+
 ## 1. Delivery strategy
 
 1. **Prove the cross-platform core first.** If Kotlin Multiplatform, Room KMP, or Compose

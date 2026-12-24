@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,7 +38,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.LocalAppMessages
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -47,6 +51,7 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
@@ -69,7 +74,7 @@ actual fun BarcodeScanButton(onScanned: (String) -> Unit, modifier: Modifier) {
         },
         modifier = modifier,
     ) { Icon(BarcodeIcon, contentDescription = "Scan barcode") }
-    if (open) ScannerDialog(onResult = { open = false; onScanned(it) }, onDismiss = { open = false })
+    if (open && !LocalAppLocked.current) ScannerDialog(onResult = { open = false; onScanned(it) }, onDismiss = { open = false })
 }
 
 /** Full-screen camera preview; the first decoded code closes it. */
@@ -82,23 +87,29 @@ private fun ScannerDialog(onResult: (String) -> Unit, onDismiss: () -> Unit) {
         val previewView = remember { PreviewView(context) }
         var failure by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(owner) {
-            val provider = withContext(Dispatchers.IO) { ProcessCameraProvider.getInstance(context).get() }
-            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-            val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            val executor = Executors.newSingleThreadExecutor()
-            val main = ContextCompat.getMainExecutor(context)
-            val done = AtomicBoolean(false)
-            analysis.setAnalyzer(executor, ZxingAnalyzer { text -> if (done.compareAndSet(false, true)) main.execute { result(text) } })
-            try {
-                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-            } catch (e: Exception) {
-                failure = "Camera unavailable: ${e.message}"
-            }
-            try {
-                awaitCancellation()
-            } finally {
-                provider.unbind(preview, analysis)
-                executor.shutdown()
+            owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Back from the background the app lock may be due: it removes this dialog within a frame, before the camera starts.
+                repeat(2) { withFrameNanos {} }
+                failure = null
+                var release = {}
+                try {
+                    val provider = withContext(Dispatchers.IO) { ProcessCameraProvider.getInstance(context).get() }
+                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                    val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                    val executor = Executors.newSingleThreadExecutor()
+                    release = { provider.unbind(preview, analysis); executor.shutdown() }
+                    val main = ContextCompat.getMainExecutor(context)
+                    val done = AtomicBoolean(false)
+                    analysis.setAnalyzer(executor, ZxingAnalyzer { text -> if (done.compareAndSet(false, true)) main.execute { result(text) } })
+                    provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                    awaitCancellation()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = "Camera unavailable: ${e.message}"
+                } finally {
+                    release()
+                }
             }
         }
         Box(Modifier.fillMaxSize().background(Color.Black)) {

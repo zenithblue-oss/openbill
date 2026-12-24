@@ -86,6 +86,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.Firm
@@ -101,7 +102,9 @@ import app.openbill.ui.inventory.StockSummaryScreen
 import app.openbill.ui.items.BarcodeLabelsScreen
 import app.openbill.ui.components.AppMessages
 import app.openbill.ui.components.LoadingState
+import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.LocalAppMessages
+import app.openbill.ui.components.LockableShell
 import app.openbill.ui.components.LocalWidthClass
 import app.openbill.ui.invoice.InvoiceDetailScreen
 import app.openbill.ui.invoice.InvoiceEditorScreen
@@ -128,11 +131,13 @@ import app.openbill.ui.money.PartyLedgerScreen
 import app.openbill.core.domain.model.usesPaymentAccount
 import app.openbill.ui.nav.BackDispatcher
 import app.openbill.ui.nav.LocalKeyRootFocus
+import app.openbill.ui.nav.LocalLeaveGuard
 import app.openbill.ui.nav.LocalSearchFocus
 import app.openbill.ui.nav.Navigator
 import app.openbill.ui.nav.SearchFocus
 import app.openbill.ui.nav.Route
 import app.openbill.ui.nav.Tab
+import app.openbill.ui.nav.showsHiddenPurchase
 import app.openbill.ui.nav.WidthClass
 import app.openbill.ui.onboarding.LaunchStage
 import app.openbill.ui.onboarding.OnboardingMode
@@ -179,7 +184,13 @@ typealias BackHandlerSlot = @Composable (enabled: Boolean, onBack: () -> Unit) -
 @Composable
 fun OpenBillApp(container: AppContainer, backHandler: BackHandlerSlot? = null) {
     val keyBack = remember { BackDispatcher() }
-    val slot: BackHandlerSlot = backHandler ?: { enabled, onBack -> keyBack.Handler(enabled, onBack) }
+    // Back must not move the screens that wait under the lock screen.
+    val slot: BackHandlerSlot = { enabled, onBack ->
+        val active = enabled && !LocalAppLocked.current
+        // Checked again on use: Back can arrive after the lock starts and before this is recomposed.
+        val guarded = { if (!container.appLock.locked.value) onBack() }
+        if (backHandler != null) backHandler(active, guarded) else keyBack.Handler(active, guarded)
+    }
     val keyboardShell = backHandler == null
     val appearance by container.appearance.settings.collectAsState()
     LaunchedEffect(Unit) {
@@ -202,7 +213,11 @@ fun OpenBillApp(container: AppContainer, backHandler: BackHandlerSlot? = null) {
     key(language) { OpenBillTheme(appearance) {
         Surface(Modifier.fillMaxSize()) {
             val locked by container.appLock.locked.collectAsState()
-            if (locked) app.openbill.ui.settings.LockScreen(container) else BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Nothing is composed before the first unlock; after that a relock only covers the screens, so unsaved forms
+            // survive it. Keyed by user: someone else signing in starts afresh and never inherits them.
+            var opened by remember { mutableStateOf(false) }
+            if (!locked) opened = true
+            if (opened) key(Access.current?.takeUnless { it.isOwner }?.let { it.id + it.role.name }) { LockableShell(locked) { BoxWithConstraints(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalWidthClass provides WidthClass.of(maxWidth.value)) {
                     val firms by remember { container.repositories.firms.observeFirms() }.collectAsState(initial = null)
                     val onboardingDone by container.onboarding.completed.collectAsState()
@@ -235,9 +250,11 @@ fun OpenBillApp(container: AppContainer, backHandler: BackHandlerSlot? = null) {
                         }
                     }
                     app.openbill.ui.settings.WhatsNewOnLaunch(container, list)
+                    app.openbill.ui.more.RestoreFailedNotice(container)
                 }
                 app.openbill.ui.settings.UpdateBanner(container, Modifier.align(Alignment.BottomCenter))
-            }
+            } } }
+            if (locked) app.openbill.ui.settings.LockScreen(container)
         }
     } }
 }
@@ -279,7 +296,9 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
     LaunchedEffect(firm.id) {
         while (true) {
             // Made by whoever is signed in; a read-only accountant leaves them for the next sign-in.
-            val made = if (!Access.can(Permission.CREATE_VOUCHERS)) 0 else runCatching { app.openbill.ui.recurring.generateRecurring(container, session) }.getOrDefault(0)
+            // With sync on, only the chosen device makes them, and only once it has reached the server.
+            val mine = runCatching { container.sync?.makesRecurring() ?: true }.getOrDefault(false)
+            val made = if (!mine || !Access.can(Permission.CREATE_VOUCHERS)) 0 else runCatching { app.openbill.ui.recurring.generateRecurring(container, session) }.getOrDefault(0)
             if (made > 0) {
                 val text = if (made == 1) "1 recurring invoice made" else "$made recurring invoices made"
                 messages.show(getPluralString(Res.plurals.app_recurring_invoices_made, made, made))
@@ -288,9 +307,10 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
             delay(60 * 60 * 1000L)
         }
     }
-    // Deep links (Android `openbill://`) open on top of the current screen once the business is ready.
-    LaunchedEffect(firm.id) {
-        container.pendingLink.collect { link ->
+    // Deep links (Android `openbill://`) open on top of the current screen once the business is ready and unlocked.
+    val covered = LocalAppLocked.current
+    LaunchedEffect(firm.id, covered) {
+        if (!covered) container.pendingLink.collect { link ->
         val l = link ?: return@collect
         container.pendingLink.value = null
         // Only records of this business; a voucher opens the way its list would open it.
@@ -310,8 +330,7 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
                 else -> l
             }
         }.getOrNull()
-        // Already showing it (a pairing link sent while the sync screen is open): two entries would share one saved-state key and crash.
-        if (target != null) { if (nav.current != target) nav.push(target) } else messages.show(getString(Res.string.app_link_not_for_firm, firm.name))
+        if (target != null) nav.open(target) else messages.show(getString(Res.string.app_link_not_for_firm, firm.name))
         }
     }
     val route = nav.current
@@ -339,16 +358,16 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
             nav.selectTab(Tab.INVOICES)
         }
     }
-    if (palette) CommandPalette(paletteCommands(nav, container.modules.disabled(firm.id).value) { focusSearch() }) { palette = false }
+    if (palette && !covered) CommandPalette(paletteCommands(nav, container.modules.disabled(firm.id).value) { focusSearch() }) { palette = false }
     val rootFocus = remember { FocusRequester() }
     var rootHasFocus by remember { mutableStateOf(false) }
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     if (keyBack != null) {
         // Give each screen a focused root so Escape and shortcuts work before anything is clicked.
-        LaunchedEffect(route) { runCatching { rootFocus.requestFocus() } }
+        LaunchedEffect(route, covered) { if (!covered) runCatching { rootFocus.requestFocus() } }
         // The window drops Compose focus when it deactivates (e.g. behind the PDF save dialog);
         // without this, Escape and Ctrl+N/K stayed dead until the next screen change.
-        LaunchedEffect(windowFocused) { if (windowFocused && !rootHasFocus) runCatching { rootFocus.requestFocus() } }
+        LaunchedEffect(windowFocused) { if (windowFocused && !rootHasFocus && !covered) runCatching { rootFocus.requestFocus() } }
     }
     val keyModifier = if (keyBack == null) {
         Modifier
@@ -363,7 +382,7 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
                     e.key == Key.Escape -> keyBack.dispatch()
                     mod && e.key == Key.N -> {
                         // POS handles its own "new bill" key (F9); Ctrl+N must not leave the counter.
-                        if (route !is Route.InvoiceEditor && route !is Route.Pos) nav.push(Route.InvoiceEditor(null))
+                        if (route !is Route.InvoiceEditor && route !is Route.Pos) nav.open(Route.InvoiceEditor(null))
                         route !is Route.Pos
                     }
                     mod && e.key == Key.K -> {
@@ -383,6 +402,7 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
     CompositionLocalProvider(
         LocalAppMessages provides messages,
         LocalSearchFocus provides searchFocus,
+        LocalLeaveGuard provides nav.leaveGuard,
         LocalKeyRootFocus provides (if (keyBack != null) rootFocus else null),
     ) {
         Row(Modifier.fillMaxSize().then(keyModifier)) {
@@ -488,7 +508,13 @@ private fun AppNavigationRail(selectedTab: Tab?, onSelect: (Tab) -> Unit, create
                 selected = selected,
                 onClick = { onSelect(tab) },
                 icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                label = { Text(stringResource(tab.labelRes)) },
+                label = {
+                    // The rail's width is fixed: past 150 % a label like "Invoices" runs into the screen edge.
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.5f))) {
+                        Text(stringResource(tab.labelRes))
+                    }
+                },
                 modifier = Modifier.padding(vertical = Spacing.xs),
             )
         }
@@ -567,6 +593,15 @@ private fun RouteContent(
     route.permission?.let { needed ->
         if (!Access.can(needed)) {
             app.openbill.ui.settings.NotAllowedScreen(needed, onBack = nav::pop)
+            return
+        }
+    }
+    // A link, a ledger line or a restored screen names a document only by id, so its type is looked up.
+    if (route.documentId != null && !Access.can(Permission.VIEW_PURCHASES)) {
+        var hidden by remember(route) { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(route) { hidden = route.showsHiddenPurchase(container.repositories.vouchers) }
+        if (hidden != false) {
+            if (hidden == true) app.openbill.ui.settings.NotAllowedScreen(Permission.VIEW_PURCHASES, onBack = nav::pop) else LoadingState()
             return
         }
     }
@@ -673,6 +708,7 @@ private fun RouteContent(
             container, s, route.partyId,
             onBack = nav::pop,
             onRecordPayment = { t -> nav.push(Route.MoneyEditor(t, route.partyId)) },
+            onOpenVoucher = { id, type -> nav.push(if (type.usesPaymentAccount()) Route.MoneyDetail(id) else Route.InvoiceDetail(id)) },
             onStatement = {
                 val fy = ReportPeriod.financialYearOf(container.today(), s.settings.financialYearStartMonth)
                 nav.push(Route.Report(ReportKind.PARTY_STATEMENT.key, fy.from.toString(), fy.to.toString(), route.partyId))

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +63,7 @@ import app.openbill.ui.recurring.RecurringScheduleDialog
 import app.openbill.ui.AppContainer
 import app.openbill.core.domain.usecase.duplicateAsDraft
 import app.openbill.ui.Session
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AmountRow
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
@@ -79,6 +79,7 @@ import app.openbill.ui.format.AmountInWords
 import app.openbill.ui.format.Fmt
 import app.openbill.core.model.Money
 import app.openbill.ui.pdf.InvoicePdf
+import app.openbill.ui.pdf.withUpiLink
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -190,6 +191,9 @@ import app.openbill.ui.res.invd_itc_not_claimed
 import app.openbill.ui.res.invd_gst_rate_incl
 import app.openbill.ui.res.invd_gst_rate
 import app.openbill.ui.res.invd_hsn_sac
+import app.openbill.ui.res.invd_batch
+import app.openbill.ui.res.ied_expiry
+import app.openbill.ui.res.item_serial_imei
 import app.openbill.ui.res.invd_billed_qty
 import app.openbill.ui.res.invd_done
 import app.openbill.ui.res.invd_short_closed_qty
@@ -198,6 +202,8 @@ import app.openbill.ui.res.invd_could_not_do_that
 import app.openbill.ui.res.invd_attachments_count
 import app.openbill.ui.res.invd_removed_attachment
 import app.openbill.ui.res.invd_remove
+import app.openbill.ui.res.invd_remove_attachment_text
+import app.openbill.ui.res.invd_remove_attachment_title
 import app.openbill.ui.res.invd_attach_image_or_pdf
 
 /** Unit symbol for each catalogue item used on the voucher (custom lines have none). */
@@ -225,8 +231,9 @@ suspend fun buildInvoiceDocument(container: AppContainer, session: Session, vouc
     val upi = container.invoiceStyles.style(firm.id).value.options.upiId.trim()
     val payable = voucher.type in setOf(VoucherType.SALE, VoucherType.PROFORMA) && voucher.status != VoucherStatus.CANCELLED && voucher.currency == null
     val built = InvoiceDocument.build(printed, firm, session.settings, party, unitsByItem(container, session, voucher.lines)).let { d ->
-        if (!payable || upi.isEmpty() || d.grandTotalPaise <= 0) d
-        else d.copy(paymentLink = app.openbill.ui.pdf.InvoiceLayoutEngine.upiUri(upi, d.seller.name, d.grandTotalPaise, d.number))
+        // The link and QR ask for what is still due, not the total.
+        val due = if (voucher.type == VoucherType.SALE && voucher.status == VoucherStatus.POSTED) repos.payments.invoiceOutstanding(voucher.id).paise else d.grandTotalPaise
+        if (payable) d.withUpiLink(upi, due) else d
     }
     // A short-closed order prints when and what was closed, and why.
     val doc = voucher.shortClosedAt?.let { at ->
@@ -303,16 +310,8 @@ fun InvoiceDetailScreen(
         busy = true
         scope.launch {
             runCatching {
-                val built = buildInvoiceDocument(container, session, v)
+                val doc = buildInvoiceDocument(container, session, v)
                 val due = outstanding?.takeIf { v.type == VoucherType.SALE && v.status == VoucherStatus.POSTED }
-                val doc = when {
-                    due == null || built.paymentLink == null -> built
-                    due.paise <= 0 -> built.copy(paymentLink = null)
-                    due.paise < built.grandTotalPaise -> built.copy(
-                        paymentLink = app.openbill.ui.pdf.InvoiceLayoutEngine.upiUri(container.invoiceStyles.style(session.firm.id).value.options.upiId.trim(), built.seller.name, due.paise, built.number),
-                    )
-                    else -> built
-                }
                 val balance = due?.takeIf { it.paise != doc.grandTotalPaise }?.let { if (it.paise <= 0) getString(Res.string.invd_paid_in_full) else Fmt.inr(it) }
                 val pdf = if (email) doc.fileStem to InvoicePdf.layout(container, session.firm.id, doc) else null
                 container.platform.composeMessage(email, if (email) party?.email else party?.phone, "${doc.title} ${doc.number}", doc.messageText(balance), pdf)
@@ -457,7 +456,7 @@ fun InvoiceDetailScreen(
                     SectionHeader(stringResource(Res.string.invd_notes))
                     Text(it, style = MaterialTheme.typography.bodyMedium)
                 }
-                if (container.platform.supportsAttachments) AttachmentsSection(container, v.id)
+                if (container.platform.supportsAttachments) AttachmentsSection(container, v.id, app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.CREATE_VOUCHERS))
                 Spacer(Modifier.height(Spacing.sm))
                 PrimaryButton(stringResource(Res.string.invd_view_pdf), { onViewPdf(v.id) }, Modifier.fillMaxWidth())
                 OutlinedButton(onClick = { share(v) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
@@ -492,7 +491,8 @@ fun InvoiceDetailScreen(
                         Text(stringResource(Res.string.invd_restore_doc, stringResource(docLabels(v.type).noun)))
                     }
                 }
-                if (canCreate) OutlinedButton(onClick = {
+                // A return is made again from its invoice, with what is left there; an old one without a link has no limit at all.
+                if (canCreate && v.type != VoucherType.CREDIT_NOTE && v.type != VoucherType.DEBIT_NOTE) OutlinedButton(onClick = {
                     scope.launch {
                         runCatching {
                             val today = container.today()
@@ -747,6 +747,9 @@ private fun LineCard(line: VoucherLine, unit: String?, billed: Quantity? = null,
             AmountRow(stringResource(Res.string.invd_taxable_value), Fmt.inr(line.taxable))
             AmountRow(stringResource(if (line.taxMode.name == "INCLUSIVE") Res.string.invd_gst_rate_incl else Res.string.invd_gst_rate, Fmt.percent(line.taxRate)), Fmt.inr(line.tax))
             line.hsnSac?.let { AmountRow(stringResource(Res.string.invd_hsn_sac), it) }
+            line.batchNumber?.let { MetaRow(stringResource(Res.string.invd_batch), it) }
+            line.expiryDate?.let { MetaRow(stringResource(Res.string.ied_expiry), Fmt.date(it)) }
+            if (line.serialNumbers.isNotEmpty()) MetaRow(stringResource(Res.string.item_serial_imei), line.serialNumbers.joinToString(", "))
             billed?.let {
                 val pending = Quantity.ofScaledUnits(maxOf(0L, line.quantity.scaledUnits - it.scaledUnits))
                 val status = if (pending.scaledUnits == 0L) stringResource(Res.string.invd_done) else if (shortClosed) stringResource(Res.string.invd_short_closed_qty, Fmt.qtyUnit(pending, unit)) else stringResource(Res.string.invd_pending_qty, Fmt.qtyUnit(pending, unit))
@@ -758,11 +761,12 @@ private fun LineCard(line: VoucherLine, unit: String?, billed: Quantity? = null,
 
 /** Images and PDFs attached to a voucher or party; stored beside the database and carried in backups. */
 @Composable
-internal fun AttachmentsSection(container: AppContainer, voucherId: String) {
+internal fun AttachmentsSection(container: AppContainer, voucherId: String, canEdit: Boolean) {
     val platform = container.platform
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
     var version by remember { mutableStateOf(0) }
+    var removing by remember { mutableStateOf<String?>(null) }
     val names by produceState(emptyList<String>(), voucherId, version) { value = runCatching { platform.attachments(voucherId) }.getOrDefault(emptyList()) }
     fun run(block: suspend () -> String?) {
         scope.launch {
@@ -774,9 +778,23 @@ internal fun AttachmentsSection(container: AppContainer, voucherId: String) {
     names.forEach { name ->
         ListItem(
             headlineContent = { Text(name) },
-            trailingContent = { TextButton(onClick = { run { platform.deleteAttachment(voucherId, name); getString(Res.string.invd_removed_attachment, name) } }) { Text(stringResource(Res.string.invd_remove)) } },
+            trailingContent = if (canEdit) { { TextButton(onClick = { removing = name }) { Text(stringResource(Res.string.invd_remove)) } } } else null,
             modifier = Modifier.clickable(role = Role.Button) { run { platform.openAttachment(voucherId, name) } },
         )
     }
-    OutlinedButton(onClick = { run { platform.addAttachment(voucherId) } }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_attach_image_or_pdf)) }
+    if (canEdit) OutlinedButton(onClick = { run { container.addAttachment(voucherId) } }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_attach_image_or_pdf)) }
+    removing?.let { name ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(Res.string.invd_remove_attachment_title, name)) },
+            text = { Text(stringResource(Res.string.invd_remove_attachment_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = null
+                    run { container.deleteAttachment(voucherId, name); getString(Res.string.invd_removed_attachment, name) }
+                }) { Text(stringResource(Res.string.invd_remove), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.invd_keep)) } },
+        )
+    }
 }

@@ -18,7 +18,7 @@
         <item quantity="other">Check %1$d changes</item>
     </plurals>
     <string name="bulk_edit_items">Edit %1$d items</string>
-    <string name="bulk_leave_field_hint">Leave a field as it is to keep each item\'s own value.</string>
+    <string name="bulk_leave_field_hint">Leave a field as it is to keep each item's own value.</string>
     <string name="bulk_unchanged">Unchanged</string>
     <string name="bulk_gst_rate">GST rate</string>
     <string name="bulk_unit">Unit</string>
@@ -62,7 +62,7 @@
         <item quantity="other">%1$d sheets (A4, %2$d per sheet)</item>
     </plurals>
     <string name="bcl_label_stock">Label stock</string>
-    <string name="bcl_roll_supporting">For label printers (TSC, Zebra, thermal): set the same label size in the printer\'s settings</string>
+    <string name="bcl_roll_supporting">For label printers (TSC, Zebra, thermal): set the same label size in the printer's settings</string>
 
     <!-- Invoice templates screen -->
     <string name="tpl_invoice_templates">Invoice templates</string>

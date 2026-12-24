@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -62,6 +61,7 @@ import app.openbill.core.sync.SyncManager
 import app.openbill.core.sync.SyncStatus
 import app.openbill.ui.AppContainer
 import app.openbill.ui.barcode.BarcodeScanButton
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
 import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
@@ -176,6 +176,13 @@ import app.openbill.ui.res.sync_done
 import app.openbill.ui.res.sync_qr_too_long
 import app.openbill.ui.res.sync_qr_content_description
 import app.openbill.ui.res.misc_changes
+import app.openbill.ui.res.rec_title
+import app.openbill.ui.res.sync_recurring_could_not_move
+import app.openbill.ui.res.sync_recurring_later
+import app.openbill.ui.res.sync_recurring_left
+import app.openbill.ui.res.sync_recurring_move
+import app.openbill.ui.res.sync_recurring_none
+import app.openbill.ui.res.sync_recurring_on
 
 /** Settings > Sync server (owner only): connect this device, add devices, see what is waiting or refused. */
 @Composable
@@ -283,7 +290,7 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
         }
     }
 
-    val insecure = url.trim().startsWith("http://") && !listOf("localhost", "127.", "[::1]").any { url.trim().removePrefix("http://").startsWith(it) }
+    val insecure = url.trim().startsWith("http://") && runCatching { PairingLink.checkServerUrl(url, allowPlainHttp = false) }.isFailure
 
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -392,10 +399,13 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
     var devicesError by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<ServerDevice?>(null) }
     var reload by remember { mutableStateOf(0) }
+    var recurringOn by remember { mutableStateOf<ServerDevice?>(null) }
+    val msgRecurringLater = stringResource(Res.string.sync_recurring_later)
+    val errRecurring = stringResource(Res.string.sync_recurring_could_not_move)
     LaunchedEffect(connection.workspaceId, reload, status.phase == SyncStatus.Phase.ATTENTION) {
         devicesError = null
         devices = null
-        runCatching { sync.devices() }.onSuccess { devices = it }.onFailure { devicesError = it.message ?: errCouldNotLoadDevices }
+        runCatching { sync.devices().also { recurringOn = sync.recurringDevice(it) } }.onSuccess { devices = it }.onFailure { devicesError = it.message ?: errCouldNotLoadDevices }
     }
 
     OutlinedCard(Modifier.fillMaxWidth()) {
@@ -519,6 +529,27 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
         }
     }
 
+    if (devices != null) {
+        val on = recurringOn
+        SectionHeader(stringResource(Res.string.rec_title)) {
+            if (on?.id != connection.deviceId) {
+                TextButton(onClick = {
+                    scope.launch {
+                        runCatching { sync.makeRecurringHere() }
+                            .onSuccess { if (!it) messages?.show(msgRecurringLater) }
+                            .onFailure { messages?.show(it.message ?: errRecurring) }
+                        reload++
+                    }
+                }) { Text(stringResource(Res.string.sync_recurring_move)) }
+            }
+        }
+        Text(
+            if (on == null) stringResource(Res.string.sync_recurring_none) else stringResource(Res.string.sync_recurring_on, on.name),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (on == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+
     Spacer(Modifier.height(Spacing.md))
     OutlinedButton(onClick = { confirmDisconnect = true }, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.sync_disconnect_this_device)) }
 
@@ -596,6 +627,7 @@ private fun LeftCard(sync: SyncManager, left: LeftWorkspace, pending: Long) {
                     stringResource(Res.string.sync_left_card_numbering_series, left.series),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Text(stringResource(Res.string.sync_recurring_left), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { confirm = true }) { Text(stringResource(Res.string.sync_forget_workspace, left.workspaceName)) }
         }
     }

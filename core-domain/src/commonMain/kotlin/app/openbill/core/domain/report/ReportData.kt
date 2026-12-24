@@ -38,6 +38,7 @@ class ReportData(
     val period: ReportPeriod,
     /** Non-deleted vouchers dated in [period], any status. */
     val vouchers: List<Voucher>,
+    /** Active parties and items, plus deleted ones the loaded vouchers and movements refer to. */
     val parties: List<Party>,
     val items: List<Item>,
     val units: List<UnitOfMeasure>,
@@ -61,13 +62,15 @@ class ReportData(
     /** Batches of batch-tracked items and the godowns; loaded for the batch and expiry report. */
     val batches: List<Batch> = emptyList(),
     val godowns: List<Godown> = emptyList(),
-    /** The device's date; overdue is measured on min(today, period end). Null = period end. */
+    /** The device's date, see [ageOn]. Null = period end. */
     val today: LocalDate? = null,
 ) {
     fun userOf(v: Voucher): String = postedBy[v.id] ?: defaultUser
 
     val from get() = period.from
     val to get() = period.to
+    /** Ageing and overdue are measured on the period end, but never later than today. */
+    val ageOn: LocalDate get() = minOf(today ?: to, to)
     val rounding: RoundingMode get() = settings?.roundingMode ?: RoundingMode.HALF_UP
 
     val partyById: Map<String, Party> by lazy { parties.associateBy { it.id } }
@@ -82,6 +85,9 @@ class ReportData(
     }
 
     fun partyName(id: String?): String = id?.let { partyById[it]?.name } ?: ""
+
+    /** Tally ledger name by party id; see [TallyXml.partyNames]. */
+    internal val tallyPartyNames: Map<String, String> by lazy { TallyXml.partyNames(parties) }
 }
 
 /** Party master opening balance, signed: positive = they owe us. */
@@ -118,10 +124,8 @@ suspend fun Repositories.loadReportData(
     val usesStock = all || kind == ReportKind.ITEM_PROFIT || kind == ReportKind.BATCH_EXPIRY
     val usesBatches = all || kind == ReportKind.BATCH_EXPIRY
     val settings = firms.findSettings(firmId)
-    val parties = parties.observeParties(firmId).first()
-    // ponytail: outstanding reads every party movement once any party has credit terms (for its overdue column); a per-party SQL query if that gets slow.
-    val usesPartyMovements = all || kind == ReportKind.PARTY_STATEMENT || (kind == ReportKind.OUTSTANDING && parties.any { it.creditDays != null })
-    val items = catalog.observeItems(firmId).first()
+    val activeParties = parties.observeParties(firmId).first()
+    val activeItems = catalog.observeItems(firmId).first()
     val units = catalog.observeUnits(firmId).first()
     val list = if (usesVouchers) periodVouchers(firmId, period, onProgress) else emptyList()
     val journal = journalAccounts.flatMapIndexed { i, a ->
@@ -129,13 +133,19 @@ suspend fun Repositories.loadReportData(
     }
     if (usesStock) onProgress(Progress("Reading stock movements"))
     val stockMoves = if (usesStock) stock.observeFirmMovements(firmId).first() else emptyList()
-    if (usesPartyMovements) onProgress(Progress("Reading party ledgers"))
-    val partyMoves = if (usesPartyMovements) ledger.observePartyMovements(firmId).first() else emptyList()
     val stockTotals = if (aggregates) stock.stockPeriodTotals(firmId, period.from, period.to, onProgress) else null
     if (kind == ReportKind.PROFIT_LOSS) onProgress(Progress("Totalling accounts"))
     val accountNets = if (kind == ReportKind.PROFIT_LOSS) ledger.accountNets(firmId, period.from, period.to) else null
     if (kind == ReportKind.OUTSTANDING) onProgress(Progress("Ageing party balances"))
-    val partyAgeing = if (kind == ReportKind.OUTSTANDING) ledger.partyAgeingSums(firmId, period.to) else null
+    val partyAgeing = if (kind == ReportKind.OUTSTANDING) ledger.partyAgeingSums(firmId, period.to, minOf(today ?: period.to, period.to)) else null
+    // Balances need every deleted party (it may have only an opening balance), and so do Tally names.
+    val deletedIds = if (all || kind == ReportKind.OUTSTANDING || kind == ReportKind.PARTY_STATEMENT) parties.deletedPartyIds(firmId) else emptyList()
+    val allParties = withDeletedParties(activeParties, list.map { it.partyId } + journal.map { it.partyId } + deletedIds)
+    // ponytail: outstanding reads every party movement once any party has credit terms (for its overdue column); a per-party SQL query if that gets slow.
+    val usesPartyMovements = all || kind == ReportKind.PARTY_STATEMENT || (kind == ReportKind.OUTSTANDING && allParties.any { it.creditDays != null })
+    if (usesPartyMovements) onProgress(Progress("Reading party ledgers"))
+    val partyMoves = if (usesPartyMovements) ledger.observePartyMovements(firmId).first() else emptyList()
+    val items = withDeletedItems(activeItems, list.flatMap { v -> v.lines.map { it.itemId } } + stockMoves.map { it.itemId } + stockTotals?.keys.orEmpty())
     val byUser = all || kind == ReportKind.SALES_BY_USER || kind == ReportKind.DAY_BOOK_BY_USER
     val names = if (byUser) users.observeUsers().first().associate { it.id to it.name } else emptyMap()
     val postedBy = if (byUser) audit.postedBy(firmId).mapValues { (_, actor) -> names[actor] ?: actor } else emptyMap()
@@ -151,7 +161,7 @@ suspend fun Repositories.loadReportData(
         settings = settings,
         period = period,
         vouchers = list,
-        parties = parties,
+        parties = allParties,
         items = items,
         units = units,
         accounts = accounts,
@@ -162,6 +172,18 @@ suspend fun Repositories.loadReportData(
         accountNets = accountNets,
         partyAgeing = partyAgeing,
     )
+}
+
+/** [known] plus the deleted parties among [ids]: their past vouchers and balances still count. */
+internal suspend fun Repositories.withDeletedParties(known: List<Party>, ids: Iterable<String?>): List<Party> {
+    val seen = known.mapTo(HashSet()) { it.id }
+    return known + ids.filterNotNull().filter { seen.add(it) }.mapNotNull { parties.findParty(it) }
+}
+
+/** [known] plus the deleted items among [ids]: their past sales and stock still count. */
+private suspend fun Repositories.withDeletedItems(known: List<Item>, ids: Iterable<String?>): List<Item> {
+    val seen = known.mapTo(HashSet()) { it.id }
+    return known + ids.filterNotNull().filter { seen.add(it) }.mapNotNull { catalog.findItem(it) }
 }
 
 /** Weeks ([days]-day slices) of [period], oldest first. */

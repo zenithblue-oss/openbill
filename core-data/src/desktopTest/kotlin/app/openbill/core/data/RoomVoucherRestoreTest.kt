@@ -40,8 +40,12 @@ class RoomVoucherRestoreTest {
     private val restoredAt = Instant.parse("2026-05-25T10:00:00Z")
     private val secondCancelledAt = Instant.parse("2026-05-28T10:00:00Z")
 
+    private val systemZone = java.util.TimeZone.getDefault()
+
     @BeforeTest
     fun setUp() {
+        // 20:00 UTC is already the next day in India: entries carry the user's date, not the UTC one.
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
         db = Room.inMemoryDatabaseBuilder<OpenBillDatabase>()
             .setDriver(BundledSQLiteDriver())
             .build()
@@ -56,7 +60,52 @@ class RoomVoucherRestoreTest {
 
     @AfterTest
     fun tearDown() {
+        java.util.TimeZone.setDefault(systemZone)
         db.close()
+    }
+
+    @Test
+    fun cancelAndRestoreAreRefusedWhileTheirOwnDateIsLocked(): Unit = runBlocking {
+        seedMasterData()
+        saveAndPost(stockVoucher())
+        firms.saveSettings(testSettings(negativeStockAllowed = true).copy(lockDate = LocalDate(2026, 4, 30)))
+        val locked = Instant.parse("2026-04-30T10:00:00Z")
+        val firstOpenDay = Instant.parse("2026-04-30T20:00:00Z") // 1 May in India
+
+        assertFailsWith<IllegalArgumentException> { vouchers.cancel("voucher-1", "Typo", locked) }
+        vouchers.cancel("voucher-1", "Typo", firstOpenDay)
+        assertFailsWith<IllegalArgumentException> { vouchers.restoreCancelled("voucher-1", "Typo", "Right after all", locked) }
+        vouchers.restoreCancelled("voucher-1", "Typo", "Right after all", firstOpenDay)
+
+        assertEquals(
+            setOf("2026-05-10", "2026-05-01"),
+            db.ledgerDao().entriesForVoucher("voucher-1").map { it.date }.toSet(),
+        )
+    }
+
+    @Test
+    fun paymentOfACancelledInvoiceCanBeReusedButNeverOverAllocated(): Unit = runBlocking {
+        seedMasterData()
+        listOf("sale-1", "sale-2").forEach {
+            saveAndPost(testVoucher(id = it, lines = listOf(testLine(id = "$it-line")), charges = emptyList()))
+        }
+        val payment = postPayment("payment-1", 4_000)
+        suspend fun allocate(invoiceId: String) =
+            payments.allocate(payment.id, listOf(AllocationRequest(invoiceId, Money.of(4_000))), postedAt)
+        allocate("sale-1")
+        vouchers.cancel("sale-1", "Wrong party", cancelledAt)
+        assertEquals(Money.ZERO, payments.allocatedTotalForPayment(payment.id))
+        allocate("sale-2")
+
+        assertFailsWith<IllegalArgumentException>("its payment settled another invoice since") {
+            vouchers.restoreCancelled("sale-1", "Wrong party", "Right party", restoredAt)
+        }
+        // Once the payment is cancelled the invoice can come back, and then the payment cannot.
+        vouchers.cancel(payment.id, "Bounced", cancelledAt)
+        vouchers.restoreCancelled("sale-1", "Wrong party", "Right party", restoredAt)
+        assertFailsWith<IllegalArgumentException>("both invoices are open again") {
+            vouchers.restoreCancelled(payment.id, "Bounced", "Cleared", restoredAt)
+        }
     }
 
     @Test
@@ -114,7 +163,7 @@ class RoomVoucherRestoreTest {
             movements.map { it.quantity },
         )
         assertEquals(LocalDate(2026, 5, 10), LocalDate.parse(movements[0].date))
-        assertEquals(LocalDate(2026, 5, 20), LocalDate.parse(movements[1].date))
+        assertEquals(LocalDate(2026, 5, 21), LocalDate.parse(movements[1].date))
         assertEquals(LocalDate(2026, 5, 25), LocalDate.parse(movements[2].date))
 
         val journal = db.ledgerDao().entriesForVoucher(draft.id)

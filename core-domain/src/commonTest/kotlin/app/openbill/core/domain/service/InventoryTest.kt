@@ -96,6 +96,17 @@ class InventoryTest {
     }
 
     @Test
+    fun purchaseAfterNegativeStockValuesOnlyWhatIsLeft() {
+        // Sell 5 with none on hand, buy 10 @ Rs 100 -> 5 left worth Rs 500.
+        val v = StockValuation.value(listOf(move(1, -5, null), move(2, 10, 10_000)))
+        assertEquals(Quantity.of(5), v.quantity)
+        assertEquals(Money.of(50_000), v.value)
+        assertEquals(Money.of(10_000), v.averageCost)
+        // A purchase that does not clear the shortfall leaves nothing of value.
+        assertEquals(Money.ZERO, StockValuation.value(listOf(move(1, -5, null), move(2, 3, 10_000))).value)
+    }
+
+    @Test
     fun transfersKeepValueAndReturnsComeInAtAverage() {
         val base = listOf(move(1, 10, 100), move(2, 10, 200))
         val transferred = base + move(3, -4, null, "g") + move(3, 4, null, "g2", id = "t2")
@@ -103,6 +114,41 @@ class InventoryTest {
         val returned = StockValuation.value(base + move(4, -2, null) + move(5, 1, null))
         assertEquals(Money.of(150), returned.averageCost)
         assertEquals(Money.of(2_850), returned.value)
+    }
+
+    @Test
+    fun averageIsNotRoundedBeforeItValuesStock() {
+        // 10 @ Rs 50 + 20 @ Rs 60 = Rs 1,700 for 30: an average of 56.666...
+        val base = listOf(move(1, 10, 5_000), move(2, 20, 6_000))
+        fun valueAfter(vararg more: StockMovement) = StockValuation.value(base + more).value
+        val adjusted = move(3, -3, null)
+        val sold = move(4, -23, null)
+        assertEquals(Money.of(153_000), valueAfter(adjusted))
+        assertEquals(Money.of(22_667), valueAfter(adjusted, sold))
+        assertEquals(Money.of(5_667), StockValuation.value(base + adjusted + sold).averageCost)
+        assertEquals(Money.ZERO, valueAfter(adjusted, sold, move(5, -4, null)))
+
+        // A transfer leg pair or a cancelled sale in the middle changes nothing.
+        assertEquals(Money.of(170_000), valueAfter(move(3, -7, null), move(4, 7, null, "g2")))
+        assertEquals(Money.of(22_667), valueAfter(adjusted, move(4, -7, null), move(5, 7, null), move(6, -23, null)))
+        // Sold below zero, then a return: the 2 on hand come in at the kept average.
+        assertEquals(Money.of(11_333), valueAfter(move(3, -33, null), move(4, 5, null)))
+        // Free units spread the cost: 1 @ Rs 1 + 2 @ 0, sold one at a time.
+        val free = listOf(move(1, 1, 100), move(2, 2, 0), move(3, -1, null), move(4, -1, null), move(5, -1, null))
+        assertEquals(listOf(100L, 100L, 67L, 33L, 0L), (1..5).map { StockValuation.value(free.take(it)).value.paise })
+
+        // What went in less what went out is what stays, to the paisa.
+        val all = base + adjusted + move(4, -7, null) + move(5, 11, 3_333) + move(6, -13, null)
+        assertEquals(StockValuation.value(all).value, StockValuation.movementValues(all).values.fold(Money.ZERO) { t, v -> t + v })
+    }
+
+    @Test
+    fun largeStockKeepsItsValueToThePaisa() {
+        fun left(thousands: Long) = StockValuation.value(
+            listOf(move(1, 10_000 * thousands, 5_000), move(2, 20_000 * thousands, 6_000), move(3, -10_000 * thousands, null)),
+        ).value
+        assertEquals(Money.of(113_333_333), left(1)) // 20,000 pieces; a rounded average gave 113,330,000
+        assertEquals(Money.of(11_333_333_333), left(100)) // 2,000,000 pieces: the product exceeds a Long
     }
 
     @Test

@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DockedSearchBar
@@ -63,6 +62,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.model.Money
 import app.openbill.ui.format.Fmt
+import app.openbill.ui.nav.AskBeforeLeaving
 import app.openbill.ui.nav.LocalSearchFocus
 import app.openbill.ui.nav.WidthClass
 import app.openbill.ui.theme.LocalExtendedColors
@@ -116,6 +117,7 @@ import app.openbill.ui.res.comp_save
 import app.openbill.ui.res.comp_discard_changes_title
 import app.openbill.ui.res.comp_keep_editing
 import app.openbill.ui.res.comp_discard
+import app.openbill.ui.res.med_discard_message
 
 // ---------------------------------------------------------------------------------------------
 // Adaptive helpers
@@ -576,6 +578,22 @@ fun DiscardChangesDialog(
             }
         },
     )
+}
+
+/**
+ * The discard question of a form without a save choice. [leaving] holds how the user is leaving while it is open.
+ * Call it after the form's own dialog, so that the question lies on top.
+ */
+@Composable
+fun AskToDiscard(dirty: Boolean, leaving: MutableState<(() -> Unit)?>, onClose: () -> Unit) {
+    AskBeforeLeaving(dirty) { go -> leaving.value = { onClose(); go() } }
+    leaving.value?.let { leave ->
+        DiscardChangesDialog(
+            message = stringResource(Res.string.med_discard_message),
+            onDiscard = { leaving.value = null; leave() },
+            onKeepEditing = { leaving.value = null },
+        )
+    }
 }
 
 /** Column that lays out form fields with [FormSpacing]. */

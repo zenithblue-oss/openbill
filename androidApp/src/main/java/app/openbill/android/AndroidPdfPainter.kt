@@ -14,6 +14,7 @@ import app.openbill.ui.pdf.FontRole
 import app.openbill.ui.pdf.ImageKind
 import app.openbill.ui.pdf.InvoiceLayout
 import app.openbill.ui.pdf.PdfPage
+import app.openbill.ui.pdf.bitmapScale
 import java.io.OutputStream
 
 /**
@@ -41,7 +42,8 @@ class AndroidPdfPainter(context: Context) {
 
     private val measurePaints = ThreadLocal.withInitial { FontRole.entries.associateWith { textPaint(it, 10f, 0) } }
 
-    private fun textPaint(role: FontRole, size: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+    // Sizes are in points: without LINEAR_TEXT_FLAG hinting rounds each letter to whole points, so a slightly smaller size may not be narrower.
+    private fun textPaint(role: FontRole, size: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
         typeface = typefaces.getValue(role)
         textSize = size
         this.color = color
@@ -71,8 +73,8 @@ class AndroidPdfPainter(context: Context) {
 
     fun renderBitmap(layout: InvoiceLayout, pageIndex: Int, widthPx: Int): Bitmap {
         val p = layout.pages[pageIndex]
-        val scale = widthPx / p.width
-        val bmp = Bitmap.createBitmap(widthPx, maxOf(1, Math.round(p.height * scale)), Bitmap.Config.ARGB_8888)
+        val scale = bitmapScale(p, widthPx)
+        val bmp = Bitmap.createBitmap(maxOf(1, Math.round(p.width * scale)), maxOf(1, Math.round(p.height * scale)), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(android.graphics.Color.WHITE)
         canvas.scale(scale, scale)

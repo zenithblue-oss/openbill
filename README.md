@@ -74,38 +74,41 @@ More rendered PDFs: [Simple](docs/screenshots/pdf/simple.png), [Modern](docs/scr
 ## Progress
 
 Method: every row in [docs/01-feature-inventory.md](docs/01-feature-inventory.md) was checked
-against what is usable in the app today. A feature counts 1 when it works end to end, 0.5 when
-only the engine/data layer exists without UI, and 0 otherwise. These are the maintainers' estimates, not a test metric.
+against the code on 2026-12-23. A feature counts as done only when the whole row works end to
+end; partial rows are counted separately. These are the maintainers' estimates, not a test metric.
 
-**1.0 scope: 100% (136 of 136 P0 features)** `████████████████████`
-**Full parity: about 75% (208 of 277 P0+P1+P2 features)** `███████████████░░░░░`
+**1.0 scope: 72% done (98 of 136 P0 features; 35 more partial, 3 not started)** `██████████████░░░░░░`
+**Full parity: 61% done (168 of 277 P0+P1+P2 features; 42 more partial, 67 not started)** `████████████░░░░░░░░`
 
-Every P1 row that works offline is done; the open P1 rows need online services (sign-in, GSTIN
-lookup, e-invoice and e-way bill) or are app UI translation (invoices already print in Hindi).
+An earlier version of this page said 100% of the 1.0 scope; a code review on 2026-12-23 corrected
+it. The open P1 rows need online services (sign-in, GSTIN lookup, e-invoice and e-way bill), or
+are app UI translation (invoices already print in Hindi) and gaps in the activity log, desktop app
+lock and diagnostics.
 
 | Area | Status | Done |
 | --- | --- | --- |
-| Billing and vouchers | Invoices, quotations, proforma, challans, sales/purchase orders with partial conversion, recurring invoices, credit/debit notes, purchases, duplicate, recycle bin, restore cancelled, attachments | 100% (22 / 22) |
-| Parties and items | Masters, ledgers, statements, shipping addresses with ship-to GSTIN, party notes and attachments, alternate units, CSV import (one transaction) with opening stock, offline HSN/SAC search, business switcher; P1: item photos, bulk edit, custom fields, credit limit and terms, party groups, special party rates, contact picker and vCard import | 100% (31 / 31 P0) |
-| Inventory | Godowns, batches (FEFO picker), serials (batch or serial per item), adjustments, transfers, valuation, labels, low-stock card and report | 100% |
-| Payments and accounting | Payments, allocation, split tender, expenses, accounts, ageing, reconciliation, reminder templates | 100% (14 / 14) |
-| Reports and GST | Registers, books, day summary, statements, stock, low stock, batch expiry, profit, GST/HSN, GSTR-1 JSON, GSTR-2/3B working, Tally XML, multi-report share/email/ZIP, CA pack | 100% (19 / 19 P0) |
-| Printing and output | Templates, party balance, A4/A5/thermal PDF, print, silent print, bulk export/print with OS notification, ESC/POS thermal printing (Bluetooth, print service, serial), share with summary, share as image; P1: Hindi invoice labels, label-printer rolls, SMS/email with UPI payment link | 100% (15 / 15) |
-| Data and backup | Backup/restore with attachments, password-encrypted backups, app lock (PIN with backoff, biometric on Android, desktop idle lock), daily automatic backups, portable desktop mode, local staff users with roles (owner, manager, cashier, accountant) and a per-user activity log, business erasure, CSV, Tally, GSTR-1; P1: attachment ZIP export, import from other software, notifications inbox, deep links, get-started checklist, modules screen, offline help, diagnostics | 100% (10 / 10) |
-| POS | Counter billing: scan or search items, Cash sale default, held bills, split tender with change, keyboard shortcuts, tablet layout, thermal receipt | 100% (5 / 5) |
+| Billing and vouchers | Invoices, quotations, proforma, challans, sales/purchase orders with partial conversion, recurring invoices, credit/debit notes, purchases, duplicate, recycle bin, restore cancelled, attachments. Open: invoice-level discount, exempt/nil/non-GST lines, number suffix, due date field, line description, discount after tax | 73% (16 / 22 P0) |
+| Parties and items | Masters, ledgers, statements, shipping addresses with ship-to GSTIN, party notes and attachments, alternate units, CSV import (one transaction) with opening stock, offline HSN/SAC search, business switcher; P1: item photos, bulk edit, custom fields, credit limit and terms, party groups, special party rates, contact picker and vCard import. Open: MRP and wholesale price entry, SKU field, custom units, restore of removed parties and items | 77% (24 / 31 P0, with inventory) |
+| Inventory | Godowns, batches (FEFO picker), serials (batch or serial per item), adjustments, transfers, valuation, labels, low-stock card and report. Open: global threshold and OS notification, QR labels | Counted above |
+| Payments and accounting | Payments, allocation, split tender, expenses, accounts, ageing, manual clearing, reminder templates. Open: bank statement import and matching, account deactivation, configurable ageing buckets | 71% (10 / 14 P0) |
+| Reports and GST | Registers, books, day summary, statements, stock, low stock, batch expiry, profit, GST/HSN, GSTR-1 JSON, GSTR-2/3B working, Tally XML, multi-report share/email/ZIP, CA pack. Open: sales register filters, stock summary per godown and category | 89% (17 / 19 P0) |
+| Printing and output | Templates, party balance, A4/A5/thermal PDF, print, silent print, bulk export/print with OS notification, ESC/POS thermal printing (Bluetooth, print service, serial), share with summary, share as image; P1: Hindi invoice labels, label-printer rolls, SMS/email with UPI payment link. Open: Hindi, QR and logo on direct thermal printing, terms per document type, more print toggles, chosen printer, more OS notifications | 60% (9 / 15 P0) |
+| Data and backup | Backup/restore with attachments, password-encrypted backups, app lock (PIN with backoff, biometric on Android, desktop idle lock), daily automatic backups, portable desktop mode, local staff users with roles (owner, manager, cashier, accountant) and a per-user activity log, business erasure, CSV, Tally, GSTR-1; P1: attachment ZIP export, import from other software, notifications inbox, deep links, get-started checklist, modules screen, offline help, diagnostics | 100% (10 / 10 P0) |
+| Setup, dashboard, sharing, settings | Business profile, dashboard cards, quick actions, WhatsApp sharing, numbering, year close, audit log. Open: secure storage, backup folder and schedule choice, tax-rate screen, command palette on Android, sales summary ranges, invoice type filters | 48% (12 / 25 P0) |
+| POS | Counter billing: scan or search items, Cash sale default, held bills, split tender with change, keyboard shortcuts, tablet layout, thermal receipt | 100% (5 / 5 P1) |
 | Desktop apps | Windows and Linux builds run the shared UI | Stable |
-| CLI | Direct mode: masters, invoices and PDF, orders, recurring, payments, stock, import/export, attachments, reports, GST, Tally, audit, staff sign-in with roles | C0-C3 complete |
-| Server | S0 done; S1a done: `openbill-server` (Ktor, SQLite op log per workspace, local accounts and hashed tokens, HTTP sync, built-in or self-signed TLS), JAR, runtime tarball, Docker/Compose with Caddy, systemd and install script ([docs/server-setup.md](docs/server-setup.md)); S1b done: pair devices by QR, link or code, live background sync, device list and revoke, disconnect (Settings > Sync server); S1c done: reconnect to the same workspace keeps numbering and sends kept changes, pictures sync, restore and delete are guarded while synced, copied sign-ins are detected; S1d done: scheduled verified server backups (optionally encrypted), offline restore, and a Download server backup button that gives a normal app backup you can restore as a standalone business | S1b of S0-S3 |
+| CLI | Direct mode: masters, invoices and PDF, orders, recurring, payments, stock, import/export, attachments, reports, GST, Tally, audit, staff sign-in with roles | C0 complete; C1-C3 work, some commands missing ([docs/11](docs/11-cli.md)) |
+| Server | S0 done; S1a done: `openbill-server` (Ktor, SQLite op log per workspace, local accounts and hashed tokens, HTTP sync, built-in or self-signed TLS), JAR, runtime tarball, Docker/Compose with Caddy, systemd and install script ([docs/server-setup.md](docs/server-setup.md)); S1b done: pair devices by QR, link or code, live background sync, device list and revoke, disconnect (Settings > Sync server); S1c done: reconnect to the same workspace keeps numbering and sends kept changes, pictures sync, restore and delete are guarded while synced, copied sign-ins are detected; S1d done: scheduled verified server backups (optionally encrypted), offline restore, and a Download server backup button that gives a normal app backup you can restore as a standalone business | S0-S1 done; S2-S3 planned |
 
 ## What's left
 
 Phases are defined in [ROADMAP.md](ROADMAP.md); details in [docs/04-implementation-plan.md](docs/04-implementation-plan.md).
 
-Still open for the 1.0 release (outside the P0 feature count):
+Still open for the 1.0 release: the P0 rows marked Partial or Not started in
+[docs/01](docs/01-feature-inventory.md), and (outside the P0 feature count):
 
 - Output: USB thermal printing on Android (Bluetooth works; desktop USB goes through the
   print service or /dev/usb/lp*).
-- Data: backup schedule and retention settings (fixed at daily, keep 7).
 - Release: code signing for Windows and Linux artifacts (only `SHA256SUMS` today).
 - CLI: signing its packages. Release tags build an unsigned tar.gz, zip and DEB.
 - Optional server after 1.0.
@@ -140,8 +143,8 @@ more than shipping every competitor feature in the first release.
 | Linux | Desktop and laptop | Stable | DEB, portable tar.gz (unsigned) |
 | iOS | Phone and tablet | Not planned for 1.0 | - |
 | Web | Browser | Not planned; optional later | - |
-| [Server](docs/10-server.md) | Self-hosted, optional | S1a: server runs and syncs over HTTP; app pairing next ([setup](docs/server-setup.md)) | JAR, runtime tar.gz (x64, arm64), OCI image, install script from the next release |
-| [CLI](docs/11-cli.md) | Terminal, scripting and reports | Direct mode works (C0-C3) | tar.gz, zip, DEB from the next release (needs Java 17+; unsigned) |
+| [Server](docs/10-server.md) | Self-hosted, optional | S0-S1 done: sync, pairing and server backups work ([setup](docs/server-setup.md)) | JAR, runtime tar.gz (x64, arm64), OCI image, install script from the next release |
+| [CLI](docs/11-cli.md) | Terminal, scripting and reports | Direct mode works; some planned commands are missing | tar.gz, zip, DEB from the next release (needs Java 17+; unsigned) |
 
 Windows and Linux are first-class targets, not afterthoughts. The domain, database, tax,
 search, reporting, and import/export layers are shared through Kotlin Multiplatform. The
@@ -151,6 +154,9 @@ file pickers, share sheets, secure storage, notifications, and packaging.
 The repository is `zenithblue-oss/openbill` (https://github.com/zenithblue-oss/openbill). The project name is **OpenBill**.
 
 ## MVP scope
+
+This is the target for 1.0. Not every line is built yet; [docs/01](docs/01-feature-inventory.md)
+has the status of each feature.
 
 ### Business and master data
 
@@ -207,7 +213,7 @@ The repository is `zenithblue-oss/openbill` (https://github.com/zenithblue-oss/o
 - `openbill` CLI in direct mode on a local database or a backup file: `db`, `backup`,
   masters, invoices, orders, recurring schedules, stock, payments, search, CSV and
   attachment export, reports, GSTR-1, HSN, Tally export, users and audit commands, with
-  stable `--json` output and exit codes (milestones C0-C3). Staff users sign in with their
+  stable `--json` output and exit codes (milestones C0-C3; missing commands are listed in docs/11). Staff users sign in with their
   PIN, and the app's roles apply.
 - Remote mode and server administration follow the optional server, after 1.0.
 
@@ -326,6 +332,7 @@ feature screens unless a platform-specific interaction genuinely requires a diff
 - [CLI](docs/11-cli.md)
 - [Design system](docs/12-design-system.md)
 - [Brand identity](docs/13-brand.md)
+- [Work left for full parity](docs/15-parity-remaining.md)
 
 ## Contributing
 

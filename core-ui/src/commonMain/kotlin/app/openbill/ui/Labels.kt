@@ -300,5 +300,3 @@ fun docLabels(type: VoucherType): DocLabels = when (type) {
     VoucherType.STOCK_TRANSFER,
     VoucherType.CONTRA -> DocLabels(Res.string.lbl_doc_title_invoice, Res.string.lbl_doc_noun_invoice)
 }
-
-fun VoucherType.docLabels(): DocLabels = docLabels(this)

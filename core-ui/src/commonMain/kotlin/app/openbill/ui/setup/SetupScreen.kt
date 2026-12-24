@@ -67,6 +67,7 @@ import app.openbill.ui.res.setup_gstin_optional
 import app.openbill.ui.res.setup_intro
 import app.openbill.ui.res.setup_invoice_number_prefix
 import app.openbill.ui.res.setup_invoices_numbered_like
+import app.openbill.ui.res.setup_invoices_numbered_on
 import app.openbill.ui.res.setup_invoicing
 import app.openbill.ui.res.setup_leave_blank_gst
 import app.openbill.ui.res.setup_openbill_logo
@@ -142,7 +143,8 @@ fun BusinessFields(
         { v -> edit { it.copy(invoicePrefix = v.uppercase()) } },
         error = form.errors["prefix"]?.text(),
         capitalization = KeyboardCapitalization.Characters,
-        supporting = stringResource(Res.string.setup_invoices_numbered_like, form.invoicePrefix.ifBlank { "INV" }),
+        // Without a year to pick this is an existing business, whose counter goes on.
+        supporting = stringResource(if (onPickYear == null) Res.string.setup_invoices_numbered_on else Res.string.setup_invoices_numbered_like, form.invoicePrefix.ifBlank { "INV" }),
         imeAction = ImeAction.Done,
     )
     if (onPickYear != null) {

@@ -107,7 +107,7 @@ class RoomPaymentRepository(
                 ?: throw IllegalArgumentException("Unknown voucher: ${request.invoiceVoucherId}")
             policy.requireInvoice(payment, invoice)
             val effective = Money.of(
-                allocations.effectiveTotalAllocatedForInvoice(request.invoiceVoucherId),
+                allocations.settledForInvoice(request.invoiceVoucherId),
             )
             policy.requireWithinInvoice(invoice, effective, request)
             PaymentAllocation(
@@ -158,16 +158,16 @@ class RoomPaymentRepository(
     override suspend fun invoiceOutstanding(invoiceVoucherId: String): Money {
         val invoice = vouchers.findById(invoiceVoucherId)
             ?: throw IllegalArgumentException("Unknown voucher: $invoiceVoucherId")
-        val allocated = allocations.effectiveTotalAllocatedForInvoice(invoiceVoucherId)
-        return Money.of(maxOf(0, invoice.total - allocated))
+        // Below zero when goods came back after payment: that credit is on the party's account, not on the invoice.
+        return Money.of(maxOf(0, invoice.total - allocations.settledForInvoice(invoiceVoucherId)))
     }
 
     override fun observeInvoiceOutstanding(invoiceVoucherId: String): Flow<Money> = combine(
         vouchers.observeById(invoiceVoucherId),
-        allocations.observeEffectiveTotalAllocatedForInvoice(invoiceVoucherId),
-    ) { invoice, allocated ->
+        allocations.observeSettledForInvoice(invoiceVoucherId),
+    ) { invoice, settled ->
         require(invoice != null) { "Unknown voucher: $invoiceVoucherId" }
-        Money.of(maxOf(0, invoice.total - allocated))
+        Money.of(maxOf(0, invoice.total - settled))
     }
 
     override suspend fun outstandingInvoices(

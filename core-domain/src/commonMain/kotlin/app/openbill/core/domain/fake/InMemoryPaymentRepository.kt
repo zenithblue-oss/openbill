@@ -7,6 +7,7 @@ import app.openbill.core.domain.model.PaymentDetails
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.domain.model.isReturn
 import app.openbill.core.domain.repository.PaymentRepository
 import app.openbill.core.domain.repository.VoucherRepository
 import app.openbill.core.domain.service.PaymentAllocationPolicy
@@ -75,17 +76,14 @@ class InMemoryPaymentRepository(
         val existing = allocations.value
             .filter { it.paymentVoucherId == paymentVoucherId }
             .sortedWith(compareBy<PaymentAllocation> { it.createdAt }.thenBy { it.id })
-        val existingTotal = existing.fold(Money.ZERO) { total, allocation ->
-            total + allocation.amount
-        }
-        policy.requireWithinPayment(payment, existingTotal, requests)
+        policy.requireWithinPayment(payment, allocatedTotalForPayment(paymentVoucherId), requests)
         policy.requireNotAlreadyAllocated(existing.map { it.invoiceVoucherId }.toSet(), requests)
 
         val invoices = requests.associate { request ->
             val invoice = voucherRepository.findVoucher(request.invoiceVoucherId)
                 ?: throw IllegalArgumentException("Unknown invoice: ${request.invoiceVoucherId}")
             policy.requireInvoice(payment, invoice)
-            val allocated = effectiveAllocatedForInvoice(invoice.id, voucherRepository)
+            val allocated = settledForInvoice(invoice.id, voucherRepository)
             policy.requireWithinInvoice(invoice, allocated, request)
             invoice.id to invoice
         }
@@ -118,15 +116,17 @@ class InMemoryPaymentRepository(
                 .sortedWith(compareBy<PaymentAllocation> { it.createdAt }.thenBy { it.id })
         }
 
+    /** An allocation to an invoice cancelled since is free to use again. */
     override suspend fun allocatedTotalForPayment(paymentVoucherId: String): Money =
         allocations.value
             .filter { it.paymentVoucherId == paymentVoucherId }
+            .filter { a -> requireVouchers().findVoucher(a.invoiceVoucherId)?.let { it.status == VoucherStatus.POSTED && it.deletedAt == null } == true }
             .fold(Money.ZERO) { total, allocation -> total + allocation.amount }
 
     override suspend fun invoiceOutstanding(invoiceVoucherId: String): Money {
         val invoice = requireVouchers().findVoucher(invoiceVoucherId)
             ?: throw IllegalArgumentException("Unknown invoice: $invoiceVoucherId")
-        return invoice.total - effectiveAllocatedForInvoice(invoice.id, requireVouchers())
+        return maxOf(Money.ZERO, invoice.total - settledForInvoice(invoice.id, requireVouchers()))
     }
 
     override fun observeInvoiceOutstanding(invoiceVoucherId: String): Flow<Money> {
@@ -155,7 +155,8 @@ class InMemoryPaymentRepository(
                                 total
                             }
                         }
-                    invoice.total - effective
+                    val returned = voucherValues.filter { it.referenceVoucherId == invoiceVoucherId && it.isPostedReturn() }
+                    maxOf(Money.ZERO, returned.fold(invoice.total - effective) { left, note -> left - note.total })
                 },
             )
         }
@@ -181,7 +182,7 @@ class InMemoryPaymentRepository(
                     it.deletedAt == null
             }
         return invoices.mapNotNull { invoice ->
-            val allocated = effectiveAllocatedForInvoice(invoice.id, voucherRepository)
+            val allocated = settledForInvoice(invoice.id, voucherRepository)
             if (invoice.total <= allocated) {
                 null
             } else {
@@ -199,7 +200,7 @@ class InMemoryPaymentRepository(
         }.sortedWith(compareBy<OutstandingInvoice> { it.date }.thenBy { it.voucherId })
     }
 
-    private suspend fun effectiveAllocatedForInvoice(
+    private suspend fun settledForInvoice(
         invoiceVoucherId: String,
         voucherRepository: VoucherRepository,
     ): Money {
@@ -212,8 +213,10 @@ class InMemoryPaymentRepository(
                 allocated += allocation.amount
             }
         }
-        return allocated
+        return voucherRepository.observeConversions(invoiceVoucherId).first().filter { it.isPostedReturn() }.fold(allocated) { t, note -> t + note.total }
     }
+
+    private fun Voucher.isPostedReturn() = isReturn() && status == VoucherStatus.POSTED && deletedAt == null
 
     private fun requireVouchers(): VoucherRepository = vouchers
         ?: throw IllegalStateException("No voucher repository is attached")

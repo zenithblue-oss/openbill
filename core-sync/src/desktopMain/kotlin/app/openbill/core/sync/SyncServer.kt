@@ -158,7 +158,7 @@ class SyncServer(
     override suspend fun pull(workspaceId: String, after: Long, limit: Int): PullResponse {
         require(after >= 0 && limit > 0) { "Bad pull range" }
         val w = ws(workspaceId)
-        return w.mutex.withLock { PullResponse(w.epoch, w.epochStart, w.durable, w.log.head(), w.log.page(after, limit)) }
+        return w.mutex.withLock { PullResponse(w.epoch, w.epochStart, w.durable, w.log.head(), w.page(after, limit)) }
     }
 
     override suspend fun snapshot(workspaceId: String): Snapshot {
@@ -220,14 +220,33 @@ class SyncServer(
             }
         }
 
-        /** Validates and applies [ops] as one group and appends them to the log; nothing is kept if anything fails. */
-        suspend fun apply(ops: List<SyncOperation>): List<Pulled> = guarded {
+        /**
+         * Up to [limit] ops. A device applies whole groups only, so a page filled by one group goes on to
+         * the group's end and one op further: that op tells the device the group is complete.
+         */
+        fun page(after: Long, limit: Int): List<Pulled> {
+            var size = limit
+            while (true) {
+                val ops = log.page(after, size)
+                val id = ops.firstOrNull()?.op?.groupId
+                val whole = if (id == null) 0 else ops.takeWhile { it.op.groupId == id }.size
+                if (whole < limit) return ops.take(limit)
+                if (whole < ops.size || ops.size < size) return ops.take(whole + 1)
+                size *= 2
+            }
+        }
+
+        /** Validates and applies [given] as one group and appends them to the log; nothing is kept if anything fails. */
+        suspend fun apply(given: List<SyncOperation>): List<Pulled> = guarded {
             DatabaseTransactionRunner(db).writeWith("sync.server") { c ->
                 val rows = SyncRows(c)
                 val group = SyncRules.Group()
-                for (op in ops) {
-                    SyncRules.before(rows, op, group)
-                    rows.apply(op)
+                // The log keeps each op as applied, so every replica gets the settled row.
+                val ops = given.map { op ->
+                    rows.giveWay(op).also {
+                        SyncRules.before(rows, it, group)
+                        rows.apply(it)
+                    }
                 }
                 SyncRules.after(rows, db, ops, group)
                 SyncRules.refreshDerived(db, ops)
@@ -248,7 +267,8 @@ class SyncServer(
                 val fixes = rejected.distinctBy { it.entity to it.entityId }.mapNotNull { op ->
                     runCatching { rows.shape(op.entity); rows.key(op.entity, op.payload) }.getOrNull()?.let { rows.correction(op, group, 0) }
                 }
-                val first = rejected.first()
+                val first = rejected.firstOrNull { it.entity == "vouchers" } ?: rejected.first()
+                val voucherId = if (first.entity == "vouchers") first.entityId else SyncRows.text(first.payload, "voucherId")
                 val review = first.firmId?.takeIf { rows.read("firms", JsonObject(mapOf("id" to JsonPrimitive(it)))) != null }?.let { firmId ->
                     val now = Clock.System.now().toEpochMilliseconds()
                     val id = Ulid.create(now).toString()
@@ -265,7 +285,7 @@ class SyncServer(
                         payload = JsonObject(
                             mapOf(
                                 "id" to JsonPrimitive(id), "firmId" to JsonPrimitive(firmId), "entityType" to JsonPrimitive(first.entity),
-                                "entityId" to JsonPrimitive(first.entityId), "voucherId" to JsonPrimitive(null as String?),
+                                "entityId" to JsonPrimitive(first.entityId), "voucherId" to JsonPrimitive(voucherId),
                                 "action" to JsonPrimitive("sync.rejected"), "detailsJson" to JsonPrimitive(details),
                                 "actor" to JsonPrimitive(first.userId), "createdAt" to JsonPrimitive(now),
                             ).toSortedMap(),
@@ -360,10 +380,11 @@ class SyncServer(
          * Whether [e] is the op's fault (a rule, a malformed op, a constraint), so the op is
          * rejected for good; anything else (disk, locks) fails the call and the device retries.
          * SQLite: 1 SQL error (unknown column), 19 constraint, 20 type mismatch, 25 range.
+         * The message carries the extended code (787 = foreign key), whose low byte is that primary code.
          */
         fun isRejection(e: Throwable): Boolean = when (e) {
             is SyncRules.Rejected, is SyncRules.AllocationsRejected, is IllegalArgumentException -> true
-            is SQLiteException -> Regex("Error code: (\\d+)").find(e.message.orEmpty())?.groupValues?.get(1)?.toInt() in setOf(1, 19, 20, 25)
+            is SQLiteException -> Regex("Error code: (\\d+)").find(e.message.orEmpty())?.groupValues?.get(1)?.toInt()?.and(0xFF) in setOf(1, 19, 20, 25)
             else -> false
         }
     }

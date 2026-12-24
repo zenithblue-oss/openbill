@@ -271,4 +271,26 @@ class DesignSystemTest {
         assertNull(LineRules.previewTotal(form.copy(rate = "abc"), "29", "29", RoundingMode.HALF_UP))
         assertNull(LineRules.previewTotal(form.copy(description = ""), "29", "29", RoundingMode.HALF_UP))
     }
+
+    @Test
+    fun navigatorNeverStacksARouteOnItselfAndAsksBeforeLeavingAForm() {
+        val nav = Navigator()
+        val ledger = Route.PartyLedger("p1")
+        nav.push(ledger)
+        nav.push(ledger)
+        assertEquals(2, nav.depth)
+        nav.push(Route.BusinessEdit)
+        nav.replace(ledger)
+        assertEquals(2, nav.depth)
+
+        var go: (() -> Unit)? = null
+        val unregister = nav.leaveGuard.register { go = it }
+        nav.open(Route.BusinessEdit)
+        assertEquals(ledger, nav.current, "waits for the form's answer")
+        go!!()
+        assertEquals(Route.BusinessEdit, nav.current)
+        unregister()
+        nav.openTab(Tab.MORE)
+        assertEquals(Route.Home(Tab.MORE), nav.current)
+    }
 }

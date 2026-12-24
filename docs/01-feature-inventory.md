@@ -31,7 +31,7 @@ Priority legend:
 - `P2` - later or optional.
 - `No` - explicitly out of scope.
 
-Status legend (checked against the code on 2026-11-06): `Done` = usable end to end in the
+Status legend (checked against the code on 2026-12-23): `Done` = usable end to end in the
 app; `Partial` = only part of the row ships (for example a data field without UI);
 `Not started` = nothing usable yet; `Not planned` = a `No` row.
 
@@ -44,10 +44,10 @@ are described in [10-server.md](10-server.md) and [11-cli.md](11-cli.md).
 | Feature | Observed behavior | Priority | Status | Notes |
 | --- | --- | --- | --- | --- |
 | Phone or email sign-in | Account creation with OTP and social sign-in options | P1 | Not started | Optional after 1.0; local-only use requires no account |
-| Business creation | Name, type, address, GSTIN, state, financial year | P0 | Done | GSTIN checksum validation locally |
+| Business creation | Name, type, address, GSTIN, state, financial year | P0 | Partial | GSTIN checksum validation locally; no business type field; address and city are required too |
 | GSTIN autofill | Fetch legal name and address from GSTIN | P1 | Not started | Requires a licensed API or manual entry fallback |
 | Multiple firms | Switch between businesses | P0 | Done | Local firm switcher; no artificial limit |
-| Business logo and signature | Upload, crop, and place on documents | P0 | Done | Image picker; PDF-safe storage |
+| Business logo and signature | Upload, crop, and place on documents | P0 | Partial | Image picker; PDF-safe storage; no crop |
 | Language selection | English and Indian languages | P1 | Partial | Groundwork done: Compose resources, a device language setting (System default, English; applied on Android and desktop) and about 20 main screens moved to resources. No translation shipped yet, so the Settings row is hidden; the remaining screens and the Hindi and regional translations are still to do. Printed invoices can use Hindi labels (see Multi-language invoice) |
 | Guided setup | Sample party, item, and invoice | P1 | Done | "Get started" checklist on the dashboard (profile, first item, party, invoice, backup), hideable per business; debug builds can load sample data |
 | Industry type selection | Firm picks an industry (retail, pharmacy, restaurant, jewellery, etc.) to tailor defaults | P2 | Not started | Optional preset bundles of units, tax rates, and fields; never required |
@@ -61,7 +61,7 @@ are described in [10-server.md](10-server.md) and [11-cli.md](11-cli.md).
 
 First-run acceptance criteria:
 
-- A new user can create a firm with only a name and state, then add GST details later.
+- A new user can create a firm with only a name and state, then add GST details later. (Not met yet: address and city are also required.)
 - A user with a GSTIN can validate it offline and see a clear error for a bad checksum.
 - The app works without sign-in, network, contacts access, or location.
 
@@ -69,16 +69,16 @@ First-run acceptance criteria:
 
 | Feature | Observed behavior | Priority | Status | Notes |
 | --- | --- | --- | --- | --- |
-| Sales summary | Today, week, month, and custom range | P0 | Done | Cached aggregates; no blocking query on launch |
+| Sales summary | Today, week, month, and custom range | P0 | Partial | This month only on the dashboard card; no today, week or custom range there (reports take any range) |
 | Quick actions | New invoice, payment, expense, item, party | P0 | Done | Android FAB; desktop toolbar and shortcuts |
 | Recent invoices | Paged list with status chips | P0 | Done | Shared paging layer |
 | Search bar | Debounced search over invoices | P0 | Done | 300 ms debounce observed; see search analysis |
-| Invoice type filters | GST, non-GST, credit note, etc. | P0 | Done | Chips below search |
+| Invoice type filters | GST, non-GST, credit note, etc. | P0 | Partial | Chips filter by status only (all, draft, posted, cancelled); no GST, non-GST or credit note filter; quotations, orders and purchases have their own lists |
 | Outstanding reminders | Receivables and payables summary | P0 | Done | Tap opens filtered ledger |
 | Low-stock card | Items below threshold | P0 | Done | Phase 4 |
-| Business switcher | Change active firm | P0 | Done | Preserve per-firm UI state |
-| Notifications inbox | Transactional and marketing messages | P1 | Done | In-app inbox: low stock, near expiry, overdue customers, backup reminders and failures, recurring results; read state; no marketing |
-| Command palette | Not observed on Android; desktop apps commonly use one | P0 | Done | Ctrl/Cmd+K on desktop, search icon on Android |
+| Business switcher | Change active firm | P0 | Partial | Switching works; per-firm UI state is not preserved (the navigation starts fresh) |
+| Notifications inbox | Transactional and marketing messages | P1 | Done | In-app inbox: low stock, near expiry, overdue customers, backup reminders and failures of manual backups (a failed automatic backup is not reported), recurring results; read state; no marketing |
+| Command palette | Not observed on Android; desktop apps commonly use one | P0 | Partial | Ctrl/Cmd+K on desktop; no way to open it on Android |
 | Home-screen widgets | Sales and quick actions | P2 | Not started | Android only |
 | Deep links | Branch links to invoices and campaigns | P1 | Done | openbill://invoice, party, item and inbox links on Android (validated against the open business); no Branch dependency |
 | Tools and feature-discovery tab | Grid of optional modules and promotional banners | P1 | Done | More > Modules hides POS, quotations/challans/orders and recurring invoices per business; restaurant and payroll modules arrive with those features; no promotional banners |
@@ -95,7 +95,7 @@ First-run acceptance criteria:
 | Credit limit and terms | Optional | P1 | Done | Invoice warns when a sale goes over the limit; posting is blocked only with the "Block sales over credit limit" setting; credit days set the due date and the outstanding report's overdue column; only owners and managers change them |
 | Party ledger | Running balance and documents | P0 | Done | Drill-down to voucher |
 | Statement export | PDF and CSV | P0 | Done | Date-range filters |
-| Party search | Name and phone | P0 | Done | Local index |
+| Party search | Name and phone | P0 | Done | Local search by name, phone and GSTIN (`LIKE` scan; the planned full-text index is not built) |
 | Contact import | Pick a phone contact | P1 | Done | Android system contact picker, one contact at a time, no contacts permission; vCard (.vcf) import on all platforms skips contacts already saved |
 | GSTIN autofill | Legal name and address | P1 | Partial | Offline only: state and PAN read from the GSTIN; legal name and address need a licensed online lookup (not built) |
 | Birthday and appointment reminders | CRM-lite features | P2 | Not started | Local notifications only |
@@ -109,15 +109,15 @@ First-run acceptance criteria:
 | CRM lite | Follow-up notes and simple customer history beyond the ledger | P2 | Not started | Notes, tags, next-contact date |
 | Price history for a party | Shows the last few sale or purchase prices for the item and party while billing | P1 | Done | Sales: the last three posted rates and the party rate shown under the line rate |
 | Notes and attachments | Free text and files | P0 | Done | Files included in backup; expense receipt attachments are post-1.0 |
-| Delete and restore | Recycle bin | P0 | Done | Soft delete with audit event |
+| Delete and restore | Recycle bin | P0 | Partial | Soft delete with audit event; a removed party can be restored only with Undo right after removal, because the recycle bin lists draft documents only |
 
 ## 4. Items and inventory
 
 | Feature | Observed behavior | Priority | Status | Notes |
 | --- | --- | --- | --- | --- |
-| Item master | Name, SKU, category, unit, HSN/SAC, tax rate | P0 | Done | Goods and services |
-| Multiple prices | Sale, purchase, MRP, wholesale | P0 | Done | Party-specific rates in section 3 |
-| Units | Primary and alternate units with conversion | P0 | Done | Decimal quantities |
+| Item master | Name, SKU, category, unit, HSN/SAC, tax rate | P0 | Partial | Goods and services; SKU has no field in the item form (CSV import or CLI only) |
+| Multiple prices | Sale, purchase, MRP, wholesale | P0 | Partial | Sale and purchase prices only; MRP and wholesale exist in the data model without a way to enter them; no price categories; party-specific rates in section 3 |
+| Units | Primary and alternate units with conversion | P0 | Partial | Decimal quantities; alternate unit with conversion; built-in units only, custom units cannot be added |
 | Item images | Upload and show on invoice | P1 | Done | Photo picker or camera (Android); shown in the item list, POS grid and item search, kept in backups; not printed on invoices |
 | Categories | Grouping and filtering | P0 | Done | Tree or flat list |
 | HSN/SAC search | Search by code or description | P0 | Done | Offline dataset |
@@ -126,17 +126,17 @@ First-run acceptance criteria:
 | Batch and expiry | Batch number and expiry per movement | P0 | Done | Phase 4 |
 | Serial / IMEI | Track individual units | P0 | Done | Phase 4 |
 | Stock adjustment | Increase or decrease with reason | P0 | Done | Audit event required |
-| Low-stock alerts | Threshold per item or global | P0 | Done | Local notification and dashboard card |
-| Barcode generation | Per item and per variant | P0 | Done | Code 128 and QR |
+| Low-stock alerts | Threshold per item or global | P0 | Partial | Threshold per item, dashboard card and in-app inbox; no global threshold and no OS notification |
+| Barcode generation | Per item and per variant | P0 | Partial | Code 128 per item; no QR labels and no item variants |
 | Barcode label printing | A4 sheets and thermal labels | P0 | Done | Desktop and Android thermal |
 | Negative stock | Allow or block per firm | P0 | Done | Explicit setting |
-| Stock valuation | Costing method | P0 | Done | Document the method; start with weighted average |
+| Stock valuation | Costing method | P0 | Done | Moving weighted average per item; the average is not rounded before it is used |
 | Item timeline | History of movements | P1 | Done | Read-only audit view, with sale and purchase price changes from the audit trail |
 | Bulk item upload | CSV or Excel | P0 | Done | CSV import is 1.0; Excel upload is post-1.0; dry-run validation required |
 | Bulk edit items | Change tax rate, category, or godown for a selection | P1 | Done | Tax rate, category and sale price for a selection, all or nothing, audit event per item; godown is per movement, not per item |
 | Bulk categorisation | Assign categories to many items at once | P1 | Done | Part of bulk edit |
 | Opening stock on upload | Quantity, godown, and batch columns in the upload file | P1 | Done | opening_qty, opening_cost, godown, batch, expiry columns; one posted "Opening stock" adjustment in the import transaction (apps; the CLI rejects these columns) |
-| Wholesale price | Optional second selling price used for bulk sales | P0 | Done | Covered by multiple prices; explicit toggle |
+| Wholesale price | Optional second selling price used for bulk sales | P0 | Partial | Data field only; no way to enter it and no toggle |
 | Custom item fields | User-defined extra fields (MRP, manufacturing date, part number) shown on documents | P1 | Done | Up to five text fields per business, searchable; optionally printed after the line description |
 | Renamable serial label | Serial field relabelled by the user (model number, part number) | P2 | Not started | Label setting per item |
 | Batch and serial exclusivity | An item uses either batches or serials, not both | P0 | Done | Validation rule; document in the data model |
@@ -163,21 +163,21 @@ Inventory invariants:
 
 | Feature | Observed behavior | Priority | Status | Notes |
 | --- | --- | --- | --- | --- |
-| Sales invoice | GST and non-GST | P0 | Done | Primary workflow |
+| Sales invoice | GST and non-GST | P0 | Partial | Primary workflow; GST invoices are complete; a line cannot be marked exempt, nil-rated or non-GST, and the firm's tax on/off setting is stored but not used |
 | Quotation | Convert to invoice | P0 | Done | Preserve source link |
 | Proforma invoice | Non-posting document | P0 | Done | Clearly labeled |
-| Credit note | Sales return or adjustment | P0 | Done | Link to original invoice |
-| Debit note | Purchase return or adjustment | P0 | Done | Link to original bill |
+| Credit note | Sales return or adjustment | P0 | Done | Link to original invoice; cannot take back more than is left on it, in quantity or amount |
+| Debit note | Purchase return or adjustment | P0 | Done | Link to original bill; same limits as a credit note |
 | Purchase bill | Record supplier invoice and stock inward | P0 | Done | Phase 4 |
 | Purchase return | Reverse stock | P0 | Done | Phase 4 |
 | Payment voucher | Money in and money out | P0 | Done | Phase 5 |
 | Expense voucher | Category, amount, receipt | P0 | Done | Phase 5; receipt attachments after 1.0 |
 | POS billing | Fast counter workflow and barcode scan | P1 | Done | Counter screen (scan or search, Cash sale default, tablet two-pane layout, 58/80 mm receipt); posts through the normal invoice engine |
 | Recurring invoice | Schedule and generate | P1 | Done | Daily/weekly/monthly/yearly; drafts or auto-post; missed periods made on app open, once each; per schedule copies the original or the latest generated invoice (falls back to the original); no OS background job |
-| Invoice numbering | Prefix, suffix, sequence, FY reset | P0 | Done | Per document type |
-| Due date and payment terms | Optional | P0 | Done | Drives aging |
+| Invoice numbering | Prefix, suffix, sequence, FY reset | P0 | Partial | Per document type, with FY reset; only the sales invoice prefix can be changed; no suffix |
+| Due date and payment terms | Optional | P0 | Partial | Set from the customer's credit days on sales invoices; no due date or terms field in the editor and none on purchase bills; ageing counts from the document date |
 | Item-level discount | Percentage or amount | P0 | Done | Tax computed after discount |
-| Invoice-level discount | Percentage or amount | P0 | Done | Allocation across lines |
+| Invoice-level discount | Percentage or amount | P0 | Partial | Tax engine only (allocation across lines); no entry in the editor, POS or CLI |
 | Additional charges | Freight, packing, etc. | P0 | Done | Taxable or non-taxable flag |
 | Round-off | Nearest rupee | P0 | Done | Ledger rounding account |
 | Multi-currency | Exchange rate and currency | P1 | Done | Export and SEZ invoices: foreign rates, GST, ledger and returns in rupees (Rule 34); party default currency prefills new export/SEZ invoices (schema v17); a payment can settle the rupee difference as exchange gain/loss (system income account, cap 10%); no year-end revaluation |
@@ -185,7 +185,7 @@ Inventory invariants:
 | TDS and TCS | Threshold-based | P2 | Not started | After 1.0 |
 | Attachments | Receipt or reference image | P0 | Done | Files included in backup; expense receipt attachments are post-1.0 |
 | Duplicate invoice | Copy lines into a new draft | P0 | Done | New number required |
-| Cancel invoice | Reason and audit trail | P0 | Done | Stock reversed if posted |
+| Cancel invoice | Reason and audit trail | P0 | Done | Stock reversed if posted; a posted return must be cancelled first |
 | Restore invoice | Recycle bin | P0 | Done | Restore with audit |
 | E-invoice | IRN generation via portal or GSP | P1 | Not started | Bring-your-own credentials |
 | E-way bill | Generate and share | P1 | Not started | Bring-your-own credentials |
@@ -197,15 +197,15 @@ Inventory invariants:
 | Bulk e-invoice and e-way generation | Select many invoices and generate in one run | P2 | Not started | Rate-limited queue with per-document results |
 | E-way expiry alerts | Notify before an e-way bill expires | P2 | Not started | Local notification |
 | Transport details | Transporter ID, document number and date, mode, vehicle, distance | P1 | Done | Needed for e-way bill and challan |
-| Export and shipping details | Shipping bill number and date, port, export type, LUT or bond reference | P1 | Done | Exports (WPAY/WOPAY) and SEZ (SEZWP/SEZWOP) in GSTR-1; currency is a printed note only |
+| Export and shipping details | Shipping bill number and date, port, export type, LUT or bond reference | P1 | Done | Exports (WPAY/WOPAY) and SEZ (SEWP/SEWOP) in GSTR-1; currency is a printed note only |
 | E-commerce operator GSTIN | Marketplace GSTIN recorded on the invoice | P1 | Done | Optional header field; the ship-to GSTIN itself is P0 (section 3) |
 | ITC applicable flag | Mark purchase lines eligible or ineligible for input credit | P1 | Done | Blocked ITC goes to cost and GSTR-3B 4(D)(2) |
 | Tax-rate change advisory | After a scheduled rate change, prompt the user to review items still on the old rate | P1 | Done | Driven by the versioned rate schedule; never rewrites posted documents |
 | Price-change prompt | When a line price differs from the item master, offer to update the master | P1 | Done | Explicit confirmation; audit event on change |
 | Filing-period warning | Warn before cancelling or deleting a document inside a period already exported for GSTR-1 | P1 | Done | Cutoff is the GSTR-1 due date (11th of next month); warn, do not block; audit event records the acknowledgement |
-| Discount before or after tax | Per-firm choice on whether invoice discount is applied before tax (and spread across lines) or after | P0 | Done | Explicit setting; documented in the tax engine |
+| Discount before or after tax | Per-firm choice on whether invoice discount is applied before tax (and spread across lines) or after | P0 | Not started | No setting yet; line discounts always apply before tax |
 | Free quantity | Bonus quantity on a line that does not change price | P1 | Done | Stock moves, revenue does not |
-| Item description on line | Free text under each line | P0 | Done | Printed under item name |
+| Item description on line | Free text under each line | P0 | Partial | The line's name can be edited and prints; no separate description under the item name |
 | Additional document fields | Custom header fields (PO number, vehicle number) | P1 | Done | PO, e-way bill number and custom labelled fields per business |
 | Split payment on invoice | Several tenders recorded as separate payments against one invoice | P0 | Done | Creates multiple payment-in entries |
 | Party-level discount on payment | Single discount settled against all outstanding invoices of a party | P1 | Done | Settlement discount on a receipt or payment, posted to Discount allowed / Discount received; app only, no CLI flag |
@@ -227,7 +227,7 @@ Tax engine requirements:
 - Line-level and invoice-level rounding strategies are explicit.
 - CGST/SGST split for intra-state; IGST for inter-state.
 - Inclusive and exclusive tax modes per line or invoice.
-- Cess and additional tax types.
+- Cess and additional tax types. (Cess: engine only; no screen, CSV column or CLI option sets a rate yet.)
 - HSN summary generated from posted lines.
 - Negative lines and credit notes handled without sign errors.
 - A versioned tax-rule dataset so rate changes do not rewrite history.
@@ -242,18 +242,18 @@ Tax engine requirements:
 | Advance payment | Unallocated credit | P0 | Done | Apply later |
 | Payment allocation UI | Choose invoices and amounts | P0 | Done | Prevent overallocation |
 | Party ledger | Running balance | P0 | Done | Drill-down |
-| Receivables aging | 0-30, 31-60, 61-90, 90+ | P0 | Done | Configurable buckets |
+| Receivables aging | 0-30, 31-60, 61-90, 90+ | P0 | Partial | Fixed buckets; configurable buckets not built |
 | Payables aging | Same for suppliers | P0 | Done | Phase 5 |
 | Cash and bank accounts | Multiple accounts | P0 | Done | Opening balances |
 | Bank transfer | Between accounts | P1 | Done | Two-sided entry |
 | UPI QR | Static QR on invoice | P0 | Done | Generate locally; no payment processing |
 | Payment reminders | Share text or PDF | P0 | Done | Deep link to WhatsApp; no API required |
-| Bank statement import | CSV | P0 | Done | Rule-based matching |
-| Bank reconciliation | Match statement lines to vouchers | P0 | Done | Manual confirmation |
+| Bank statement import | CSV | P0 | Not started | Planned with rule-based matching |
+| Bank reconciliation | Match statement lines to vouchers | P0 | Partial | Ledger entries are ticked as cleared by hand; no statement lines to match |
 | Cheque tracking | Post-dated cheques | P2 | Not started | After 1.0 |
 | Bad debt write-off | Adjustment entry | P2 | Not started | Audit trail |
 | Share payment link | Link or QR sent with a reminder | P1 | Done | upi://pay link for the balance due in shared invoices, SMS and email, plus the invoice QR; no gateway |
-| Multiple bank accounts with deactivation | Retire an account but keep history | P0 | Done | Soft state |
+| Multiple bank accounts with deactivation | Retire an account but keep history | P0 | Partial | Multiple accounts work; an account cannot be deactivated |
 | Other ledger accounts | User-defined ledgers such as loans given or taken, capital, and other income or expense | P2 | Not started | Needs the full accounting model; see balance sheet in section 7 |
 | Staff payroll postings | Salary, bonus, advance as expense or loan postings | P2 | Not started | Phase 7 payroll |
 | AI payment-reminder calls | Automated voice reminders | P2 | Not started | Opt-in; bring-your-own telephony or voice provider through a server plugin, user-approved script and schedule, consent and do-not-call list honoured; no vendor-hosted calling |
@@ -263,14 +263,14 @@ Tax engine requirements:
 
 | Report | Priority | Status | Notes |
 | --- | --- | --- | --- |
-| Sales register | P0 | Done | Date, party, status, type filters |
+| Sales register | P0 | Partial | Date filter only; no party, status or type filter |
 | Purchase register | P0 | Done | Phase 4 |
 | Day book | P0 | Done | All vouchers by date |
 | Cash and bank book | P0 | Done | Per account |
 | Party statement | P0 | Done | PDF and CSV |
 | Outstanding receivables | P0 | Done | Aging |
 | Outstanding payables | P0 | Done | Aging |
-| Stock summary | P0 | Done | Per godown, category, item |
+| Stock summary | P0 | Partial | Per item only; no godown or category breakdown (quantity by godown is on the item's stock screen) |
 | Item-wise profit | P0 | Done | Requires cost basis |
 | Expense report | P0 | Done | Category breakdown |
 | GST summary | P0 | Done | Output and input tax |
@@ -302,7 +302,7 @@ Tax engine requirements:
 Report correctness rules:
 
 - Every report reconciles to the ledger for the same date range.
-- Filters are visible in the exported file.
+- Filters are visible in the exported file. (Not met yet: the CSV has no period or filter line.)
 - Exports never silently truncate; large exports stream or page.
 - Negative and cancelled documents are handled explicitly, not hidden.
 
@@ -312,24 +312,24 @@ Report correctness rules:
 | --- | --- | --- | --- | --- |
 | A4 invoice | Standard GST invoice layout | P0 | Done | At least three themes |
 | A5 invoice | Compact layout | P0 | Done | Phase 2 |
-| Thermal 58 mm | Receipt-style output | P0 | Done | Android Bluetooth and desktop USB/CUPS |
-| Thermal 80 mm | Wider receipt | P0 | Done | Same |
+| Thermal 58 mm | Receipt-style output | P0 | Partial | Android Bluetooth and desktop USB/CUPS; direct (ESC/POS) printing is ASCII only, so Hindi names print as "????", and it omits the UPI QR, logo, notes and terms; the PDF receipt through a printer driver has them |
+| Thermal 80 mm | Wider receipt | P0 | Partial | Same as 58 mm |
 | Custom logo | Header placement | P0 | Done | Per firm |
 | Signature image | Authorized signatory | P0 | Done | Per firm |
-| Terms and conditions | Per firm and per document type | P0 | Done | Rich text limited to safe formatting |
+| Terms and conditions | Per firm and per document type | P0 | Partial | One plain text per firm; no terms per document type |
 | QR code | UPI or document link | P0 | Done | Locally generated |
 | Barcode on invoice | Item barcode | P2 | Not started | Optional |
 | Custom theme editor | Colors, fonts, layout | P2 | Not started | Start with built-in themes |
 | Multi-language invoice | Hindi and regional labels | P1 | Done | English or Hindi labels per business on A4/A5 templates, Noto Sans Devanagari embedded; amount in words stays English; thermal receipts English; other regional languages later |
 | Print preview | WYSIWYG before printing | P0 | Done | Shared renderer |
 | Bulk print | Print a selection of invoices in order | P0 | Done | Desktop (W, L): a sequential loop over silent print with progress, cancellation, and per-invoice failures; Android prints one at a time through the system print service |
-| Export notification | OS notification after an export, backup, or download, with a show-in-folder action | P0 | Done | Desktop; Android uses the system download notification |
-| Silent print to default printer | Print without a dialog to the default or a chosen printer | P0 | Done | Desktop (W, L); a setting beside the system dialog, off until the user enables it |
+| Export notification | OS notification after an export, backup, or download, with a show-in-folder action | P0 | Partial | Desktop: OS notification after bulk PDF export and bulk print only, without a show-in-folder action (the folder opens by itself after a save); none after backups or on Android |
+| Silent print to default printer | Print without a dialog to the default or a chosen printer | P0 | Partial | Desktop (W, L); a setting beside the system dialog, off until the user enables it; always the default printer, a chosen printer only for direct thermal printing |
 | A3 paper size | Large-format output | P2 | Not started | Template page-size option |
 | Theme families | Several named layout families with colour variants | P0 | Done | Original designs only; no vendor themes |
 | Theme gallery | Downloadable invoice themes | P2 | Not started | Free community theme packs as files (import from file or a repository); no paid store and no vendor assets |
 | Custom theme creator | User-defined header, columns, footer | P2 | Not started | Same as theme editor |
-| Show bank details, phone, timestamp, alternate unit, discount-on-MRP on document | Per-template toggles | P0 | Done | Template options |
+| Show bank details, phone, timestamp, alternate unit, discount-on-MRP on document | Per-template toggles | P0 | Partial | Bank details cannot be printed yet: the toggle (per firm, all templates) and the print code exist, but the business details have no bank fields, so only the sample invoice shows them; no toggles for phone, timestamp, alternate unit or discount on MRP |
 | Label-printer barcode sheets | Dedicated label printers | P1 | Done | Roll label stock (50x25, 38x25, 50x30, 100x50 mm), one label per PDF page through the printer driver; no raw TSPL/ZPL |
 | PDF password | Protect shared PDF | P2 | Not started | Optional |
 | Share as image | PNG/JPG | P0 | Done | Android share sheet; desktop save |
@@ -359,7 +359,7 @@ Rendering strategy:
 | Auto online backup | P2 | Not started | Replaced by optional encrypted user-owned storage |
 | Portable desktop mode | P0 | Done | Database beside executable on removable media |
 | Cloud backup | P2 | Not started | Optional, encrypted, user-owned storage |
-| Sync between devices | P2 | Not started | Requires conflict design; not in 1.0 |
+| Sync between devices | P2 | Partial | Optional, through the self-hosted server (S0-S1, [10-server.md](10-server.md)): posted documents, masters, settings and pictures; drafts and voucher attachments stay on the device, field-level merge not built |
 
 Backup format requirements:
 
@@ -374,10 +374,10 @@ Backup format requirements:
 | Feature | Observed behavior | Priority | Status | Notes |
 | --- | --- | --- | --- | --- |
 | Multiple users per firm | Invite staff | P1 | Done | Local users on one install (schema v16), each with a name and PIN of 4 to 8 digits (6+ advised; older longer PINs still work); user picker on the lock screen; needs app lock; owner signs in with the app lock PIN and can change it |
-| Roles and permissions | Owner, accountant, operator | P1 | Done | Owner, Manager, Salesperson/cashier, Accountant; checked in the repositories and use cases, menus hidden to match; cashiers bill only at list prices with no discount and cannot change the exchange rate; an owner switch lets managers change business settings (users, backup/restore, erase, app lock stay owner-only) |
-| User activity log | Who changed what | P1 | Done | Audit events carry the user; sign-ins, masters and settings changes logged; filter by user in the app, user column in CSV and `audit list` |
+| Roles and permissions | Owner, accountant, operator | P1 | Done | Owner, Manager, Salesperson/cashier, Accountant; checked in the repositories and use cases (recurring schedules only in the screens and the CLI), menus hidden to match; cashiers bill only at list prices with no discount (a sales return keeps the invoice's own price and discount) and cannot change the exchange rate, and purchase documents are hidden from them in the app; an owner switch lets managers change business settings (users, backup/restore, erase, app lock stay owner-only) |
+| User activity log | Who changed what | P1 | Partial | Audit events carry the user; sign-ins, party, item, voucher and settings changes logged; accounts, godowns, units, categories, recurring schedules and bank clearing are not logged; filter by user in the app, user column in CSV and `audit list` |
 | CA access | Share reports or ledger | P1 | Done | Accountant role: read-only reports, exports and activity log; CSV/Tally/GSTR exports unchanged |
-| Device management | Active devices | P2 | Not started | Tied to optional sync |
+| Device management | Active devices | P2 | Done | List of paired devices with last seen, and remove (Settings > Sync server, `openbill-server device`); needs the sync server |
 | Approval workflow | Draft and approve vouchers | P2 | Not started | After 1.0 |
 | Shared ledger portal | Online view for accountants | P2 | Not started | Not in 1.0 |
 | Staff attendance | Daily attendance, weekly off, shift hours, leaves, self check-in | P2 | Not started | Separate module; local or server |
@@ -388,9 +388,9 @@ Backup format requirements:
 | Staff deactivation | Disable a user while preserving history and balances | P1 | Done | Inactive users cannot sign in; their vouchers and log entries stay |
 | Suspicious-activity alerts | Notify owner of unusual edits or deletions | P2 | Not started | Rule-based on audit log |
 
-Post-1.0 local role model (design draft):
+Post-1.0 role model (design draft):
 
-Roles are not part of 1.0. This draft describes the intended model after 1.0.
+Local roles are built (see the table above). This earlier draft is kept for the server roles.
 
 - Owner: everything, including backup, restore, firm deletion, and user management.
 - Accountant: vouchers, reports, exports; no firm deletion or user management.
@@ -406,7 +406,7 @@ signal.
 | --- | --- | --- | --- |
 | WhatsApp invoice sharing | P0 | Done | Android intent; desktop opens wa.me link |
 | SMS or email sharing | P1 | Done | User's own SMS app or mail client with the amount, due date and payment link; email attaches the PDF (desktop saves it next to a mailto draft) |
-| Payment reminder templates | P0 | Done | Editable, localized |
+| Payment reminder templates | P0 | Partial | Editable; the default text is English only |
 | Online catalogue | P2 | Not started | Static export first |
 | Hosted storefront | P2 | Not started | Self-hosted server module (Phase 9); not core app |
 | UPI and COD on store | P2 | Not started | UPI intent or static QR and COD need no gateway; card gateways only through the user's own provider account |
@@ -426,41 +426,42 @@ signal.
 | Feature | Priority | Status | Notes |
 | --- | --- | --- | --- |
 | Firm profile and settings | P0 | Done | Tax, invoice, stock, and print defaults |
-| Invoice numbering settings | P0 | Done | Preview next number |
+| Invoice numbering settings | P0 | Partial | Prefix with a fixed sample (`INV-0001`); no preview of the real next number |
 | Financial year close | P0 | Done | Reversible until first new-year posting |
-| Tax rate management | P0 | Done | Versioned rates with effective dates |
-| Backup schedule | P0 | Done | Local, user-selected folder |
-| App lock | P1 | Done | Biometric on Android; OS keyring on desktop |
-| Secure storage | P0 | Done | Android Keystore, Windows DPAPI, Linux libsecret |
+| Tax rate management | P0 | Partial | Versioned rates with effective dates are built into the app; no screen to manage them |
+| Backup schedule | P0 | Partial | Automatic daily copy in the app's own storage, newest 7 kept; folder and schedule cannot be chosen |
+| App lock | P1 | Partial | Biometric on Android; PIN on desktop, OS keyring not used |
+| Secure storage | P0 | Not started | Android Keystore, Windows DPAPI and Linux libsecret are planned; today the sync token is plain text in the private file `sync.json` |
 | Audit log | P0 | Done | Append-only; exportable |
 | Crash reporting | No | Not planned | No tracking SDK; the opt-in diagnostics export (P1) is the supported path |
 | Help center | P1 | Done | Offline topics bundled from docs/help.md |
 | Contact support | P1 | Done | GitHub issues link; no chat SDK |
-| Diagnostics export | P1 | Done | Versions, device, schema, device settings and recent errors; no business data; previewed before share or save |
-| Data deletion | P0 | Done | Export first, then delete firm or all data |
+| Diagnostics export | P1 | Partial | Versions, device, schema and device settings; recent errors cover backup and restore only; no business data; previewed before share or save |
+| Data deletion | P0 | Partial | Export first, then delete one firm; no "delete all data" |
 | Legal and licenses | P0 | Done | Apache-2.0, third-party notices |
 | Additional-settings toggles | P0 | Done | Party balance on document and item description; the free-quantity and other-currency toggles arrive with those P1 features |
 | TDS/TCS enable switch | P2 | Not started | Per firm |
 | Reminder and notification preferences | P1 | Done | Per-category switches and backup reminder interval |
 | E-invoice and e-way settings | P1 | Not started | Credentials stored in secure storage |
-| Recycle bin | P0 | Done | Deleted documents previewable and restorable |
+| Recycle bin | P0 | Partial | Deleted drafts can be restored; no preview; removed parties and items are not listed |
 | Desktop access gating | No | Not planned | OpenBill desktop is free |
 
 ## 13. Platform-specific inventory
 
 Windows and Linux share a single-window, keyboard-first shell with native file dialogs and
-portable mode. A single-instance lock (a second launch focuses the existing window) is P0 on
-both, because it protects the single-writer database; see [07-desktop.md](07-desktop.md).
+portable mode. A single-instance lock is P0 on both, because it protects the single-writer
+database. Today a second launch exits and does not focus the existing window. See
+[07-desktop.md](07-desktop.md). The lists below are the target.
 
 ### Server (S)
 
 Optional self-hosted service for sync, shared ledger links, and multi-user access. It is
-never required for 1.0. See [10-server.md](10-server.md).
+never required for 1.0. Milestones S0 and S1 (sync, pairing, server backups) are built. See [10-server.md](10-server.md).
 
 ### CLI (C)
 
 Command-line tool for scripting, imports, exports, and backups against a local database
-or a server. See [11-cli.md](11-cli.md).
+or a server (the server mode, C4, is not built yet). See [11-cli.md](11-cli.md).
 
 ### Android
 
@@ -468,31 +469,31 @@ or a server. See [11-cli.md](11-cli.md).
 - System photo picker and camera capture.
 - Contact picker with one-contact-at-a-time import.
 - Bluetooth thermal printing.
-- Biometric app lock (post-1.0).
+- Biometric app lock.
 - Home-screen widgets (P2).
-- App Links for invoice and payment links.
-- WorkManager for backups and reminders.
+- `openbill://` links; verified App Links (https) are not built yet.
+- WorkManager for the daily backup; reminders have no background job yet.
 - Play Store distribution; F-Droid is a possible later channel.
 
 ### Windows
 
-- MSI installer with per-user and per-machine options.
+- MSI installer, per-user (the per-machine option is not built yet).
 - Native file dialogs and Windows printing.
-- Single-window layout with menu bar, sidebar, and preview pane.
-- Keyboard shortcuts and context menus.
+- Single-window layout with sidebar and preview pane; the menu bar is not built yet.
+- Keyboard shortcuts; context menus are not built yet.
 - CSV and Excel-friendly exports.
 - Portable mode on removable media.
-- Windows DPAPI for secrets.
+- Windows DPAPI for secrets (not built yet).
 - High-DPI and multi-monitor support.
 - Optional Windows Hello app lock (P2).
 
 ### Linux
 
-- DEB package for Debian/Ubuntu and AppImage for other distributions.
+- DEB package for Debian/Ubuntu and a portable tar.gz; the AppImage is not published yet.
 - CUPS printing and PDF export.
 - libsecret for secrets when available; fall back to an encrypted local store with a
-  clear warning.
-- Single-window layout with menu bar, sidebar, and preview pane.
+  clear warning (not built yet).
+- Single-window layout with sidebar and preview pane; the menu bar is not built yet.
 - Keyboard shortcuts and desktop file integration.
 - Portable mode.
 - AppImage smoke test on one non-Ubuntu distribution; best effort, not a release gate.

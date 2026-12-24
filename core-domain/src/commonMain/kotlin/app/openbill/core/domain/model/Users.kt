@@ -18,6 +18,8 @@ enum class Permission(val verb: String) {
     MANAGE_MASTERS("change items, prices or accounts"),
     CANCEL_DELETE("cancel, restore or delete"),
     VIEW_REPORTS("open reports"),
+    /** Purchase bills, debit notes and purchase orders: they show purchase rates. */
+    VIEW_PURCHASES("open purchase documents"),
     EXPORT("export"),
     VIEW_ACTIVITY("view the activity log"),
     SETTINGS("change settings"),
@@ -32,10 +34,10 @@ val Role.permissions: Set<Permission>
         Role.OWNER -> Permission.entries.toSet()
         Role.MANAGER -> setOf(
             Permission.CREATE_VOUCHERS, Permission.EDIT_PARTIES, Permission.MANAGE_MASTERS, Permission.CANCEL_DELETE,
-            Permission.VIEW_REPORTS, Permission.EXPORT, Permission.VIEW_ACTIVITY,
+            Permission.VIEW_REPORTS, Permission.VIEW_PURCHASES, Permission.EXPORT, Permission.VIEW_ACTIVITY,
         )
         Role.CASHIER -> setOf(Permission.CREATE_VOUCHERS, Permission.EDIT_PARTIES)
-        Role.ACCOUNTANT -> setOf(Permission.VIEW_REPORTS, Permission.EXPORT, Permission.VIEW_ACTIVITY)
+        Role.ACCOUNTANT -> setOf(Permission.VIEW_REPORTS, Permission.VIEW_PURCHASES, Permission.EXPORT, Permission.VIEW_ACTIVITY)
     }
 
 /** A person who can sign in. [pinHash] is a salted PBKDF2 hash; the owner's PIN is the app-lock PIN instead. */

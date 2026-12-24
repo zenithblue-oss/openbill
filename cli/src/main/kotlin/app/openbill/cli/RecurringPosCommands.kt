@@ -113,9 +113,12 @@ class RecurringRun(private val cli: CliState) : CliktCommand("run") {
     override fun run() = cli.withData(write = true, Permission.CREATE_VOUCHERS) {
         val f = firm()
         val years = repos.firms.observeFinancialYears(f.id).first()
-        val before = repos.recurring.observeSchedules(f.id).first().associate { it.id to it.generatedCount }
+        val today = asOf?.let(::parseDate) ?: today()
+        val schedules = repos.recurring.observeSchedules(f.id).first()
+        val before = schedules.associate { it.id to it.generatedCount }
+        val due = schedules.filter { it.dueIndexes(today).isNotEmpty() }.map { it.id }
         val made = GenerateRecurring(repos.recurring, repos.vouchers) { id, at -> PostVoucher(repos.vouchers)(id, at) }
-            .invoke(f.id, asOf?.let(::parseDate) ?: today(), now(), cli.env.newId) { d -> years.firstOrNull { d >= it.startDate && d <= it.endDate }?.id }
+            .invoke(f.id, today, now(), cli.env.newId) { d -> years.firstOrNull { d >= it.startDate && d <= it.endDate }?.id }
         val after = repos.recurring.observeSchedules(f.id).first()
         if (cli.json) {
             cli.printJson(jsonOf("made" to made, "schedules" to after.map { jsonOf("id" to it.id, "name" to it.name, "made" to (it.generatedCount - (before[it.id] ?: 0)), "nextDate" to it.nextDate, "error" to it.lastError) }))
@@ -123,6 +126,9 @@ class RecurringRun(private val cli: CliState) : CliktCommand("run") {
             if (cli.quiet) cli.out.println(made) else cli.out.println("Made $made invoice(s)")
             after.filter { it.lastError != null }.forEach { cli.env.err.println("warning: ${it.name}: ${it.lastError}") }
         }
+        // Only schedules this run worked on; a paused one may still carry an old error.
+        val failed = after.count { it.id in due && it.lastError != null }
+        if (failed > 0) fail(Exit.VALIDATION, "$failed schedule(s) failed")
     }
 }
 

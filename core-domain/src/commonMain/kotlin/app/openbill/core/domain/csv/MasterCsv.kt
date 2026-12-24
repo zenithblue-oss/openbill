@@ -9,6 +9,7 @@ import app.openbill.core.domain.model.Voucher
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rate
+import app.openbill.core.tax.Gstin
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
@@ -33,7 +34,8 @@ object Csv {
                     if (i + 1 < t.length && t[i + 1] == '"') { cell.append('"'); i++ } else quoted = false
                 } else cell.append(c)
             } else when (c) {
-                '"' -> quoted = true
+                // Only a quote that opens the cell quotes it: Pipe 2" is plain text.
+                '"' -> if (cell.isBlank()) quoted = true else cell.append(c)
                 ',' -> { row.add(cell.toString()); cell.clear() }
                 '\r' -> {}
                 '\n' -> { row.add(cell.toString()); cell.clear(); rows.add(row); row = ArrayList() }
@@ -117,7 +119,7 @@ object MasterCsv {
     private val GSTIN = Regex("^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]Z[0-9A-Z]$")
 
     fun validateParty(p: Party) {
-        require(p.gstin == null || GSTIN.matches(p.gstin!!)) { "Invalid GSTIN '${p.gstin}'" }
+        require(p.gstin == null || (GSTIN.matches(p.gstin!!) && Gstin.isValid(p.gstin!!))) { "Invalid GSTIN '${p.gstin}'" }
         require(p.stateCode == null || Regex("^[0-9]{2}$").matches(p.stateCode!!)) { "State code must be two digits" }
     }
 
@@ -221,12 +223,13 @@ object MasterCsv {
             val service = col("is_service")?.lowercase() in setOf("true", "yes", "1")
             val gst = col("gst_rate") ?: "0"
             val qty = col("opening_qty")?.let { q ->
-                runCatching { Quantity.parse(q) }.getOrNull()?.takeIf { it > Quantity.of(0) } ?: throw IllegalArgumentException("opening_qty must be a number above zero")
+                runCatching { Quantity.parse(q) }.getOrNull()?.takeIf { it >= Quantity.of(0) } ?: throw IllegalArgumentException("opening_qty must be zero or a number above it")
             }
+            val opens = qty != null && qty > Quantity.of(0)
             val batch = col("batch")
             val expiry = col("expiry")?.let { e -> runCatching { LocalDate.parse(e) }.getOrElse { throw IllegalArgumentException("expiry must be a date like 2027-03-31") } }
             if (qty == null) require(OPENING_COLUMNS.none { col(it) != null }) { "Opening columns need opening_qty" }
-            else require(!service) { "A service has no opening stock" }
+            require(!opens || !service) { "A service has no opening stock" }
             require(expiry == null || batch != null) { "expiry needs a batch" }
             require(batch == null || batch.length <= 40) { "batch is at most 40 characters" }
             val godown = col("godown")?.let { g -> godowns.firstOrNull { it.deletedAt == null && it.name.equals(g, true) } ?: throw IllegalArgumentException("No godown '$g'") }
@@ -239,14 +242,20 @@ object MasterCsv {
                 taxRate = runCatching { parseRate(gst) }.getOrElse { throw IllegalArgumentException("Invalid GST rate '$gst'") },
                 salePrice = parseMoney(col("sale_price") ?: "0"), purchasePrice = purchase,
                 createdAt = now, updatedAt = now,
-            ).also { item -> if (qty != null) openings[item.id] = OpeningStock(qty, cost, godown?.id, batch, expiry) }
+            ).also { item -> if (qty != null && opens) openings[item.id] = OpeningStock(qty, cost, godown?.id, batch, expiry) }
         }
         return CsvImport(result.valid, result.errors, openings.filterKeys { id -> result.valid.any { it.id == id } })
     }
 
     /** CSV text (CRLF, header first) that [parties] and [items] read back; invoices for accountants. */
     fun partiesCsv(parties: List<Party>): String = table(
-        listOf(PARTY_COLUMNS) + parties.sortedBy { it.name.lowercase() }.map { listOf(it.name, it.type.name.lowercase(), it.phone, it.email, it.gstin, it.stateCode) },
+        listOf(PARTY_COLUMNS + PARTY_OPENING_COLUMNS) + parties.sortedBy { it.name.lowercase() }.map {
+            val opens = it.openingBalance != Money.ZERO
+            listOf(
+                it.name, it.type.name.lowercase(), it.phone, it.email, it.gstin, it.stateCode, it.openingBalance.format().takeIf { opens },
+                (if (it.openingBalanceType == app.openbill.core.domain.model.OpeningBalanceType.CREDIT) "cr" else "dr").takeIf { opens }, it.creditDays?.toString(),
+            )
+        },
     )
 
     fun itemsCsv(items: List<Item>, unitSymbol: (String) -> String?): String = table(

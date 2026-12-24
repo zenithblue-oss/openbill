@@ -3,6 +3,7 @@ package app.openbill.core.domain.report
 import app.openbill.core.domain.model.Account
 import app.openbill.core.domain.model.AccountCode
 import app.openbill.core.domain.model.AccountType
+import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.PartyType
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherType
@@ -72,7 +73,7 @@ object TallyXml {
             append("      <VOUCHERTYPENAME>").append(type).append("</VOUCHERTYPENAME>\n")
             append("      <VOUCHERNUMBER>").append(esc(v.number.orEmpty())).append("</VOUCHERNUMBER>\n")
             v.referenceNumber?.takeIf { it.isNotBlank() }?.let { append("      <REFERENCE>").append(esc(it)).append("</REFERENCE>\n") }
-            v.partyId?.let { data.partyById[it] }?.let { append("      <PARTYLEDGERNAME>").append(esc(it.name)).append("</PARTYLEDGERNAME>\n") }
+            v.partyId?.let { data.tallyPartyNames[it] }?.let { append("      <PARTYLEDGERNAME>").append(esc(it)).append("</PARTYLEDGERNAME>\n") }
             v.notes?.takeIf { it.isNotBlank() }?.let { append("      <NARRATION>").append(esc(it)).append("</NARRATION>\n") }
             lines.forEach { l ->
                 val debit = l.amount > Money.ZERO
@@ -104,12 +105,13 @@ object TallyXml {
                 else -> out += Line(ledgerFor(account, v, data), amount)
             }
         }
-        val partyName = v.partyId?.let { data.partyById[it]?.name }
+        val partyName = v.partyId?.let { data.tallyPartyNames[it] }
         return out.sortedWith(compareBy({ it.ledger.name != partyName }, { it.amount < Money.ZERO }))
     }
 
     private fun gstLines(v: Voucher, data: ReportData, output: Boolean, amount: Money): List<Line> {
-        val heads = TaxAmounts.sum(v.taxRows(data.firm.stateCode, data.rounding).map { it.amounts })
+        // The journal books blocked credit to the purchase cost, so Input GST holds the eligible rows only.
+        val heads = TaxAmounts.sum(v.taxRows(data.firm.stateCode, data.rounding).filter { output || it.itcEligible }.map { it.amounts })
         val prefix = if (output) "Output" else "Input"
         val sign = if (amount > Money.ZERO) 1 else -1
         val magnitude = if (amount > Money.ZERO) amount else -amount
@@ -120,12 +122,22 @@ object TallyXml {
         ).filter { it.first.second != Money.ZERO }.map { (p, head) -> Line(Ledger("$prefix ${p.first}", DUTIES, dutyHead = head), p.second * sign) }
     }
 
+    /**
+     * Ledger name by party id. Tally matches ledgers by name, ignoring case, so of parties sharing
+     * a name the oldest keeps it and the others add the end of their id, the same in every export.
+     */
+    internal fun partyNames(parties: List<Party>): Map<String, String> {
+        val used = HashSet<String>()
+        return parties.sortedWith(compareBy({ it.createdAt }, { it.id }))
+            .associate { p -> p.id to if (used.add(p.name.trim().lowercase())) p.name else "${p.name} (${p.id.takeLast(6)})" }
+    }
+
     private fun ledgerFor(a: Account, v: Voucher, data: ReportData): Ledger {
         if (a.code == AccountCode.AR || a.code == AccountCode.AP) {
             val party = v.partyId?.let { data.partyById[it] }
             if (party != null) {
                 val parent = if (party.type == PartyType.SUPPLIER || (party.type == PartyType.BOTH && a.code == AccountCode.AP)) SUNDRY_CREDITORS else SUNDRY_DEBTORS
-                return Ledger(party.name, parent, party.gstin?.takeIf { it.isNotBlank() })
+                return Ledger(data.tallyPartyNames.getValue(party.id), parent, party.gstin?.takeIf { it.isNotBlank() })
             }
             return Ledger(a.name, if (a.code == AccountCode.AR) SUNDRY_DEBTORS else SUNDRY_CREDITORS)
         }

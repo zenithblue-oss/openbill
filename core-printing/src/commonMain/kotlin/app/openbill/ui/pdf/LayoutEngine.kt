@@ -122,6 +122,9 @@ data class TableLook(
     val maxFlexLines: Int = 4,
 )
 
+/** A cut amount reads as a wrong one, so figures in a table shrink further than other text. */
+private const val MIN_FIGURE_SCALE = 0.3f
+
 /** Measures and draws a table with content-sized numeric columns and wrapping flex columns. */
 class Table<T>(
     private val measure: Pen,
@@ -133,6 +136,10 @@ class Table<T>(
     /** Printed form of a column title (the label language); [Column.title] stays the English key. */
     private val label: (String) -> String = { it },
 ) {
+    /** The figures do not fit at full size and shrink. */
+    var squeezed = false
+        private set
+
     init {
         val fixed = columns.filterNot { it.flex }
         fixed.forEachIndexed { _, c ->
@@ -150,6 +157,7 @@ class Table<T>(
             var remaining = width - fixedTotal
             if (remaining < minFlex) {
                 // Squeeze numeric columns proportionally; their text shrinks to fit.
+                squeezed = true
                 val factor = (width - minFlex) / fixedTotal
                 fixed.forEach { it.width *= factor }
                 remaining = minFlex
@@ -176,7 +184,7 @@ class Table<T>(
             val blockH = lines.size * look.head.lineHeight
             var t = top + (h - blockH) / 2f
             lines.forEach { line ->
-                pen.text(line, anchor(c, cx), t + look.head.ascent, look.head, c.align, c.width - 2 * look.padH, shrink = true)
+                pen.text(line, anchor(c, cx), t + look.head.ascent, look.head, c.align, c.width - 2 * look.padH, shrink = true, minScale = MIN_FIGURE_SCALE)
                 t += look.head.lineHeight
             }
             cx += c.width
@@ -232,7 +240,7 @@ class Table<T>(
                 val style = if (bold || c.bold) look.body.bold() else look.body
                 var t = top + look.padV
                 cells[i].forEach { line ->
-                    pen.text(line, anchor(c, cx), t + look.body.ascent, style, c.align, c.width - 2 * look.padH, shrink = !c.flex)
+                    pen.text(line, anchor(c, cx), t + look.body.ascent, style, c.align, c.width - 2 * look.padH, shrink = !c.flex, minScale = MIN_FIGURE_SCALE)
                     t += lh
                 }
                 cx += c.width

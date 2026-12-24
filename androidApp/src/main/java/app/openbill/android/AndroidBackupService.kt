@@ -7,11 +7,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.openbill.core.backup.BackupCrypto
+import app.openbill.core.backup.BackupException
 import app.openbill.core.backup.DataLocation
 import app.openbill.core.backup.OpenBillBackup
+import app.openbill.core.backup.isDamagedBackup
 import app.openbill.core.database.OPENBILL_DATABASE_VERSION
 import app.openbill.ui.more.BackupService
 import app.openbill.ui.more.BackupSummary
+import app.openbill.ui.more.DamagedBackupException
+import app.openbill.ui.more.KEY_RESTORE_ERROR
+import app.openbill.ui.more.restoreFailedText
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +66,12 @@ class AndroidBackupService(
         return "Saved $fileName"
     }
 
+    private fun verify(file: File, password: String?, onProgress: OnProgress) = try {
+        OpenBillBackup.verify(file, OPENBILL_DATABASE_VERSION, password?.toCharArray(), { stage, done, total -> onProgress(Progress(stage, done, total)) })
+    } catch (e: Exception) {
+        throw if (isDamagedBackup(e)) DamagedBackupException(e) else e
+    }
+
     override suspend fun pickBackup(askPassword: suspend () -> String?, onProgress: OnProgress): BackupSummary? {
         val uri = openDocument() ?: return null
         val file = withContext(Dispatchers.IO) {
@@ -72,7 +83,7 @@ class AndroidBackupService(
         }
         val password = if (BackupCrypto.isEncrypted(file)) askPassword() ?: run { file.delete(); return null } else null
         return withContext(Dispatchers.IO) {
-            val m = runCatching { OpenBillBackup.verify(file, OPENBILL_DATABASE_VERSION, password?.toCharArray(), { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
+            val m = runCatching { verify(file, password, onProgress) }
                 .getOrElse { file.delete(); throw it }
             BackupSummary(file, m.firms.map { it.name }, m.createdAt, m.appVersion, m.recordCounts, password)
         }
@@ -80,11 +91,17 @@ class AndroidBackupService(
 
     override suspend fun restore(summary: BackupSummary, onProgress: OnProgress) {
         val file = summary.handle as File
-        withContext(Dispatchers.IO) { OpenBillBackup.verify(file, OPENBILL_DATABASE_VERSION, summary.password?.toCharArray(), { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
+        withContext(Dispatchers.IO) { verify(file, summary.password, onProgress) }
         closeDatabase()
         withContext(Dispatchers.IO) {
             // On failure the swap is rolled back; either way the process restarts on a fresh database handle.
             runCatching { OpenBillBackup.restore(file, androidDataLocation(context, databaseName), OPENBILL_DATABASE_VERSION, password = summary.password?.toCharArray(), onProgress = { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
+                .onFailure { e ->
+                    val store = (context.applicationContext as OpenBillApplication).platformServices.settingsStore
+                    val text = restoreFailedText(store, (e as? BackupException)?.userMessage, e.message ?: e.toString())
+                    // The settings store's file; commit, not apply, because the process ends below (it also writes out the diagnostics entry).
+                    context.getSharedPreferences("openbill_ui", Context.MODE_PRIVATE).edit().putString(KEY_RESTORE_ERROR, text).commit()
+                }
             file.delete()
         }
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)

@@ -177,13 +177,13 @@ class OrderConvert(private val cli: CliState) : CliktCommand("convert") {
             val line = lines.firstOrNull { it.sourceLineId == src.id } ?: fail(Exit.CONFLICT, "Line $n has nothing pending")
             if (want > line.quantity) fail(Exit.VALIDATION, "Line $n has only ${line.quantity.format()} pending")
             if (want < Quantity.of(0)) fail(Exit.VALIDATION, "Quantity cannot be negative")
-            // A part of the line takes its share of the discount; free units go only with the whole line (as in the app).
+            // A part of the line takes its share of the discount; its free units stay open for the conversion that bills the rest.
             lines = lines.mapNotNull { l ->
                 if (l !== line) l else if (want.scaledUnits == 0L) null else if (want == l.quantity) l else l.copy(
                     quantity = want,
                     discount = Money.of(Rounding.multiplyDivide(src.discount.paise, want.scaledUnits, src.quantity.scaledUnits, RoundingMode.HALF_UP)),
                     foreignDiscount = src.foreignDiscount?.let { d -> Money.of(Rounding.multiplyDivide(d.paise, want.scaledUnits, src.quantity.scaledUnits, RoundingMode.HALF_UP)) },
-                    freeQuantity = if (want == src.quantity) src.freeQuantity else Quantity.of(0),
+                    freeQuantity = Quantity.of(0),
                 )
             }
         }

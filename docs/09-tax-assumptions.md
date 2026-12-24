@@ -5,6 +5,11 @@ assumptions behind it, and what it deliberately does not do, for accountants, re
 and maintainers.
 
 This is not tax advice, a legal opinion, or an official determination of liability.
+The engine supports more than the app offers. Not reachable yet from the app, the POS or the
+CLI: an invoice-level discount, a cess rate, exempt, nil-rated and non-GST lines (only
+non-taxable charges), and the choice of charge policy (section 7.1). An invoice discount after
+tax does not exist.
+
 Examples use illustrative rates. A valid GSTIN checksum does not prove that a registration
 exists or is active.
 
@@ -153,7 +158,8 @@ practitioner commentary, is that freight cost really depends on weight or volume
 value, so a department could contest the value basis; the highest-rate alternative is
 the conservative way to avoid that dispute.
 
-**Choosing a policy** (`InvoiceTaxInput.principalRatePolicy`, a firm-level setting; only lines
+**Choosing a policy** (`InvoiceTaxInput.principalRatePolicy`, planned as a firm-level setting; the
+setting is not built yet, so the default always applies; only lines
 with a positive taxable value after line and invoice discounts are candidates):
 
 - `PROPORTIONAL` (default): candidate lines are grouped by (treatment, GST rate, cess rate).
@@ -377,8 +383,9 @@ are not recorded here.
 - **Composition scheme.** Regular dealers only. A composition dealer would need a bill of
   supply with no tax shown and different returns; neither is supported, and a composition
   dealer must not use the 1.0 tax engine as is.
-- **Returns and filing.** GSTR-1 export is a data export for the supported document types;
-  GSTR-3B and GSTR-2 working reports, ITC reconciliation, and portal filing are not in 1.0.
+- **Returns and filing.** GSTR-1 export is a data export for the supported document types.
+  GSTR-3B and GSTR-2 working reports came after 1.0; ITC reconciliation and portal filing are
+  not built.
 - **Other registrations.** Unregistered-person rules, job work, input service distributors,
   and non-resident taxpayers are not modeled.
 
@@ -462,19 +469,30 @@ with `inum`, `idt` (dd-mm-yyyy), `val`, `pos`, `rchrg`, `inv_typ`, `itms[].num/i
   (no CDNUR).
 - Item `num` is the 1-based position within the invoice. Money values are numbers with two
   decimals; rates are plain percent numbers.
-- Only TAXABLE and ZERO_RATED rows go to B2B/B2CL/B2CS/CDNR. An invoice with only nil,
-  exempt or non-GST rows is left out and reported as a warning; table 8 (nil/exempt) is not
-  exported in 1.0.
+- Only TAXABLE and ZERO_RATED rows go to B2B/B2CL/B2CS/CDNR. Nil-rated, exempt and non-GST rows
+  go to table 8 (`nil.inv[]` with `sply_ty` INTRB2B, INTRAB2B, INTRB2C or INTRAB2C, `nil_amt`,
+  `expt_amt`, `ngsup_amt`), credit notes negative. An invoice with both kinds is in both places,
+  each with its own rows; `val` stays the whole invoice value.
+- The app stores a 0 % line as TAXABLE. The reports count it as nil rated when it is on a domestic
+  sale or credit note without reverse charge (`Voucher.taxRows`), also for older documents. Exports,
+  SEZ and reverse charge stay where they are. Exempt supplies cannot be told apart from nil-rated
+  ones, so they are in `nil_amt` too; GSTR-3B 3.1(c) takes both. Not confirmed: whether the portal
+  accepts a negative table 8 amount.
+- The field names of the `nil` section come from an unofficial source and were not tried in the
+  official offline tool. Table 8 has no field for an e-commerce operator, so a 0 % sale through
+  one loses its operator there.
 - HSN (table 12) includes taxable, zero, nil and exempt rows, credit notes negative, grouped
   by HSN, UQC and rate. From return period April 2025 it is written as `hsn.hsn_b2b` and
   `hsn.hsn_b2c` (registered vs unregistered recipient); earlier periods use `hsn.data`. UQC
   is mapped from the unit symbol (pcs/nos to NOS, kg to KGS, ...; unknown to OTH); services
-  use `NA` with quantity 0. Rows without an HSN are exported blank and flagged; the portal
-  rejects them.
+  use `NA` with quantity 0. A charge without its own code is reported under the HSN and UQC of
+  the voucher's principal line (largest taxable value, non-GST lines left out), at the charge's own rate and with no
+  quantity. Lines without an HSN are exported blank and flagged; the portal rejects them.
 - Document summary (table 13): nature 1 (invoices) and 5 (credit notes), one range per
-  nature from the lowest to the highest number, with cancelled counts.
-- Schema 12: `rchrg` is `Y` on reverse-charge documents (b2b, cdnr). SEZ supplies go to b2b
-  with `inv_typ` `SEZWP`/`SEZWOP`. Exports go to `exp` (`WPAY`/`WOPAY`, with shipping bill
+  nature and number prefix (the text before the trailing digits), from the lowest to the
+  highest number in numeric order, with cancelled counts.
+- Schema 12: `rchrg` is `Y` on reverse-charge documents (b2b, cdnr). SEZ supplies go to b2b,
+  and their credit notes to cdnr, with `inv_typ` `SEWP`/`SEWOP`. Exports go to `exp` (`WPAY`/`WOPAY`, with shipping bill
   number, date and port when recorded) and to summary row 6A. The e-commerce operator GSTIN
   is sent as `etin` on b2b and b2cl, and b2cs rows split by operator with `typ` `E`. A credit
   note against an export is skipped with a note because it belongs in CDNUR.
@@ -482,12 +500,14 @@ with `inum`, `idt` (dd-mm-yyyy), `val`, `pos`, `rchrg`, `inv_typ`, `itms[].num/i
   sections 14/15, `gt`/`cur_gt`, and the offline tool's `hash`.
 
 **GSTR-3B summary.** 3.1(a) taxable outward (no exports, no reverse charge), 3.1(b) zero
-rated plus export/SEZ, 3.1(c) nil/exempt plus reverse-charge outward (taxable value only),
+rated plus export/SEZ, 3.1(c) nil/exempt (with domestic 0 % lines) plus reverse-charge outward (taxable value only),
 3.1(d) inward supplies on reverse charge, 3.1(e) non-GST. ITC: 4(A)(3) reverse charge,
 4(A)(5) all other ITC from purchases, debit notes (negative) and expense input GST, 4(C) net,
 and 4(D)(2) ineligible ITC (shown, not claimed). Tax payable is 3.1(a) + 3.1(b) + 3.1(d)
 output minus 4(C) per head, without cross-head set-off. RCM tax must be paid in cash. Working
-only.
+only. Open point: the FAQ on the GST portal lists GSTR-1 table 4B (outward supplies under reverse
+charge) under 3.1(a), not 3.1(c). Decide with an accountant; see "GST reports" in
+[15-parity-remaining.md](15-parity-remaining.md).
 
 **Tally XML.** One `ENVELOPE` / `IMPORTDATA` with `REPORTNAME` "Vouchers": ledger masters
 (`LEDGER ACTION="Create"`, `PARENT`, `PARTYGSTIN`, GST `TAXTYPE`/`GSTDUTYHEAD`) then
@@ -500,6 +520,8 @@ Debtors, or Sundry Creditors for suppliers); Output/Input GST is split into "Out
 Purchase, Round Off (Indirect Expenses), Cash (Tally's predefined ledger, not re-created),
 bank accounts (Bank Accounts), expense categories (Indirect Expenses). Voucher types:
 Sales, Purchase, Credit Note, Debit Note, Receipt, Payment (payments and expenses), Contra.
+Of parties sharing a name (ignoring case) the oldest keeps it; the others get the last six
+characters of their id added, so each has its own ledger.
 Accounting-voucher view only: no stock items, bill-wise allocations or GST rate details on
 the voucher; Tally recomputes nothing.
 
@@ -524,7 +546,7 @@ because the ledger is continuous. Lock and close changes are written to the audi
   filing-oriented output, and is per-line rupee rounding ever expected?
 - **Additional charges.** Charges follow the supply they are billed with; on a mixed-rate
   invoice they are apportioned by taxable value by default (`PROPORTIONAL`), with
-  `HIGHEST_RATE` and `LARGEST_VALUE` as firm settings (section 7.1). No CBIC circular settles
+  `HIGHEST_RATE` and `LARGEST_VALUE` in the engine only (firm settings not built yet, section 7.1). No CBIC circular settles
   the method. Remaining for review: which policy a given business should use, whether a
   weight/volume basis is ever needed, and whether HSN summaries should report composite-supply
   charges under the goods' HSN rather than the charge's SAC.

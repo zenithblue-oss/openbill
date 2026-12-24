@@ -206,15 +206,20 @@ class SyncClient(
         corrections.forEach { dao.retain(it.opId, it.seq, it.toJson()) }
     }
 
-    /** Batches of about [pageSize] ops that never split a group. */
+    /** Batches of at most [pageSize] ops (the server's limit) that never split a group; a larger group goes alone. */
     private fun wholeGroups(ops: List<SyncOperation>): List<List<SyncOperation>> = buildList {
         var batch = ArrayList<SyncOperation>()
-        for (op in ops) {
-            if (batch.size >= pageSize && (op.groupId == null || op.groupId != batch.last().groupId)) {
+        var start = 0
+        while (start < ops.size) {
+            val group = ops[start].groupId
+            var end = start + 1
+            while (group != null && end < ops.size && ops[end].groupId == group) end++
+            if (batch.isNotEmpty() && batch.size + end - start > pageSize) {
                 add(batch)
                 batch = ArrayList()
             }
-            batch += op
+            batch.addAll(ops.subList(start, end))
+            start = end
         }
         if (batch.isNotEmpty()) add(batch)
     }
@@ -233,6 +238,7 @@ class SyncClient(
             if (own) dao.remove(listOf(op.opId))
             if (dao.hasPending(op.entity, op.entityId)) continue
             val local = op.incoming()
+            rows.makeRoom(local)
             rows.apply(local)
             applied += local
         }

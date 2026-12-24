@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class OpenBillBackupTest {
@@ -51,6 +52,68 @@ class OpenBillBackupTest {
         assertEquals(null, OpenBillBackup.autoBackup(a, dir, "1.0", everyDays = 1, keep = 2, now = t0.plusSeconds(3600)))
         (1L..3L).forEach { d -> OpenBillBackup.autoBackup(a, dir, "1.0", everyDays = 1, keep = 2, now = t0.plusSeconds(d * 86_400)) }
         assertEquals(listOf("auto-20260103-000000.openbill.zip", "auto-20260104-000000.openbill.zip"), dir.list()!!.sorted())
+
+        // Backups made while the clock was wrong neither hold back the daily one nor push it out.
+        val t5 = t0.plusSeconds(5 * 86_400)
+        listOf("auto-20300101-000000.openbill.zip", "auto-20300102-000000.openbill.zip").forEach { name ->
+            File(dir, name).apply { writeText("x") }.setLastModified(t5.plusSeconds(100 * 86_400).toEpochMilli())
+        }
+        assertTrue(OpenBillBackup.autoBackup(a, dir, "1.0", everyDays = 1, keep = 2, now = t5)!!.isFile)
+    }
+
+    @Test
+    fun suggestedFileNameIsInLocalTime() {
+        val zone = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+            assertEquals("backup-openbill-20261224-001038.openbill.zip", OpenBillBackup.defaultFileName("openbill", java.time.Instant.parse("2026-12-23T18:40:38Z")))
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
+    }
+
+    private fun safetyNames(dir: File) = dir.list()!!.filter { it.startsWith("restore-safety") }.sorted()
+
+    /** The first restore may have been the wrong backup, so the copy from before it stays too. */
+    @Test
+    fun everyRestoreKeepsItsSafetyCopyAndTheLatestSortsLast() {
+        val zip = File(root, "out/a.openbill.zip")
+        OpenBillBackup.create(location(File(root, "a"), "Alpha"), zip, "1.0")
+        val b = location(File(root, "b"), "Beta")
+        val t = java.time.Instant.parse("2026-01-02T00:00:00Z")
+        // The clock is set back a day after the first restore; the last two fall in the same second.
+        val copies = listOf(t, t.minusSeconds(86_400), t.minusSeconds(86_400)).map { now ->
+            OpenBillBackup.restore(zip, b, 5, now = now).also { OpenBillBackup.autoBackup(b, File(root, "auto"), "1.0") }
+        }
+        assertEquals(copies.map { it.name }, safetyNames(File(root, "b")))
+        assertEquals("Beta", firmName(File(copies.first(), "openbill.db")))
+        assertEquals("logo-Beta", File(copies.first(), "attachments/logos/f1.png").readText())
+    }
+
+    @Test
+    fun snapshotOfAMissingDatabaseFailsAndCreatesNoFile() {
+        assertFailsWith<Exception> { OpenBillBackup.snapshot(File(root, "openbill.db"), File(root, "copy.db")) }
+        assertEquals(emptyList(), root.list()!!.toList())
+    }
+
+    @Test
+    fun failedRestoreKeepsTheEarlierSafetyCopyAndLeavesNoEmptyOne() {
+        val zip = File(root, "out/a.openbill.zip")
+        OpenBillBackup.create(location(File(root, "a"), "Alpha"), zip, "1.0")
+        val dir = File(root, "b")
+        val b = location(dir, "Beta")
+        val earlier = OpenBillBackup.restore(zip, b, 5)
+
+        // A file stands where the attachments' parent directory should be, so the swap fails halfway.
+        File(dir, "blocker").writeText("")
+        val broken = b.copy(attachmentDirs = b.attachmentDirs + ("attachments" to File(dir, "blocker/attachments")))
+        val e = assertFailsWith<BackupException> { OpenBillBackup.restore(zip, broken, 5) }
+        assertTrue(dir.path in e.message.orEmpty(), "the detail is for the diagnostics")
+        assertEquals(null, e.userMessage)
+        assertEquals(listOf(earlier.name), safetyNames(dir))
+        assertEquals("Beta", firmName(File(earlier, "openbill.db")))
+        assertEquals("Alpha", firmName(b.databaseFile))
+        assertEquals("logo-Alpha", File(dir, "logos/f1.png").readText())
     }
 
     @Test
@@ -158,6 +221,33 @@ class OpenBillBackupTest {
         assertTrue(File(root, "b").listFiles()!!.none { it.name.startsWith(".restore-") })
     }
 
+    /** The process dies inside commit once the old data is in the safety directory and before the new database arrives. */
+    @Test
+    fun startAfterAnInterruptedRestorePutsTheOldDataBack() {
+        val b = location(File(root, "b"), "Beta")
+        val dir = File(root, "b")
+        val safety = File(dir, "restore-safety-20260101-000000").apply { File(this, "attachments").mkdirs() }
+        File(safety, INCOMPLETE).createNewFile()
+        assertTrue(b.databaseFile.renameTo(File(safety, "openbill.db")))
+        assertTrue(File(dir, "logos").renameTo(File(safety, "attachments/logos")))
+        File(dir, "logos").mkdirs()
+        File(dir, "logos/f1.png").writeText("logo-from-archive")
+
+        assertEquals(null, OpenBillBackup.backupBeforeMigration(b, File(root, "backups"), 5, "1.0"))
+        assertEquals("Beta", firmName(b.databaseFile))
+        assertEquals("logo-Beta", File(dir, "logos/f1.png").readText())
+        assertEquals("bill-Beta", File(dir, "attachments/v1/bill.pdf").readText())
+        assertTrue(!safety.exists(), "the emptied directory is gone")
+
+        // A finished restore's safety copy is never brought back, even when the database is gone.
+        val zip = File(root, "out/a.openbill.zip")
+        OpenBillBackup.create(location(File(root, "a"), "Alpha"), zip, "1.0")
+        OpenBillBackup.restore(zip, b, 5)
+        assertTrue(b.databaseFile.delete())
+        OpenBillBackup.recoverInterruptedRestore(b)
+        assertTrue(!b.databaseFile.exists())
+    }
+
     @Test
     fun corruptArchiveLeavesDataUntouched() {
         val zip = File(root, "a.openbill.zip")
@@ -184,6 +274,23 @@ class OpenBillBackupTest {
         val after = files()
         assertEquals(before.keys, after.keys)
         before.forEach { (k, v) -> assertContentEquals(v, after[k]) }
+    }
+
+    @Test
+    fun damagedFilesAreToldFromAWrongPasswordAndAFullDisk() {
+        val zip = File(root, "a.openbill.zip")
+        OpenBillBackup.create(location(File(root, "a"), "Alpha"), zip, "1.0")
+        val sealed = File(root, "sealed.openbill.zip")
+        OpenBillBackup.create(location(File(root, "c"), "Alpha"), sealed, "1.0", password = "s3cret".toCharArray())
+        fun damaged(bytes: ByteArray, password: String? = null) = isDamagedBackup(
+            assertFailsWith<Exception> { OpenBillBackup.verify(File(root, "bad.zip").apply { writeBytes(bytes) }, 5, password?.toCharArray()) },
+        )
+        assertTrue(damaged(zip.readBytes().let { it.copyOf(it.size / 2) }), "cut short")
+        assertTrue(damaged("not a zip".toByteArray()))
+        assertTrue(damaged(sealed.readBytes().copyOf(20), "s3cret"), "cut in the encryption header")
+        assertFalse(damaged(sealed.readBytes(), "wrong"))
+        assertFalse(isDamagedBackup(BackupException(BackupFailure.INVALID, "x", java.io.IOException("No space left on device"))))
+        assertFalse(isDamagedBackup(BackupException(BackupFailure.SCHEMA_TOO_NEW, "x")))
     }
 
     @Test

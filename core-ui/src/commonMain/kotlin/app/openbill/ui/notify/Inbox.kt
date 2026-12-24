@@ -1,6 +1,7 @@
 package app.openbill.ui.notify
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,9 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.Permission
 import app.openbill.core.domain.report.signedOpening
@@ -265,8 +268,16 @@ fun InboxButton(container: AppContainer, session: Session, onOpen: () -> Unit) {
         unread = runCatching { inboxEntries(container, session).count { it.key !in read } }.getOrDefault(0)
     }
     val notifDesc = if (unread > 0) stringResource(Res.string.inbox_notifications_unread, unread) else stringResource(Res.string.inbox_notifications)
-    IconButton(onClick = onOpen, modifier = Modifier.semantics { contentDescription = notifDesc }) {
-        BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) stringResource(Res.string.inbox_badge_overflow) else unread.toString()) } }) {
+    // Around the button, not inside it: the button clips its content to a circle, which cut the badge at large font sizes.
+    BadgedBox(
+        badge = {
+            // Moved in by the button's 12 dp margin, onto the bell. The button's description already says the count.
+            if (unread > 0) Badge(Modifier.offset((-12).dp, 12.dp).clearAndSetSemantics {}) {
+                Text(if (unread > 99) stringResource(Res.string.inbox_badge_overflow) else unread.toString())
+            }
+        },
+    ) {
+        IconButton(onClick = onOpen, modifier = Modifier.semantics { contentDescription = notifDesc }) {
             Icon(Icons.Outlined.Notifications, contentDescription = null)
         }
     }

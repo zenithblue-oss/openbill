@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -57,6 +56,7 @@ import app.openbill.core.domain.model.PartyType
 import app.openbill.core.model.Money
 import app.openbill.core.tax.IndianState
 import app.openbill.ui.AppContainer
+import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.LocalWidthClass
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
@@ -66,6 +66,7 @@ import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.CollapsingTopBar
 import app.openbill.ui.components.DiscardChangesDialog
+import app.openbill.ui.nav.AskBeforeLeaving
 import app.openbill.ui.components.EmptyState
 import app.openbill.ui.components.FormColumn
 import app.openbill.ui.components.FormField
@@ -258,7 +259,7 @@ fun PartyListScreen(
             if (!LocalWidthClass.current.usesRail && canEdit) ExtendedFloatingActionButton(
                 onClick = { onOpen(null) },
                 expanded = !listState.lastScrolledForward || !listState.canScrollBackward,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.party_new_party)) }, // Material hides the text from screen readers
                 text = { Text(stringResource(Res.string.party_new_party)) },
             )
         },
@@ -593,7 +594,8 @@ fun PartyEditScreen(
     val model = remember(partyId) { PartyEditorModel(container, session.firm.id, partyId, scope) }
     val form by model.state.collectAsState()
     var confirmRemove by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    /** How the user is leaving while the discard question is open. */
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
     val scroll = rememberScrollState()
     LaunchedEffect(form.rejectedSaves) { if (form.rejectedSaves > 0) scroll.animateScrollTo(0) }
     var pickState by remember { mutableStateOf(false) }
@@ -601,15 +603,14 @@ fun PartyEditScreen(
     val messages = LocalAppMessages.current
     val onRemoved = rememberPartyRemovedMessage(container)
     val dirty = PartyRules.hasChanges(model.baseline, form) && !form.saving
-    val requestClose = { if (dirty) confirmDiscard = true else onDone() }
-    backHandler(dirty) { confirmDiscard = true }
-    val save = {
-        model.save { saved ->
-            scope.launch {
-                messages?.show(getString(if (partyId == null) Res.string.party_added else Res.string.party_saved, saved.name))
-            }
-            onDone()
+    val requestClose = { if (dirty) leaving = onDone else onDone() }
+    backHandler(dirty) { leaving = onDone }
+    AskBeforeLeaving(dirty) { go -> leaving = { onDone(); go() } }
+    fun save(leave: () -> Unit = onDone) = model.save { saved ->
+        scope.launch {
+            messages?.show(getString(if (partyId == null) Res.string.party_added else Res.string.party_saved, saved.name))
         }
+        leave()
     }
 
     Scaffold(
@@ -617,7 +618,7 @@ fun PartyEditScreen(
         topBar = {
             AppTopBar(stringResource(if (partyId == null) Res.string.party_new_party else Res.string.party_edit_party), onBack = requestClose) {
                 if (partyId != null && onLedger != null) {
-                    androidx.compose.material3.TextButton(onClick = { onLedger(partyId) }) { Text(stringResource(Res.string.party_ledger)) }
+                    androidx.compose.material3.TextButton(onClick = { if (dirty) leaving = { onLedger(partyId) } else onLedger(partyId) }) { Text(stringResource(Res.string.party_ledger)) }
                 }
                 if (partyId != null && app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.CANCEL_DELETE)) {
                     IconButton(onClick = { confirmRemove = true }, enabled = !form.saving) {
@@ -670,6 +671,8 @@ fun PartyEditScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(Res.string.party_add_shipping_address)) }
 
+                // The opening balance, credit terms and special prices are controls, not contact details.
+                val canSetCredit = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
                 SectionHeader(stringResource(Res.string.party_opening_balance))
                 FormField(
                     stringResource(Res.string.party_amount),
@@ -679,13 +682,14 @@ fun PartyEditScreen(
                     keyboardType = KeyboardType.Decimal,
                     prefix = "₹",
                     imeAction = ImeAction.Done,
+                    readOnly = !canSetCredit,
+                    supporting = if (canSetCredit) null else stringResource(Res.string.party_set_by_owner_or_manager),
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (canSetCredit) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     SelectableChip(stringResource(Res.string.party_they_owe_me_dr), form.openingType == OpeningBalanceType.DEBIT, { model.edit { it.copy(openingType = OpeningBalanceType.DEBIT) } })
                     SelectableChip(stringResource(Res.string.party_i_owe_them_cr), form.openingType == OpeningBalanceType.CREDIT, { model.edit { it.copy(openingType = OpeningBalanceType.CREDIT) } })
                 }
                 SectionHeader(stringResource(Res.string.party_credit_and_group))
-                val canSetCredit = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     FormField(
                         stringResource(Res.string.party_credit_limit), form.creditLimit, { v -> model.edit { it.copy(creditLimit = v) } }, Modifier.weight(1f),
@@ -723,7 +727,7 @@ fun PartyEditScreen(
                 )
                 SectionHeader(stringResource(Res.string.party_notes))
                 FormField(stringResource(Res.string.party_notes), form.notes, { v -> model.edit { it.copy(notes = v) } }, singleLine = false)
-                if (partyId != null && container.platform.supportsAttachments) app.openbill.ui.invoice.AttachmentsSection(container, partyId)
+                if (partyId != null && container.platform.supportsAttachments) app.openbill.ui.invoice.AttachmentsSection(container, partyId, canEdit = true)
                 form.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(Spacing.sm))
                 PrimaryButton(stringResource(Res.string.party_save_party), { save() }, Modifier.fillMaxWidth(), busy = form.saving, busyText = stringResource(Res.string.party_saving))
@@ -750,12 +754,12 @@ fun PartyEditScreen(
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.party_keep)) } },
         )
     }
-    if (confirmDiscard) {
+    leaving?.let { leave ->
         DiscardChangesDialog(
             message = stringResource(Res.string.party_discard_changes_message),
-            onDiscard = { confirmDiscard = false; onDone() },
-            onKeepEditing = { confirmDiscard = false },
-            onSave = { confirmDiscard = false; save() },
+            onDiscard = { leaving = null; leave() },
+            onKeepEditing = { leaving = null },
+            onSave = { leaving = null; save(leave) },
             saveLabel = stringResource(Res.string.party_save_party),
         )
     }

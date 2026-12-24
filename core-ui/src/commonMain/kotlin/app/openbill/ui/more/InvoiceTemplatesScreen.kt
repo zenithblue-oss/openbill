@@ -70,6 +70,7 @@ import app.openbill.ui.Session
 import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.FormField
+import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.PickerField
 import app.openbill.ui.components.PickerSheet
 import app.openbill.ui.labelRes
@@ -85,6 +86,7 @@ import app.openbill.ui.pdf.InvoiceTemplate
 import app.openbill.ui.pdf.Paper
 import app.openbill.ui.pdf.PrintOptions
 import app.openbill.ui.pdf.SampleInvoice
+import app.openbill.ui.pdf.withUpiLink
 import app.openbill.ui.theme.Spacing
 import org.jetbrains.compose.resources.stringResource
 import app.openbill.ui.res.Res
@@ -139,7 +141,9 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
     var previewOpen by remember { mutableStateOf(false) }
     var copyPicker by remember { mutableStateOf(false) }
     var languagePicker by remember { mutableStateOf(false) }
-    val sample = remember(session.firm) { runCatching { SampleInvoice.document(session.firm, settings = session.settings) }.getOrNull() }
+    val sample = remember(session.firm, style.options.upiId) {
+        runCatching { SampleInvoice.document(session.firm, settings = session.settings).withUpiLink(style.options.upiId) }.getOrNull()
+    }
     fun update(t: (InvoiceStyle) -> InvoiceStyle) = container.invoiceStyles.update(firmId, t)
     fun options(t: (PrintOptions) -> PrintOptions) = update { it.copy(options = t(it.options)) }
     backHandler(previewOpen) { previewOpen = false }
@@ -372,6 +376,7 @@ private fun FullPagePreview(
     imageVersion: Int,
     onDismiss: () -> Unit,
 ) {
+    if (LocalAppLocked.current) return
     val pages = remember { mutableStateListOf<ImageBitmap>() }
     var failed by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
