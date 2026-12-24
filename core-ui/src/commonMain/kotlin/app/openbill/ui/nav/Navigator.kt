@@ -6,13 +6,20 @@ import app.openbill.core.domain.model.VoucherType
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.nav_invoices
+import app.openbill.ui.res.nav_items
+import app.openbill.ui.res.nav_money
+import app.openbill.ui.res.nav_more
+import app.openbill.ui.res.nav_parties
+import org.jetbrains.compose.resources.StringResource
 
-enum class Tab(val label: String) {
-    INVOICES("Invoices"),
-    PARTIES("Parties"),
-    ITEMS("Items"),
-    MONEY("Money"),
-    MORE("More"),
+enum class Tab(val label: String, val labelRes: StringResource) {
+    INVOICES("Invoices", Res.string.nav_invoices),
+    PARTIES("Parties", Res.string.nav_parties),
+    ITEMS("Items", Res.string.nav_items),
+    MONEY("Money", Res.string.nav_money),
+    MORE("More", Res.string.nav_more),
 }
 
 /** Route contracts shared by all platforms; each platform shell supplies back handling. */

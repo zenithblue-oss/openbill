@@ -1,5 +1,6 @@
 package app.openbill.ui.settings
 
+import app.openbill.ui.labelRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,10 @@ import app.openbill.core.domain.model.AppUser
 import app.openbill.core.domain.model.AuditEvent
 import app.openbill.core.domain.model.Permission
 import kotlinx.coroutines.flow.first
+import app.openbill.ui.UiText
+import app.openbill.ui.res.val_pin_digits_only
+import app.openbill.ui.res.val_pin_min_digits
+import app.openbill.ui.res.val_pin_max_digits
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -60,6 +65,43 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.lock_app_lock
+import app.openbill.ui.res.lock_ask_when_opens
+import app.openbill.ui.res.lock_cancel
+import app.openbill.ui.res.lock_change
+import app.openbill.ui.res.lock_change_pin
+import app.openbill.ui.res.lock_current_pin
+import app.openbill.ui.res.lock_deactivate_other_users_first
+import app.openbill.ui.res.lock_go_back
+import app.openbill.ui.res.lock_idle_off
+import app.openbill.ui.res.lock_idle_supporting
+import app.openbill.ui.res.lock_needed_to_open
+import app.openbill.ui.res.lock_new_pin
+import app.openbill.ui.res.lock_not_allowed
+import app.openbill.ui.res.lock_not_allowed_message
+import app.openbill.ui.res.lock_openbill_is_locked
+import app.openbill.ui.res.lock_or_fingerprint
+import app.openbill.ui.res.lock_owner_pin_digits
+import app.openbill.ui.res.lock_pin
+import app.openbill.ui.res.lock_pin_changed
+import app.openbill.ui.res.lock_pin_hint
+import app.openbill.ui.res.lock_pins_do_not_match
+import app.openbill.ui.res.lock_repeat_pin
+import app.openbill.ui.res.lock_set_a_pin
+import app.openbill.ui.res.lock_sign_in
+import app.openbill.ui.res.lock_too_many_tries
+import app.openbill.ui.res.lock_turn_off
+import app.openbill.ui.res.lock_turn_off_app_lock
+import app.openbill.ui.res.lock_turn_on
+import app.openbill.ui.res.lock_unlock
+import app.openbill.ui.res.lock_use_fingerprint_or_face
+import app.openbill.ui.res.lock_when_idle
+import app.openbill.ui.res.lock_who_is_using
+import app.openbill.ui.res.lock_wrong_pin
+import app.openbill.ui.res.lock_wrong_pin_wait
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Optional app lock: a PIN (stored as a salted PBKDF2 hash, never in clear) asked when OpenBill
@@ -169,16 +211,16 @@ class AppLockController(private val store: SettingsStore) {
         const val PIN_HINT = "4 to 8 digits. 6 or more is safer: backups hold the PIN hashes, and short PINs are easy to guess offline."
 
         /** Null when [pin] can be set, else what to fix. The length is not stored; sign-in needs an explicit Sign in. */
-        fun pinError(pin: String): String? = when {
-            !pin.all(Char::isDigit) -> "Use digits only"
-            pin.length < PIN_MIN -> "Use at least $PIN_MIN digits"
-            pin.length > PIN_MAX -> "Use at most $PIN_MAX digits"
+        fun pinError(pin: String): UiText? = when {
+            !pin.all(Char::isDigit) -> UiText(Res.string.val_pin_digits_only)
+            pin.length < PIN_MIN -> UiText(Res.string.val_pin_min_digits, PIN_MIN)
+            pin.length > PIN_MAX -> UiText(Res.string.val_pin_max_digits, PIN_MAX)
             else -> null
         }
 
         /** "iterations:salt:hash" with a fresh 16-byte salt; PINs are never stored in clear. */
         suspend fun hashPin(pin: String): String {
-            pinError(pin)?.let { throw IllegalArgumentException(it) }
+            pinError(pin)?.let { throw IllegalArgumentException("Invalid PIN") }
             val salt = secureRandomBytes(16)
             return "$ITERATIONS:${salt.hex()}:${hash(pin, salt, ITERATIONS).hex()}"
         }
@@ -244,12 +286,12 @@ fun LockScreen(container: AppContainer) {
         val wait = lock.retryInMs(now)
         val verify: suspend (String) -> Boolean = if (user.isOwner) lock::check else { p -> AppLockController.verifyPin(p, user.pinHash) }
         error = when {
-            wait > 0 -> "Too many tries. Wait ${(wait + 999) / 1000} s"
+            wait > 0 -> getString(Res.string.lock_too_many_tries, (wait + 999) / 1000)
             lock.unlock(pin, now, verify) { Access.current = user } -> {
                 if (multi) recordSignIn(container, user)
                 null
             }
-            else -> lock.retryInMs(now).let { if (it > 0) "Wrong PIN. Wait ${(it + 999) / 1000} s" else "Wrong PIN" }
+            else -> lock.retryInMs(now).let { if (it > 0) getString(Res.string.lock_wrong_pin_wait, (it + 999) / 1000) else getString(Res.string.lock_wrong_pin) }
         }
         pin = ""
     }
@@ -261,30 +303,31 @@ fun LockScreen(container: AppContainer) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(rememberVectorPainter(BrandLogo.Mark), contentDescription = null, modifier = Modifier.size(64.dp))
-        Text(if (multi) "Who is using OpenBill?" else "OpenBill is locked", style = MaterialTheme.typography.titleLarge)
+        Text(if (multi) stringResource(Res.string.lock_who_is_using) else stringResource(Res.string.lock_openbill_is_locked), style = MaterialTheme.typography.titleLarge)
         if (multi) {
             FlowRow(
                 Modifier.widthIn(max = 480.dp),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
             ) {
                 active.forEach { u ->
+                    val roleLabel = stringResource(u.role.labelRes())
                     FilterChip(
                         selected = u.id == selected?.id,
                         onClick = { selectedId = u.id; pin = ""; error = null },
-                        label = { Text(if (u.name == u.role.label) u.name else "${u.name} · ${u.role.label}") },
+                        label = { Text(if (u.name == u.role.label || u.name == roleLabel) roleLabel else "${u.name} · $roleLabel") },
                     )
                 }
             }
         }
         Column(Modifier.widthIn(max = 360.dp)) {
             FormField(
-                "PIN", pin, { pin = it.filter(Char::isDigit).take(12); error = null }, error = error,
+                stringResource(Res.string.lock_pin), pin, { pin = it.filter(Char::isDigit).take(12); error = null }, error = error,
                 keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done, onImeAction = { submit() },
                 visualTransformation = PasswordVisualTransformation(),
             )
         }
-        Button(onClick = { submit() }, enabled = pin.length >= 4 && selected != null) { Text(if (multi) "Sign in" else "Unlock") }
-        if (platform.supportsBiometric && users != null && !multi) TextButton(onClick = { biometric() }) { Text("Use fingerprint or face") }
+        Button(onClick = { submit() }, enabled = pin.length >= 4 && selected != null) { Text(if (multi) stringResource(Res.string.lock_sign_in) else stringResource(Res.string.lock_unlock)) }
+        if (platform.supportsBiometric && users != null && !multi) TextButton(onClick = { biometric() }) { Text(stringResource(Res.string.lock_use_fingerprint_or_face)) }
     }
 }
 
@@ -306,13 +349,13 @@ fun NotAllowedScreen(permission: Permission, onBack: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(48.dp))
-        Text("Not allowed", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(Res.string.lock_not_allowed), style = MaterialTheme.typography.titleLarge)
         Text(
-            "Your role (${Access.role.label}) cannot ${permission.verb}. Ask the owner.",
+            stringResource(Res.string.lock_not_allowed_message, stringResource(Access.role.labelRes()), permission.verb),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onBack) { Text("Go back") }
+        Button(onClick = onBack) { Text(stringResource(Res.string.lock_go_back)) }
     }
 }
 
@@ -331,10 +374,10 @@ fun AppLockItem(container: AppContainer, colors: ListItemColors) {
     var error by remember { mutableStateOf<String?>(null) }
     val staff by remember { container.repositories.users.observeUsers() }.collectAsState(initial = emptyList())
     val staffActive = staff.any { it.active && !it.isOwner }
-    val biometric = if (container.platform.supportsBiometric) " or fingerprint" else ""
+    val biometric = if (container.platform.supportsBiometric) " " + stringResource(Res.string.lock_or_fingerprint) else ""
     ListItem(
-        headlineContent = { Text("App lock") },
-        supportingContent = { Text(if (enabled) "PIN$biometric needed to open OpenBill" else "Ask for a PIN$biometric when OpenBill opens") },
+        headlineContent = { Text(stringResource(Res.string.lock_app_lock)) },
+        supportingContent = { Text(if (enabled) stringResource(Res.string.lock_needed_to_open, biometric) else stringResource(Res.string.lock_ask_when_opens, biometric)) },
         leadingContent = { Icon(Icons.Outlined.Lock, contentDescription = null) },
         trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
         colors = colors,
@@ -342,19 +385,20 @@ fun AppLockItem(container: AppContainer, colors: ListItemColors) {
     )
     if (enabled) {
         ListItem(
-            headlineContent = { Text("Change PIN") },
-            supportingContent = { Text("The owner's PIN; ${AppLockController.PIN_MIN} to ${AppLockController.PIN_MAX} digits") },
+            headlineContent = { Text(stringResource(Res.string.lock_change_pin)) },
+            supportingContent = { Text(stringResource(Res.string.lock_owner_pin_digits, AppLockController.PIN_MIN, AppLockController.PIN_MAX)) },
             colors = colors,
             modifier = Modifier.clickable(role = Role.Button) { pin = ""; newPin = ""; confirm = ""; error = null; changing = true; open = true },
         )
     }
     if (enabled && app.openbill.ui.theme.platformPrefersKeyboard) {
         var idle by remember { mutableStateOf(lock.idleMinutes) }
+        val changeLabel = stringResource(Res.string.lock_change)
         ListItem(
-            headlineContent = { Text("Lock when idle") },
-            supportingContent = { Text(if (idle == 0) "Off" else "After $idle min without input, or when minimised") },
+            headlineContent = { Text(stringResource(Res.string.lock_when_idle)) },
+            supportingContent = { Text(if (idle == 0) stringResource(Res.string.lock_idle_off) else stringResource(Res.string.lock_idle_supporting, idle)) },
             colors = colors,
-            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Change") {
+            modifier = Modifier.clickable(role = Role.Button, onClickLabel = changeLabel) {
                 val choices = AppLockController.IDLE_CHOICES
                 idle = choices[(choices.indexOf(idle) + 1) % choices.size]
                 lock.idleMinutes = idle
@@ -368,21 +412,22 @@ fun AppLockItem(container: AppContainer, colors: ListItemColors) {
     val next = if (changing) newPin else pin
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text(if (changing) "Change PIN" else if (enabled) "Turn off app lock" else "Set a PIN") },
+        title = { Text(if (changing) stringResource(Res.string.lock_change_pin) else if (enabled) stringResource(Res.string.lock_turn_off_app_lock) else stringResource(Res.string.lock_set_a_pin)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 val hidden = PasswordVisualTransformation()
-                if (enabled) FormField("Current PIN", pin, { pin = digits(it); error = null }, error = error, keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden)
+                if (enabled) FormField(stringResource(Res.string.lock_current_pin), pin, { pin = digits(it); error = null }, error = error, keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden)
                 if (setting) {
                     val typed = { v: String -> digits(v, AppLockController.PIN_MAX).also { error = null } }
                     FormField(
-                        if (changing) "New PIN" else "PIN", next, { if (changing) newPin = typed(it) else pin = typed(it) },
+                        if (changing) stringResource(Res.string.lock_new_pin) else stringResource(Res.string.lock_pin), next, { if (changing) newPin = typed(it) else pin = typed(it) },
                         error = error.takeIf { !enabled }, keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden,
-                        supporting = AppLockController.PIN_HINT,
+                        supporting = stringResource(Res.string.lock_pin_hint),
                     )
+                    val pinsDoNotMatch = stringResource(Res.string.lock_pins_do_not_match)
                     FormField(
-                        "Repeat PIN", confirm, { confirm = digits(it, AppLockController.PIN_MAX) }, keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden,
-                        error = "PINs do not match".takeIf { confirm.length >= next.length && confirm.isNotEmpty() && confirm != next },
+                        stringResource(Res.string.lock_repeat_pin), confirm, { confirm = digits(it, AppLockController.PIN_MAX) }, keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden,
+                        error = pinsDoNotMatch.takeIf { confirm.length >= next.length && confirm.isNotEmpty() && confirm != next },
                     )
                 }
             }
@@ -391,20 +436,20 @@ fun AppLockItem(container: AppContainer, colors: ListItemColors) {
             TextButton(enabled = (!enabled || pin.length >= AppLockController.PIN_MIN) && (!setting || (AppLockController.pinError(next) == null && next == confirm)), onClick = {
                 scope.launch {
                     if (enabled && !changing && staffActive) {
-                        error = "Deactivate the other users first; they sign in through this lock"
+                        error = getString(Res.string.lock_deactivate_other_users_first)
                         return@launch
                     }
                     if (enabled && !lock.unlock(pin, container.now().toEpochMilliseconds())) {
-                        error = lock.retryInMs(container.now().toEpochMilliseconds()).let { if (it > 0) "Wrong PIN. Wait ${(it + 999) / 1000} s" else "Wrong PIN" }
+                        error = lock.retryInMs(container.now().toEpochMilliseconds()).let { if (it > 0) getString(Res.string.lock_wrong_pin_wait, (it + 999) / 1000) else getString(Res.string.lock_wrong_pin) }
                         return@launch
                     }
                     lock.setPin(if (setting) next else null)
                     if (!changing) enabled = !enabled
                     open = false
-                    if (changing) messages?.show("PIN changed")
+                    if (changing) messages?.show(getString(Res.string.lock_pin_changed))
                 }
-            }) { Text(if (changing) "Change" else if (enabled) "Turn off" else "Turn on") }
+            }) { Text(if (changing) stringResource(Res.string.lock_change) else if (enabled) stringResource(Res.string.lock_turn_off) else stringResource(Res.string.lock_turn_on)) }
         },
-        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(Res.string.lock_cancel)) } },
     )
 }

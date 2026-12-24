@@ -1,5 +1,7 @@
 package app.openbill.ui.invoice
 
+import app.openbill.ui.docLabels
+import app.openbill.ui.labelRes
 import app.openbill.core.domain.model.AccountCode
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ListItem
@@ -323,7 +325,7 @@ fun InvoiceDetailScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            AppTopBar(voucher?.number ?: stringResource(Res.string.invd_draft_doc, docLabels(voucher?.type ?: app.openbill.core.domain.model.VoucherType.SALE).noun), onBack = onBack, scrollBehavior = scrollBehavior) {
+            AppTopBar(voucher?.number ?: stringResource(Res.string.invd_draft_doc, stringResource(docLabels(voucher?.type ?: app.openbill.core.domain.model.VoucherType.SALE).noun)), onBack = onBack, scrollBehavior = scrollBehavior) {
                 voucher?.let { v ->
                     IconButton(onClick = { share(v) }, enabled = !busy) { Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.invd_share_pdf)) }
                 }
@@ -355,7 +357,7 @@ fun InvoiceDetailScreen(
                                 style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.weight(1f).padding(end = Spacing.sm),
                             )
-                            StatusChip(v.status, issued = v.type.isIssueOnly(), postedLabel = Orders.status(v).label.takeIf { v.type.isOrder() })
+                            StatusChip(v.status, issued = v.type.isIssueOnly(), postedLabel = stringResource(Orders.status(v).labelRes()).takeIf { v.type.isOrder() })
                         }
                         Text(
                             party?.gstin?.let { stringResource(Res.string.invd_gstin_value, it) } ?: stringResource(Res.string.invd_unregistered_no_gstin),
@@ -485,9 +487,9 @@ fun InvoiceDetailScreen(
                         onClick = { cancelOpen = true },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(Res.string.invd_cancel_doc, docLabels(v.type).noun)) }
+                    ) { Text(stringResource(Res.string.invd_cancel_doc, stringResource(docLabels(v.type).noun))) }
                     VoucherStatus.CANCELLED -> OutlinedButton(onClick = { restoreOf = v.cancellationReason.orEmpty() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(Res.string.invd_restore_doc, docLabels(v.type).noun))
+                        Text(stringResource(Res.string.invd_restore_doc, stringResource(docLabels(v.type).noun)))
                     }
                 }
                 if (canCreate) OutlinedButton(onClick = {
@@ -532,7 +534,7 @@ fun InvoiceDetailScreen(
                             OutlinedButton(onClick = { onConvert(v.id, VoucherType.SALES_ORDER) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.invd_convert_to_sales_order)) }
                         }
                     } else {
-                        Text(stringResource(Res.string.invd_converted_to, docLabels(inv.type).noun, inv.number ?: stringResource(Res.string.invd_draft_parentheses)), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.invd_converted_to, stringResource(docLabels(inv.type).noun), inv.number ?: stringResource(Res.string.invd_draft_parentheses)), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (v.type.isOrder() && conversions.isNotEmpty()) {
@@ -612,7 +614,7 @@ fun InvoiceDetailScreen(
         var error by remember { mutableStateOf<String?>(null) }
         var cancelling by remember { mutableStateOf(false) }
         val filing = voucher?.let { FilingPeriod.warning(it.type, it.date, container.today()) }
-        val noun = docLabels(voucher?.type ?: VoucherType.SALE).noun
+        val noun = stringResource(docLabels(voucher?.type ?: VoucherType.SALE).noun)
         val reasonRequired = stringResource(Res.string.invd_reason_is_required)
         AlertDialog(
             onDismissRequest = { if (!cancelling) cancelOpen = false },
@@ -627,7 +629,7 @@ fun InvoiceDetailScreen(
                             noun,
                         ),
                     )
-                    filing?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                    filing?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                     FormField(stringResource(Res.string.invd_reason_required), reason, { reason = it; error = null }, error = error)
                 }
             },

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Validation.kt -->
+    <string name="val_gstin_length">GSTIN must be 15 characters</string>
+    <string name="val_gstin_chars">Use only letters and digits</string>
+    <string name="val_gstin_state_code">First two digits are not a valid state code</string>
+    <string name="val_gstin_pan">Characters 3-12 must be a valid PAN</string>
+    <string name="val_gstin_entity">13th character is invalid</string>
+    <string name="val_gstin_z">14th character must be Z</string>
+    <string name="val_gstin_checksum">Check digit does not match - please re-check the GSTIN</string>
+    <string name="val_gstin_state_mismatch">This GSTIN is registered in %1$s, but %2$s is selected</string>
+    <string name="val_required">Required</string>
+    <string name="val_money_format">Enter an amount like 1250 or 99.50</string>
+    <string name="val_money_non_negative">Cannot be negative</string>
+    <string name="val_phone_format">Enter a 10-digit mobile or a landline with STD code</string>
+    <string name="val_hsn_format">HSN/SAC is 4 to 8 digits</string>
+
+    <!-- FirmSetup.kt -->
+    <string name="val_firm_name_required">Business name is required</string>
+    <string name="val_firm_state_required">Choose the state you are registered in</string>
+    <string name="val_firm_address_required">Address is required for invoices</string>
+    <string name="val_firm_city_required">City is required</string>
+    <string name="val_firm_prefix_required">Prefix is required</string>
+    <string name="val_firm_prefix_too_long">Prefix too long: %1$s</string>
+
+    <!-- ItemScreens.kt -->
+    <string name="val_item_name_required">Name is required</string>
+    <string name="val_item_unit_required">Choose a unit</string>
+    <string name="val_item_quantity">Enter a quantity</string>
+    <string name="val_item_quantity_positive">Enter a quantity above zero</string>
+    <string name="val_item_opening_batch_serial">Batch and serial items get stock from a purchase, not an opening quantity</string>
+    <string name="val_item_barcode_chars">Use letters, digits and symbols only</string>
+    <string name="val_item_batch_and_serial">Use batches or serial numbers, not both</string>
+    <string name="val_item_alt_unit_diff">Choose a different unit</string>
+    <string name="val_item_alt_factor">Enter how many units it holds</string>
+    <string name="val_item_not_found">Item not found</string>
+    <string name="val_item_could_not_remove">Could not remove</string>
+    <string name="val_item_could_not_save">Could not save</string>
+
+    <!-- PartyScreens.kt -->
+    <string name="val_party_name_required">Name is required</string>
+    <string name="val_party_credit_days">Enter 0 to 365 days</string>
+    <string name="val_party_category_length">At most 40 characters</string>
+    <string name="val_party_currency_code">Use a 3-letter code such as USD, or leave blank for rupees</string>
+    <string name="val_party_address_street_or_clear">Add the street address or clear the city</string>
+    <string name="val_party_city_with_address">City is required with an address</string>
+    <string name="val_party_state_for_address">Choose a state for the address</string>
+    <string name="val_party_ship_address_required">Street address is required</string>
+    <string name="val_party_ship_city_required">City is required</string>
+    <string name="val_party_ship_state_required">Choose a state</string>
+    <string name="val_party_not_found">Party not found</string>
+    <string name="val_party_could_not_remove">Could not remove</string>
+    <string name="val_party_could_not_save">Could not save</string>
+
+    <!-- ChargesEditor.kt -->
+    <string name="val_charge_basis_non_taxable">Non-taxable</string>
+    <string name="val_charge_basis_explicit_rate">Explicit GST rate</string>
+    <string name="val_charge_basis_principal_supply">Follow principal item</string>
+    <string name="val_charge_name_required">Name is required</string>
+    <string name="val_charge_amount_positive">Enter an amount above zero</string>
+
+    <!-- LineRules (InvoiceEditorModel.kt) -->
+    <string name="val_line_description_required">Description is required</string>
+    <string name="val_line_quantity_positive">Enter a quantity above zero</string>
+    <string name="val_line_rate_valid">Enter a valid rate</string>
+    <string name="val_line_rate_permission">Only an owner or manager can change the price</string>
+    <string name="val_line_discount_permission">Only an owner or manager can give a discount</string>
+    <string name="val_line_batch_required">Enter the batch number</string>
+    <string name="val_line_free_qty">Enter a quantity, or leave it empty</string>
+    <string name="val_line_serial_whole_quantity">Serial-tracked items need a whole quantity</string>
+    <string name="val_line_serials_count">Enter %1$s serial numbers (%2$d entered)</string>
+    <string name="val_line_serial_repeated">A serial number is repeated</string>
+    <string name="val_line_discount_format">Enter an amount or a percentage like 10%</string>
+    <string name="val_line_discount_max">Discount cannot exceed the line value</string>
+
+    <!-- RecurringScreens.kt -->
+    <string name="val_rec_name_required">Give the schedule a name</string>
+    <string name="val_rec_every_range">1 to 999</string>
+    <string name="val_rec_start_date_required">Choose the first invoice date</string>
+    <string name="val_rec_end_date_range">Choose an end date on or after the start</string>
+    <string name="val_rec_count_range">1 to 9999 invoices</string>
+    <string name="val_rec_every_days">Every %1$d days</string>
+    <string name="val_rec_every_weeks">Every %1$d weeks</string>
+    <string name="val_rec_every_months">Every %1$d months</string>
+    <string name="val_rec_every_years">Every %1$d years</string>
+    <string name="val_rec_desc_invoice_one">1 invoice</string>
+    <string name="val_rec_desc_invoice_many">%1$d invoices</string>
+    <string name="val_rec_desc_from">%1$s from %2$s</string>
+    <string name="val_rec_desc_from_until">%1$s from %2$s until %3$s</string>
+    <string name="val_rec_desc_from_count">%1$s from %2$s, %3$s</string>
+    <string name="val_rec_desc_from_until_count">%1$s from %2$s until %3$s, %4$s</string>
+
+    <!-- AppLock.kt -->
+    <string name="val_pin_digits_only">Use digits only</string>
+    <string name="val_pin_min_digits">Use at least %1$d digits</string>
+    <string name="val_pin_max_digits">Use at most %1$d digits</string>
+</resources>

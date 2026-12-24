@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Guided setup checklist -->
+    <string name="guided_complete_profile_title">Complete the business profile</string>
+    <string name="guided_complete_profile_hint">Address, city and phone print on every invoice</string>
+    <string name="guided_add_item_title">Add your first item</string>
+    <string name="guided_add_item_hint">A product or service with its price and GST rate</string>
+    <string name="guided_add_party_title">Add your first party</string>
+    <string name="guided_add_party_hint">A customer or supplier you bill</string>
+    <string name="guided_post_invoice_title">Post your first invoice</string>
+    <string name="guided_post_invoice_hint">Create a GST invoice and post it</string>
+    <string name="guided_make_backup_title">Make a backup</string>
+    <string name="guided_make_backup_hint">Save everything to a file you keep somewhere safe</string>
+    <string name="guided_get_started">Get started</string>
+    <string name="guided_progress">%1$d of %2$d done</string>
+    <string name="guided_hide">Hide</string>
+    <string name="guided_done">Done</string>
+    <string name="guided_todo">To do</string>
+    <string name="guided_hint_ask_owner">%1$s (ask the owner)</string>
+
+    <!-- Onboarding flow & mode -->
+    <string name="flow_finish_first_run">Set up my business</string>
+    <string name="flow_finish_replay">Done</string>
+
+    <!-- Onboarding animated scenes -->
+    <string name="scn_tax_invoice">TAX INVOICE</string>
+    <string name="scn_cgst_sgst">CGST + SGST</string>
+    <string name="scn_igst">IGST</string>
+    <string name="scn_cgst_9">CGST 9%</string>
+    <string name="scn_sgst_9">SGST 9%</string>
+    <string name="scn_igst_18">IGST 18%</string>
+    <string name="scn_total">Total</string>
+    <string name="scn_template_gst_detailed">GST Detailed</string>
+    <string name="scn_template_modern">Modern</string>
+    <string name="scn_template_receipt">Receipt</string>
+    <string name="scn_search_placeholder">Search parties and items</string>
+    <string name="scn_search_found">2 found</string>
+    <string name="scn_platform_windows">Windows</string>
+    <string name="scn_platform_android">Android</string>
+    <string name="scn_platform_linux">Linux</string>
+
+    <!-- Onboarding screens, controls & copy -->
+    <string name="onb_app_name">OpenBill</string>
+    <string name="onb_skip">Skip</string>
+    <string name="onb_back">Back</string>
+    <string name="onb_next">Next</string>
+    <string name="onb_page_n_of_m">Page %1$d of %2$d</string>
+
+    <!-- Intro page 1: Welcome -->
+    <string name="onb_welcome_title">Welcome to OpenBill</string>
+    <string name="onb_welcome_body">Free GST billing, on your device.</string>
+    <string name="onb_welcome_point_foss">Free and open source</string>
+    <string name="onb_welcome_point_offline">Works offline, no internet needed</string>
+    <string name="onb_welcome_point_privacy">Your data stays with you</string>
+    <string name="onb_welcome_art_description">The OpenBill logo building itself: a paper bill with a folded corner, an open ring and a total line.</string>
+
+    <!-- Intro page 2: GST invoices -->
+    <string name="onb_invoice_title">GST invoices in seconds</string>
+    <string name="onb_invoice_body">Pick a party, add items, and the tax works itself out: CGST and SGST within your state, IGST outside it.</string>
+    <string name="onb_invoice_point_pos">Place of supply decides the split</string>
+    <string name="onb_invoice_point_numbering">Numbered in order, like INV-0001</string>
+    <string name="onb_invoice_art_description">An invoice filling in line by line. The tax switches between CGST plus SGST and IGST while the total stays ₹4,720.00.</string>
+
+    <!-- Intro page 3: PDF templates -->
+    <string name="onb_templates_title">PDFs ready to send</string>
+    <string name="onb_templates_body">Twelve invoice templates, from detailed GST layouts to 58 mm receipts. Your logo goes on top.</string>
+    <string name="onb_templates_point_share">Share, print or save as PDF</string>
+    <string name="onb_templates_art_description">Three invoice templates, GST Detailed, Modern and Receipt, fanning out and taking turns at the front. A logo is stamped on, then share and print buttons appear.</string>
+
+    <!-- Intro page 4: Parties and items -->
+    <string name="onb_parties_title">Parties and items at hand</string>
+    <string name="onb_parties_body">Save customers, suppliers and products once, then pick them on any invoice. Search finds them as you type.</string>
+    <string name="onb_parties_art_description">Parties and items arrive in a list. The search box types Ka and the list narrows to Kavya Traders and Kadai, steel.</string>
+
+    <!-- Intro page 5: Private by design -->
+    <string name="onb_privacy_title">Private by design</string>
+    <string name="onb_privacy_body">Your bills are stored on this device. Nothing is uploaded.</string>
+    <string name="onb_privacy_point_no_account">No account</string>
+    <string name="onb_privacy_point_no_ads">No ads</string>
+    <string name="onb_privacy_point_no_tracking">No tracking</string>
+    <string name="onb_privacy_art_description">A phone and a laptop lock their screens. A cloud is crossed out and a shield with a check mark pulses between them.</string>
+
+    <!-- Intro page 6: Multi-platform -->
+    <string name="onb_platforms_title">On your phone and computer</string>
+    <string name="onb_platforms_body">OpenBill runs on Android, Windows and Linux.</string>
+    <string name="onb_platforms_chips_label">Coming next</string>
+    <string name="onb_platforms_chip_inventory">Inventory</string>
+    <string name="onb_platforms_chip_payments">Payments</string>
+    <string name="onb_platforms_chip_reports">Reports</string>
+    <string name="onb_platforms_chip_cli">Command line</string>
+    <string name="onb_platforms_chip_sync">Self-hosted sync</string>
+    <string name="onb_platforms_art_description">A phone, a desktop monitor and a laptop, labelled Android, Windows and Linux, each showing OpenBill.</string>
+</resources>

@@ -31,6 +31,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.openbill.core.domain.model.VoucherType
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.cmd_no_matching_command
+import app.openbill.ui.res.cmd_type_a_command_or_screen
+import org.jetbrains.compose.resources.stringResource
 
 /** Actions and screens offered by the desktop command palette (Ctrl/Cmd+K). */
 fun paletteCommands(
@@ -95,7 +99,7 @@ fun CommandPalette(commands: List<Pair<String, () -> Unit>>, onDismiss: () -> Un
             Column(Modifier.padding(16.dp)) {
                 OutlinedTextField(
                     query, { query = it },
-                    placeholder = { Text("Type a command or screen; Enter runs the first") },
+                    placeholder = { Text(stringResource(Res.string.cmd_type_a_command_or_screen)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { e ->
                         if (e.type == KeyEventType.KeyDown && e.key == Key.Enter) { shown.firstOrNull()?.let { run(it.second) }; true } else false
@@ -105,7 +109,7 @@ fun CommandPalette(commands: List<Pair<String, () -> Unit>>, onDismiss: () -> Un
                     shown.forEach { (label, action) ->
                         ListItem(headlineContent = { Text(label) }, modifier = Modifier.clickable(role = Role.Button) { run(action) })
                     }
-                    if (shown.isEmpty()) Text("No matching command", Modifier.padding(16.dp))
+                    if (shown.isEmpty()) Text(stringResource(Res.string.cmd_no_matching_command), Modifier.padding(16.dp))
                 }
             }
         }

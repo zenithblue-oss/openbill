@@ -19,6 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.lic_licenses_and_app_info
+import app.openbill.ui.res.lic_openbill_apache_supporting
+import app.openbill.ui.res.lic_dialog_title
+import app.openbill.ui.res.lic_licensed_under
+import app.openbill.ui.res.lic_close
 
 /**
  * Third-party components shipped in the apps (runtime dependencies from gradle/libs.versions.toml
@@ -39,8 +46,8 @@ internal val OPEN_SOURCE_LICENSES: List<Pair<String, String>> = listOf(
 internal fun LicensesItem(appVersion: String, colors: ListItemColors) {
     var open by remember { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text("Licenses and app info") },
-        supportingContent = { Text("OpenBill is Apache-2.0; open-source components it uses") },
+        headlineContent = { Text(stringResource(Res.string.lic_licenses_and_app_info)) },
+        supportingContent = { Text(stringResource(Res.string.lic_openbill_apache_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
         colors = colors,
         modifier = Modifier.clickable(role = Role.Button) { open = true },
@@ -48,13 +55,13 @@ internal fun LicensesItem(appVersion: String, colors: ListItemColors) {
     if (!open) return
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text("OpenBill $appVersion") },
+        title = { Text(stringResource(Res.string.lic_dialog_title, appVersion)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Licensed under the Apache License 2.0. Source: https://github.com/zenithblue-oss/openbill")
+                Text(stringResource(Res.string.lic_licensed_under))
                 OPEN_SOURCE_LICENSES.forEach { (name, license) -> ListItem(headlineContent = { Text(name) }, supportingContent = { Text(license) }) }
             }
         },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(Res.string.lic_close)) } },
     )
 }

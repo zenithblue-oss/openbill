@@ -20,6 +20,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import app.openbill.ui.UiText
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.firm_could_not_save
+import app.openbill.ui.res.val_firm_name_required
+import app.openbill.ui.res.val_firm_state_required
+import app.openbill.ui.res.val_firm_address_required
+import app.openbill.ui.res.val_firm_city_required
+import app.openbill.ui.res.val_firm_prefix_required
+import app.openbill.ui.res.val_firm_prefix_too_long
+import org.jetbrains.compose.resources.getString
 
 data class SetupForm(
     val name: String = "",
@@ -33,7 +43,7 @@ data class SetupForm(
     val phone: String = "",
     val invoicePrefix: String = "INV",
     val fyStartYear: Int = 0,
-    val errors: Map<String, String> = emptyMap(),
+    val errors: Map<String, UiText> = emptyMap(),
     val saving: Boolean = false,
     val failure: String? = null,
     /** Bumped on each rejected submit so the screen can bring the first error into view. */
@@ -95,17 +105,17 @@ object FirmSetupRules {
         updatedAt = now,
     )
 
-    fun validate(form: SetupForm): Map<String, String> = buildMap {
-        if (form.name.isBlank()) put("name", "Business name is required")
-        if (form.stateCode == null) put("state", "Choose the state you are registered in")
-        if (form.addressLine1.isBlank()) put("address", "Address is required for invoices")
-        if (form.city.isBlank()) put("city", "City is required")
+    fun validate(form: SetupForm): Map<String, UiText> = buildMap {
+        if (form.name.isBlank()) put("name", UiText(Res.string.val_firm_name_required))
+        if (form.stateCode == null) put("state", UiText(Res.string.val_firm_state_required))
+        if (form.addressLine1.isBlank()) put("address", UiText(Res.string.val_firm_address_required))
+        if (form.city.isBlank()) put("city", UiText(Res.string.val_firm_city_required))
         Validation.gstinError(form.gstin)?.let { put("gstin", it) }
             ?: Validation.gstinStateMismatch(form.gstin, form.stateCode)?.let { put("gstin", it) }
         Validation.phoneError(form.phone)?.let { put("phone", it) }
-        if (form.invoicePrefix.isBlank()) put("prefix", "Prefix is required")
+        if (form.invoicePrefix.isBlank()) put("prefix", UiText(Res.string.val_firm_prefix_required))
         // GST caps invoice numbers at 16 characters: the prefix plus a 4-digit number must fit.
-        else runCatching { VoucherNumbering.format(form.invoicePrefix.trim(), 1, 4) }.exceptionOrNull()?.let { put("prefix", "Prefix too long: ${it.message}") }
+        else runCatching { VoucherNumbering.format(form.invoicePrefix.trim(), 1, 4) }.exceptionOrNull()?.let { put("prefix", UiText(Res.string.val_firm_prefix_too_long, it.message ?: "")) }
     }
 
     /** Default units as (name, symbol, decimal places). */
@@ -190,7 +200,7 @@ class FirmSetupModel(private val container: AppContainer, private val scope: Cor
                 ensureDefaults(container, firmId)
                 container.activeFirm.select(firmId)
             }.onFailure { e ->
-                _state.update { it.copy(saving = false, failure = e.message ?: "Could not save") }
+                _state.update { it.copy(saving = false, failure = e.message ?: getString(Res.string.firm_could_not_save)) }
             }
         }
     }

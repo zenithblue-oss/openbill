@@ -175,6 +175,7 @@ import app.openbill.ui.res.sync_share_link
 import app.openbill.ui.res.sync_done
 import app.openbill.ui.res.sync_qr_too_long
 import app.openbill.ui.res.sync_qr_content_description
+import app.openbill.ui.res.misc_changes
 
 /** Settings > Sync server (owner only): connect this device, add devices, see what is waiting or refused. */
 @Composable
@@ -614,7 +615,8 @@ private fun LeftCard(sync: SyncManager, left: LeftWorkspace, pending: Long) {
     }
 }
 
-private fun changes(n: Long) = if (n == 1L) "1 change" else "$n changes"
+@Composable
+private fun changes(n: Long) = pluralStringResource(Res.plurals.misc_changes, n.toInt(), n)
 
 /** One line of state: always an icon and words, never colour alone. */
 @Composable

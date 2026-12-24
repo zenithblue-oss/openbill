@@ -1,5 +1,7 @@
 package app.openbill.ui.invoice
 
+import app.openbill.ui.docLabels
+import app.openbill.ui.labelRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -227,7 +229,7 @@ fun InvoiceListScreen(
                 onClick = onNew,
                 expanded = !listState.lastScrolledForward || !listState.canScrollBackward,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(if (docType != null) stringResource(Res.string.invl_new_doc, docLabels(docType).noun) else if (purchases) stringResource(Res.string.invl_new_purchase) else stringResource(Res.string.invl_new_invoice)) },
+                text = { Text(if (docType != null) stringResource(Res.string.invl_new_doc, stringResource(docLabels(docType).noun)) else if (purchases) stringResource(Res.string.invl_new_purchase) else stringResource(Res.string.invl_new_invoice)) },
             )
         },
     ) { padding ->
@@ -314,7 +316,7 @@ fun InvoiceListScreen(
                         supportingContent = {
                             Text(
                                 listOfNotNull(
-                                    docLabels(v.type).title.takeIf { v.type != VoucherType.SALE && v.type != VoucherType.PURCHASE },
+                                    stringResource(docLabels(v.type).title).takeIf { v.type != VoucherType.SALE && v.type != VoucherType.PURCHASE },
                                     v.number ?: stringResource(Res.string.invl_not_numbered),
                                     v.referenceNumber?.takeIf { v.type == VoucherType.PURCHASE }?.let { stringResource(Res.string.invl_bill_number, it) },
                                     Fmt.dateLong(v.date),
@@ -326,7 +328,7 @@ fun InvoiceListScreen(
                         trailingContent = {
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                                 Text(Fmt.inr(v.total), style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false)
-                                StatusChip(v.status, issued = v.type.isIssueOnly(), postedLabel = app.openbill.core.domain.model.Orders.status(v).label.takeIf { v.type == VoucherType.SALES_ORDER || v.type == VoucherType.PURCHASE_ORDER })
+                                StatusChip(v.status, issued = v.type.isIssueOnly(), postedLabel = stringResource(app.openbill.core.domain.model.Orders.status(v).labelRes()).takeIf { v.type == VoucherType.SALES_ORDER || v.type == VoucherType.PURCHASE_ORDER })
                             }
                         },
                         modifier = Modifier

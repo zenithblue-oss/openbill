@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FirmImagePicker.kt -->
+    <string name="img_could_not_use_image">Could not use that image: %1$s</string>
+    <string name="img_unsupported_file">unsupported file</string>
+    <string name="img_no">No %1$s</string>
+    <string name="img_choose_image">Choose image</string>
+    <string name="img_replace">Replace</string>
+    <string name="img_take_photo">Take photo</string>
+    <string name="img_remove">Remove</string>
+    <string name="img_removed">%1$s removed</string>
+    <string name="img_saved">%1$s saved</string>
+
+    <!-- SetupScreen.kt -->
+    <string name="setup_choose_state">Choose state</string>
+    <string name="setup_state_code_supporting">State code %1$s</string>
+    <string name="setup_business">Business</string>
+    <string name="setup_business_name">Business name *</string>
+    <string name="setup_gstin_optional">GSTIN (optional)</string>
+    <string name="setup_leave_blank_gst">Leave blank if you are not GST registered</string>
+    <string name="setup_state">State *</string>
+    <string name="setup_choose_a_state">Choose a state</string>
+    <string name="setup_address">Address *</string>
+    <string name="setup_city">City *</string>
+    <string name="setup_pin_code">PIN code</string>
+    <string name="setup_phone">Phone</string>
+    <string name="setup_invoicing">Invoicing</string>
+    <string name="setup_invoice_number_prefix">Invoice number prefix</string>
+    <string name="setup_invoices_numbered_like">Invoices will be numbered like %1$s-0001</string>
+    <string name="setup_financial_year">Financial year</string>
+    <string name="setup_financial_year_with_months">%1$s (April to March)</string>
+    <string name="setup_set_up_your_business">Set up your business</string>
+    <string name="setup_add_a_business">Add a business</string>
+    <string name="setup_cancel">Cancel</string>
+    <string name="setup_openbill_logo">OpenBill logo</string>
+    <string name="setup_intro">Your data stays on this computer or phone; no account or internet connection is needed (a sync server is optional). Check these details carefully: they are printed on every invoice.</string>
+    <string name="setup_branding_optional">Branding (optional)</string>
+    <string name="setup_business_logo">Business logo</string>
+    <string name="setup_business_logo_hint">PNG or JPG, shown on invoice PDFs.</string>
+    <string name="setup_signature">Signature</string>
+    <string name="setup_signature_hint">A scan of the authorised signature, ideally on white.</string>
+    <string name="setup_start_billing">Start billing</string>
+    <string name="setup_setting_up">Setting up…</string>
+    <string name="setup_sync_connect_device">Already use a sync server? Connect this device instead</string>
+    <string name="setup_fy_date_range">1 April %1$d to 31 March %2$d</string>
+
+    <!-- FirmSetup.kt -->
+    <string name="firm_could_not_save">Could not save</string>
+
+    <!-- BusinessEditScreen.kt -->
+    <string name="biz_could_not_save">Could not save</string>
+    <string name="biz_details_saved">Business details saved</string>
+    <string name="biz_business_details">Business details</string>
+    <string name="biz_intro">These details are printed on every new invoice and PDF.</string>
+    <string name="biz_business_logo">Business logo</string>
+    <string name="biz_business_logo_hint">PNG or JPG, shown on invoice PDFs. Saved right away.</string>
+    <string name="biz_signature">Signature</string>
+    <string name="biz_signature_hint">A scan of the authorised signature, ideally on white.</string>
+    <string name="biz_state_locked">Locked: posted invoices already use this state</string>
+    <string name="biz_changing_state_hint">Changing the state changes how GST is split (CGST + SGST or IGST) on invoices you create from now on.</string>
+    <string name="biz_save_details">Save details</string>
+    <string name="biz_saving">Saving…</string>
+    <string name="biz_discard_message">Your changes to the business details have not been saved.</string>
+</resources>

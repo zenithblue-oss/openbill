@@ -1,5 +1,7 @@
 package app.openbill.ui.more
 
+import app.openbill.ui.labelRes
+import app.openbill.ui.titleRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -210,7 +212,7 @@ fun MoreScreen(
                     val me = Access.current ?: users.firstOrNull { it.isOwner }
                     ListItem(
                         headlineContent = { Text(me?.name ?: stringResource(Res.string.more_owner)) },
-                        supportingContent = { Text(Access.role.label) },
+                        supportingContent = { Text(stringResource(Access.role.labelRes())) },
                         trailingContent = { Text(stringResource(Res.string.more_switch_user), color = MaterialTheme.colorScheme.primary) },
                         colors = listColors,
                         modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.more_switch_user)) { container.appLock.lockNow() },
@@ -278,7 +280,7 @@ fun MoreScreen(
                 val invoiceStyle by remember(firm.id) { container.invoiceStyles.style(firm.id) }.collectAsState()
                 if (can(Permission.SETTINGS)) ListItem(
                     headlineContent = { Text(stringResource(Res.string.more_invoice_templates)) },
-                    supportingContent = { Text(stringResource(Res.string.more_print_options, invoiceStyle.template.title, invoiceStyle.template.paper.label)) },
+                    supportingContent = { Text(stringResource(Res.string.more_print_options, stringResource(invoiceStyle.template.titleRes()), invoiceStyle.template.paper.label)) },
                     leadingContent = { Icon(AppIcons.Invoice, contentDescription = null) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                     colors = listColors,
@@ -438,7 +440,7 @@ fun MoreScreen(
                             selected = appearance.themeMode == mode,
                             onClick = { container.appearance.setThemeMode(mode) },
                             shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                            label = { Text(mode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(stringResource(mode.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }

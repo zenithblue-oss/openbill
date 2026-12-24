@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ledger & Account screens (prefix: led) -->
+    <string name="led_account">Account</string>
+    <string name="led_edit_account">Edit account</string>
+    <string name="led_opening_balance">Opening balance</string>
+    <string name="led_balance">Balance</string>
+    <string name="led_cleared_bank">Cleared (as per bank)</string>
+    <string name="led_bank_reconcile_hint">Tick entries that appear on your bank statement to reconcile. Untick to undo.</string>
+    <string name="led_no_transactions_yet">No transactions yet</string>
+    <string name="led_cleared_on">cleared %1$s</string>
+    <string name="led_ageing_days">%1$s days</string>
+    <string name="led_receivables">Receivables</string>
+    <string name="led_payables">Payables</string>
+    <string name="led_total_to_receive">Total to receive</string>
+    <string name="led_total_to_pay">Total to pay</string>
+    <string name="led_nothing_outstanding">Nothing outstanding</string>
+    <string name="led_party_ledger">Ledger</string>
+    <string name="led_statement_report_cd">Statement report (CSV, PDF)</string>
+    <string name="led_share_payment_reminder">Payment reminder</string>
+    <string name="led_share_statement">Statement</string>
+    <string name="led_receivable">Receivable</string>
+    <string name="led_payable_advance">Payable / advance</string>
+    <string name="led_settled">Settled</string>
+    <string name="led_send_reminder">Send reminder</string>
+    <string name="led_share_statement_button">Share statement</string>
+    <string name="led_receive_payment">Receive payment</string>
+    <string name="led_make_payment">Make payment</string>
+    <string name="led_no_entries_yet">No entries yet</string>
+    <string name="led_dr">Dr</string>
+    <string name="led_cr">Cr</string>
+
+    <!-- Money detail screen (prefix: mdt) -->
+    <string name="mdt_draft">Draft</string>
+    <string name="mdt_received">Received</string>
+    <string name="mdt_paid">Paid</string>
+    <string name="mdt_exchange_gain">Exchange gain</string>
+    <string name="mdt_exchange_loss">Exchange loss</string>
+    <string name="mdt_settlement_discount">Settlement discount (%1$s)</string>
+    <string name="mdt_discount">discount</string>
+    <string name="mdt_settled">Settled</string>
+    <string name="mdt_amount">Amount</string>
+    <string name="mdt_expense_value">Expense value</string>
+    <string name="mdt_input_gst_itc">Input GST (ITC)</string>
+    <string name="mdt_date">Date</string>
+    <string name="mdt_received_into">Received into</string>
+    <string name="mdt_from">From</string>
+    <string name="mdt_paid_from">Paid from</string>
+    <string name="mdt_mode">Mode</string>
+    <string name="mdt_cheque_no">Cheque no.</string>
+    <string name="mdt_reference">Reference</string>
+    <string name="mdt_settled_docs">Settled %1$s</string>
+    <string name="mdt_invoices">invoices</string>
+    <string name="mdt_bills">bills</string>
+    <string name="mdt_none">None</string>
+    <string name="mdt_invoice">Invoice</string>
+    <string name="mdt_on_account_advance">On account (advance)</string>
+    <string name="mdt_settle_open_fifo">Settle open %1$s (oldest first)</string>
+    <string name="mdt_advance_allocated">Advance allocated</string>
+    <string name="mdt_could_not_allocate">Could not allocate</string>
+    <string name="mdt_cancel_doc">Cancel %1$s</string>
+    <string name="mdt_cancel_title">Cancel this entry?</string>
+    <string name="mdt_cancel_body">It keeps its number; its ledger entries are reversed and its allocations stop counting.</string>
+    <string name="mdt_cancel_reason_label">Reason *</string>
+    <string name="mdt_err_reason_required">A reason is required</string>
+    <string name="mdt_cancelled">Cancelled</string>
+    <string name="mdt_cancel_confirm">Cancel entry</string>
+    <string name="mdt_cancel_dismiss">Keep</string>
+</resources>

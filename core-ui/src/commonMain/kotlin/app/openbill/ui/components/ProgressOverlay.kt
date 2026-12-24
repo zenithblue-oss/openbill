@@ -24,11 +24,17 @@ import androidx.compose.ui.unit.dp
 import app.openbill.core.model.Progress
 import app.openbill.ui.format.Fmt
 import app.openbill.ui.theme.Spacing
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.prog_starting
+import app.openbill.ui.res.prog_cancel
+import app.openbill.ui.res.misc_progress_count
+import app.openbill.ui.UiText
 
 /** "42% · 4,200 of 10,000" for a known total, else null. */
-fun Progress.countLabel(): String? {
+fun Progress.countLabel(): UiText? {
     val f = fraction ?: return null
-    return "${(f * 100).toInt()}% · ${Fmt.groupIndian(done.toString())} of ${Fmt.groupIndian(total.toString())}"
+    return UiText(Res.string.misc_progress_count, (f * 100).toInt(), Fmt.groupIndian(done.toString()), Fmt.groupIndian(total.toString()))
 }
 
 /**
@@ -47,13 +53,13 @@ fun ProgressOverlay(progress: Progress?, title: String, modifier: Modifier = Mod
         Card(Modifier.widthIn(min = 280.dp, max = 440.dp).padding(Spacing.lg)) {
             Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                val stage = progress?.stage ?: "Starting…"
+                val stage = progress?.stage ?: stringResource(Res.string.prog_starting)
                 Text(stage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val f = progress?.fraction
                 if (f != null) {
                     LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth())
                     Text(
-                        progress.countLabel().orEmpty(),
+                        progress.countLabel()?.text().orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -61,7 +67,7 @@ fun ProgressOverlay(progress: Progress?, title: String, modifier: Modifier = Mod
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 if (onCancel != null) {
-                    TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
+                    TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) { Text(stringResource(Res.string.prog_cancel)) }
                 }
             }
         }

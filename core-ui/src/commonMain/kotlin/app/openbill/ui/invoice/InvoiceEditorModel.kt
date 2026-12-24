@@ -16,9 +16,23 @@ import app.openbill.core.model.Rate
 import app.openbill.core.tax.TaxMode
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.UiText
 import app.openbill.ui.format.Fmt
 import app.openbill.ui.format.Parse
 import app.openbill.ui.forms.Validation
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.val_line_description_required
+import app.openbill.ui.res.val_line_quantity_positive
+import app.openbill.ui.res.val_line_rate_valid
+import app.openbill.ui.res.val_line_rate_permission
+import app.openbill.ui.res.val_line_discount_permission
+import app.openbill.ui.res.val_line_batch_required
+import app.openbill.ui.res.val_line_free_qty
+import app.openbill.ui.res.val_line_serial_whole_quantity
+import app.openbill.ui.res.val_line_serials_count
+import app.openbill.ui.res.val_line_serial_repeated
+import app.openbill.ui.res.val_line_discount_format
+import app.openbill.ui.res.val_line_discount_max
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -151,37 +165,37 @@ object LineRules {
         }.getOrNull()
     }
 
-    fun validate(form: LineForm, newKey: () -> String): Pair<DraftLine?, Map<String, String>> {
-        val errors = mutableMapOf<String, String>()
-        if (form.description.isBlank()) errors["description"] = "Description is required"
+    fun validate(form: LineForm, newKey: () -> String): Pair<DraftLine?, Map<String, UiText>> {
+        val errors = mutableMapOf<String, UiText>()
+        if (form.description.isBlank()) errors["description"] = UiText(Res.string.val_line_description_required)
         val qty = Parse.quantity(form.quantity)
-        if (qty == null || qty <= Quantity.of(0)) errors["quantity"] = "Enter a quantity above zero"
+        if (qty == null || qty <= Quantity.of(0)) errors["quantity"] = UiText(Res.string.val_line_quantity_positive)
         val rate = Parse.money(form.rate)
-        if (rate == null || rate.paise < 0) errors["rate"] = "Enter a valid rate"
+        if (rate == null || rate.paise < 0) errors["rate"] = UiText(Res.string.val_line_rate_valid)
         if (form.listPrices.isNotEmpty() && !Access.can(Permission.MANAGE_MASTERS)) {
-            if (rate != null && rate !in form.listPrices) errors["rate"] = "Only an owner or manager can change the price"
-            if (form.discount.isNotBlank() && discountAmount(form.discount, Money.of(100_000_00L))?.paise != 0L) errors["discount"] = "Only an owner or manager can give a discount"
+            if (rate != null && rate !in form.listPrices) errors["rate"] = UiText(Res.string.val_line_rate_permission)
+            if (form.discount.isNotBlank() && discountAmount(form.discount, Money.of(100_000_00L))?.paise != 0L) errors["discount"] = UiText(Res.string.val_line_discount_permission)
         }
         Validation.hsnError(form.hsnSac.orEmpty())?.let { errors["hsn"] = it }
-        if (form.trackBatch && form.batchNumber.isBlank()) errors["batch"] = "Enter the batch number"
+        if (form.trackBatch && form.batchNumber.isBlank()) errors["batch"] = UiText(Res.string.val_line_batch_required)
         val free = if (form.freeQuantity.isBlank()) Quantity.of(0) else Parse.quantity(form.freeQuantity)
-        if (free == null || free < Quantity.of(0)) errors["free"] = "Enter a quantity, or leave it empty"
+        if (free == null || free < Quantity.of(0)) errors["free"] = UiText(Res.string.val_line_free_qty)
         val serials = serialList(form.serials)
         if (form.trackSerial && qty != null && free != null) {
             val units = Quantity.ofScaledUnits(qty.scaledUnits + free.scaledUnits)
             when {
-                units.scaledUnits % 10_000L != 0L -> errors[if (free.scaledUnits % 10_000L != 0L) "free" else "quantity"] = "Serial-tracked items need a whole quantity"
-                serials.size.toLong() != units.scaledUnits / 10_000L -> errors["serials"] = "Enter ${units.format()} serial numbers (${serials.size} entered)"
-                serials.distinct().size != serials.size -> errors["serials"] = "A serial number is repeated"
+                units.scaledUnits % 10_000L != 0L -> errors[if (free.scaledUnits % 10_000L != 0L) "free" else "quantity"] = UiText(Res.string.val_line_serial_whole_quantity)
+                serials.size.toLong() != units.scaledUnits / 10_000L -> errors["serials"] = UiText(Res.string.val_line_serials_count, units.format(), serials.size)
+                serials.distinct().size != serials.size -> errors["serials"] = UiText(Res.string.val_line_serial_repeated)
             }
         }
         if (errors.isNotEmpty()) return null to errors
         val gross = InvoiceMath.gross(qty!!, rate!!)
         val discount = discountAmount(form.discount, gross)
         if (discount == null || discount.paise < 0) {
-            errors["discount"] = "Enter an amount or a percentage like 10%"
+            errors["discount"] = UiText(Res.string.val_line_discount_format)
         } else if (discount > gross) {
-            errors["discount"] = "Discount cannot exceed the line value"
+            errors["discount"] = UiText(Res.string.val_line_discount_max)
         }
         if (errors.isNotEmpty()) return null to errors
         return DraftLine(

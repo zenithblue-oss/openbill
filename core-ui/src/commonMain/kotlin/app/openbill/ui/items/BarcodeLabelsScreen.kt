@@ -44,6 +44,7 @@ import app.openbill.ui.components.SelectableChip
 import app.openbill.ui.pdf.LabelStock
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.format.Fmt
+import app.openbill.ui.labelRes
 import app.openbill.ui.pdf.BarcodeLabel
 import app.openbill.ui.pdf.BarcodeLabels
 import app.openbill.ui.pdf.PdfAction
@@ -51,6 +52,22 @@ import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.bcl_barcode_labels
+import app.openbill.ui.res.bcl_could_not_action_labels
+import app.openbill.ui.res.bcl_label_stock
+import app.openbill.ui.res.bcl_labels_count
+import app.openbill.ui.res.bcl_labels_roll_count
+import app.openbill.ui.res.bcl_more_actions
+import app.openbill.ui.res.bcl_no_barcodes_supporting
+import app.openbill.ui.res.bcl_no_barcodes_yet
+import app.openbill.ui.res.bcl_print_price
+import app.openbill.ui.res.bcl_roll_supporting
+import app.openbill.ui.res.bcl_share_pdf
+import app.openbill.ui.res.bcl_sheets_count
 
 /** Labels for the chosen items: each item repeated by its copy count, in list order. */
 fun barcodeLabels(items: List<Item>, copies: Map<String, Int>, withPrice: Boolean): List<BarcodeLabel> =
@@ -92,21 +109,21 @@ fun BarcodeLabelsScreen(
                 container.platform.pdfAction("Barcode-labels", layout, action)
             }
                 .onSuccess { msg -> msg?.let { messages?.show(it) } }
-                .onFailure { messages?.show("Could not ${action.label.lowercase()} the labels: ${it.message}") }
+                .onFailure { messages?.show(getString(Res.string.bcl_could_not_action_labels, getString(action.labelRes()).lowercase(), it.message.orEmpty())) }
             busy = false
         }
     }
 
     Scaffold(
         topBar = {
-            AppTopBar("Barcode labels", onBack = onBack) {
+            AppTopBar(stringResource(Res.string.bcl_barcode_labels), onBack = onBack) {
                 val ready = labels.isNotEmpty() && !busy
-                IconButton(onClick = { run(PdfAction.SHARE) }, enabled = ready) { Icon(Icons.Filled.Share, contentDescription = "Share PDF") }
+                IconButton(onClick = { run(PdfAction.SHARE) }, enabled = ready) { Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.bcl_share_pdf)) }
                 Box {
-                    IconButton(onClick = { menu = true }, enabled = ready) { Icon(Icons.Filled.MoreVert, contentDescription = "More actions") }
+                    IconButton(onClick = { menu = true }, enabled = ready) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.bcl_more_actions)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         listOf(PdfAction.SAVE, PdfAction.PRINT, PdfAction.OPEN).forEach { a ->
-                            DropdownMenuItem(text = { Text(a.label) }, onClick = { menu = false; run(a) })
+                            DropdownMenuItem(text = { Text(stringResource(a.labelRes())) }, onClick = { menu = false; run(a) })
                         }
                     }
                 }
@@ -120,7 +137,7 @@ fun BarcodeLabelsScreen(
                 return@CenteredContent
             }
             if (items.isEmpty()) {
-                EmptyState(Icons.Outlined.ShoppingCart, "No barcodes yet", "Add a barcode to an item to print labels for it.", Modifier.align(Alignment.Center))
+                EmptyState(Icons.Outlined.ShoppingCart, stringResource(Res.string.bcl_no_barcodes_yet), stringResource(Res.string.bcl_no_barcodes_supporting), Modifier.align(Alignment.Center))
                 return@CenteredContent
             }
             LazyColumn {
@@ -130,12 +147,12 @@ fun BarcodeLabelsScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SelectableChip("Print price", withPrice, { withPrice = !withPrice })
+                        SelectableChip(stringResource(Res.string.bcl_print_price), withPrice, { withPrice = !withPrice })
                         SelectableChip(stock.label, stock.roll, { stockPicker = true })
                         val pages = (labels.size + BarcodeLabels.PER_PAGE - 1) / BarcodeLabels.PER_PAGE
                         Text(
-                            if (stock.roll) "${labels.size} ${if (labels.size == 1) "label" else "labels"}, one per page for a label printer"
-                            else "${labels.size} ${if (labels.size == 1) "label" else "labels"} ·$pages ${if (pages == 1) "sheet" else "sheets"} (A4, ${BarcodeLabels.PER_PAGE} per sheet)",
+                            if (stock.roll) pluralStringResource(Res.plurals.bcl_labels_roll_count, labels.size, labels.size)
+                            else pluralStringResource(Res.plurals.bcl_labels_count, labels.size, labels.size) + " ·" + pluralStringResource(Res.plurals.bcl_sheets_count, pages, pages, BarcodeLabels.PER_PAGE),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -159,11 +176,12 @@ fun BarcodeLabelsScreen(
         }
     }
     if (stockPicker) {
+        val rollSupporting = stringResource(Res.string.bcl_roll_supporting)
         app.openbill.ui.components.PickerSheet(
-            title = "Label stock",
+            title = stringResource(Res.string.bcl_label_stock),
             options = LabelStock.entries.toList(),
             label = { it.label },
-            supporting = { if (it.roll) "For label printers (TSC, Zebra, thermal): set the same label size in the printer's settings" else null },
+            supporting = { if (it.roll) rollSupporting else null },
             selected = { it == stock },
             onSelect = { s -> stock = s; runCatching { store.putString(KEY_STOCK, s.name) }; stockPicker = false },
             onDismiss = { stockPicker = false },

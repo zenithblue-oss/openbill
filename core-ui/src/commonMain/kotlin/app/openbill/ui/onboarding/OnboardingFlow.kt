@@ -1,5 +1,10 @@
 package app.openbill.ui.onboarding
 
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.flow_finish_first_run
+import app.openbill.ui.res.flow_finish_replay
+import org.jetbrains.compose.resources.StringResource
+
 /** What the app shows before (or instead of) the main shell. */
 enum class LaunchStage {
     /** Firms are still loading from the database. */
@@ -28,12 +33,12 @@ fun launchStage(firmsLoaded: Boolean, hasFirm: Boolean, onboardingCompleted: Boo
 }
 
 /** Where the introduction was opened from, which decides how it ends. */
-enum class OnboardingMode(val finishLabel: String) {
+enum class OnboardingMode(val finishLabel: String, val labelRes: StringResource) {
     /** First launch: ends in business setup. */
-    FIRST_RUN("Set up my business"),
+    FIRST_RUN("Set up my business", Res.string.flow_finish_first_run),
 
     /** More > View introduction: ends back on More. */
-    REPLAY("Done"),
+    REPLAY("Done", Res.string.flow_finish_replay),
 }
 
 /** Keys the introduction reacts to on desktop. */

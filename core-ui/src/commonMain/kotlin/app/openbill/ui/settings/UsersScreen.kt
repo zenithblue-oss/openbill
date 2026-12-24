@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import app.openbill.ui.labelRes
+import app.openbill.ui.summaryRes
 import app.openbill.core.domain.model.AppUser
 import app.openbill.core.domain.model.AuditEvent
 import app.openbill.core.domain.model.Role
@@ -49,6 +51,36 @@ import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.users_active
+import app.openbill.ui.res.users_active_supporting
+import app.openbill.ui.res.users_add_user
+import app.openbill.ui.res.users_cancel
+import app.openbill.ui.res.users_could_not_save
+import app.openbill.ui.res.users_edit
+import app.openbill.ui.res.users_edit_user
+import app.openbill.ui.res.users_lock_off_hint
+import app.openbill.ui.res.users_lock_on_hint
+import app.openbill.ui.res.users_managers_can_change_settings
+import app.openbill.ui.res.users_managers_settings_supporting
+import app.openbill.ui.res.users_name
+import app.openbill.ui.res.users_new_pin_keep
+import app.openbill.ui.res.users_owner_hint
+import app.openbill.ui.res.users_pin
+import app.openbill.ui.res.users_pin_hint
+import app.openbill.ui.res.users_pins_do_not_match
+import app.openbill.ui.res.users_repeat_pin
+import app.openbill.ui.res.users_role_deactivated
+import app.openbill.ui.res.users_role_summary
+import app.openbill.ui.res.users_save
+import app.openbill.ui.res.users_saved
+import app.openbill.ui.res.users_section_users
+import app.openbill.ui.res.users_someone_already_has_name
+import app.openbill.ui.res.users_title
+import app.openbill.ui.res.users_user_added
+import app.openbill.ui.res.users_what_each_role_can_do
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Owner-only: staff who share this install, each with a role and a PIN of their own. Users are
@@ -60,28 +92,28 @@ fun UsersScreen(container: AppContainer, session: Session, onBack: () -> Unit) {
     val lockOn = container.appLock.isEnabled
     var editing by remember { mutableStateOf<AppUser?>(null) }
     var adding by remember { mutableStateOf(false) }
-    Scaffold(topBar = { AppTopBar("Users and roles", onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.users_title), onBack = onBack) }, snackbarHost = { AppSnackbarHost() }) { padding ->
         CenteredContent(Modifier.padding(padding)) {
             LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl)) {
                 item {
                     Column(Modifier.padding(horizontal = pageGutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text(
                             if (lockOn) {
-                                "Everyone signs in with their own PIN when OpenBill opens or locks. The owner's PIN is the app lock PIN."
+                                stringResource(Res.string.users_lock_on_hint)
                             } else {
-                                "Turn on App lock in More first: its PIN becomes the owner's PIN, and staff then sign in with their own."
+                                stringResource(Res.string.users_lock_off_hint)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        FilledTonalButton(enabled = lockOn, onClick = { adding = true }) { Text("Add user") }
-                        SectionHeader("Users")
+                        FilledTonalButton(enabled = lockOn, onClick = { adding = true }) { Text(stringResource(Res.string.users_add_user)) }
+                        SectionHeader(stringResource(Res.string.users_section_users))
                     }
                 }
                 items(users, key = { it.id }) { u ->
                     ListItem(
                         headlineContent = { Text(u.name) },
-                        supportingContent = { Text("${u.role.label}${if (u.active) "" else " · deactivated"}") },
-                        modifier = Modifier.clickable(role = SemanticsRole.Button, onClickLabel = "Edit") { editing = u },
+                        supportingContent = { Text(if (u.active) stringResource(u.role.labelRes()) else stringResource(Res.string.users_role_deactivated, stringResource(u.role.labelRes()))) },
+                        modifier = Modifier.clickable(role = SemanticsRole.Button, onClickLabel = stringResource(Res.string.users_edit)) { editing = u },
                     )
                 }
                 item {
@@ -89,9 +121,9 @@ fun UsersScreen(container: AppContainer, session: Session, onBack: () -> Unit) {
                     val scope = rememberCoroutineScope()
                     val messages = LocalAppMessages.current
                     ListItem(
-                        headlineContent = { Text("Managers can change this business's settings") },
+                        headlineContent = { Text(stringResource(Res.string.users_managers_can_change_settings)) },
                         supportingContent = {
-                            Text("Default godown, negative stock, numbering, templates and other settings of ${session.firm.name}. Saved with the business and its backups. Users, backups, app lock and adding or deleting a business stay with the owner.")
+                            Text(stringResource(Res.string.users_managers_settings_supporting, session.firm.name))
                         },
                         trailingContent = { Switch(checked = managersSettings, onCheckedChange = null) },
                         modifier = Modifier.toggleable(managersSettings, role = SemanticsRole.Switch) { on ->
@@ -100,15 +132,15 @@ fun UsersScreen(container: AppContainer, session: Session, onBack: () -> Unit) {
                                     val repo = container.repositories.firms
                                     val current = repo.findSettings(session.firm.id) ?: session.settings
                                     repo.saveSettings(current.copy(managersChangeSettings = on))
-                                }.onFailure { messages?.show(it.message ?: "Could not save") }
+                                }.onFailure { messages?.show(it.message ?: getString(Res.string.users_could_not_save)) }
                             }
                         },
                     )
                 }
                 item {
                     Column(Modifier.padding(horizontal = pageGutter), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        SectionHeader("What each role can do")
-                        Role.entries.forEach { r -> Text("${r.label}: ${r.summary}", style = MaterialTheme.typography.bodySmall) }
+                        SectionHeader(stringResource(Res.string.users_what_each_role_can_do))
+                        Role.entries.forEach { r -> Text(stringResource(Res.string.users_role_summary, stringResource(r.labelRes()), stringResource(r.summaryRes())), style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
@@ -136,10 +168,11 @@ private fun UserDialog(container: AppContainer, session: Session, existing: AppU
     val pinOk = if (existing == null) newPinOk else pin.isEmpty() || newPinOk
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(if (existing == null) "Add user" else "Edit ${existing.name}") },
+        title = { Text(if (existing == null) stringResource(Res.string.users_add_user) else stringResource(Res.string.users_edit_user, existing.name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FormField("Name", name, { name = it.filterNot(Char::isISOControl).take(60); error = null }, error = if (nameTaken) "Someone already has this name" else error)
+                val someoneAlreadyHasName = stringResource(Res.string.users_someone_already_has_name)
+                FormField(stringResource(Res.string.users_name), name, { name = it.filterNot(Char::isISOControl).take(60); error = null }, error = if (nameTaken) someoneAlreadyHasName else error)
                 if (!owner) {
                     Column(Modifier.selectableGroup()) {
                         Role.entries.filter { it != Role.OWNER }.forEach { r ->
@@ -149,21 +182,22 @@ private fun UserDialog(container: AppContainer, session: Session, existing: AppU
                             ) {
                                 RadioButton(selected = r == role, onClick = null)
                                 Column(Modifier.padding(start = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs)) {
-                                    Text(r.label, style = MaterialTheme.typography.bodyLarge)
-                                    Text(r.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(r.labelRes()), style = MaterialTheme.typography.bodyLarge)
+                                    Text(stringResource(r.summaryRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                     val hidden = PasswordVisualTransformation()
                     FormField(
-                        if (existing == null) "PIN" else "New PIN (leave empty to keep)", pin, { pin = digits(it) },
+                        if (existing == null) stringResource(Res.string.users_pin) else stringResource(Res.string.users_new_pin_keep), pin, { pin = digits(it) },
                         keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden,
-                        supporting = AppLockController.PIN_HINT,
+                        supporting = stringResource(Res.string.users_pin_hint),
                     )
+                    val pinsDoNotMatch = stringResource(Res.string.users_pins_do_not_match)
                     FormField(
-                        "Repeat PIN", confirm, { confirm = digits(it) }, keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden,
-                        error = "PINs do not match".takeIf { confirm.isNotEmpty() && confirm.length >= pin.length && confirm != pin },
+                        stringResource(Res.string.users_repeat_pin), confirm, { confirm = digits(it) }, keyboardType = KeyboardType.NumberPassword, visualTransformation = hidden,
+                        error = pinsDoNotMatch.takeIf { confirm.isNotEmpty() && confirm.length >= pin.length && confirm != pin },
                     )
                     if (existing != null) {
                         Row(
@@ -171,14 +205,14 @@ private fun UserDialog(container: AppContainer, session: Session, existing: AppU
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Active", style = MaterialTheme.typography.bodyLarge)
-                                Text("A deactivated user cannot sign in; their history stays", style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(Res.string.users_active), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(Res.string.users_active_supporting), style = MaterialTheme.typography.bodySmall)
                             }
                             Switch(checked = active, onCheckedChange = null)
                         }
                     }
                 } else {
-                    Text("The owner signs in with the app lock PIN and always has every permission.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.users_owner_hint), style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -205,12 +239,12 @@ private fun UserDialog(container: AppContainer, session: Session, existing: AppU
                         val details = "{\"name\":\"${user.name.replace("\\", "\\\\").replace("\"", "\\\"")}\",\"role\":\"${user.role.name.lowercase()}\"}"
                         runCatching { container.repositories.audit.record(AuditEvent(container.newId(), session.firm.id, "user", user.id, action = action, detailsJson = details, createdAt = now)) }
                     }.onSuccess {
-                        messages?.show(if (existing == null) "${user.name} added" else "Saved")
+                        messages?.show(if (existing == null) getString(Res.string.users_user_added, user.name) else getString(Res.string.users_saved))
                         close()
-                    }.onFailure { error = it.message ?: "Could not save" }
+                    }.onFailure { error = it.message ?: getString(Res.string.users_could_not_save) }
                 }
-            }) { Text("Save") }
+            }) { Text(stringResource(Res.string.users_save)) }
         },
-        dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(Res.string.users_cancel)) } },
     )
 }

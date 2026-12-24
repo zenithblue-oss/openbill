@@ -35,6 +35,42 @@ import app.openbill.ui.components.PickerSheet
 import app.openbill.ui.format.Fmt
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.bulk_add
+import app.openbill.ui.res.bulk_apply_to_count
+import app.openbill.ui.res.bulk_back
+import app.openbill.ui.res.bulk_cancel
+import app.openbill.ui.res.bulk_category
+import app.openbill.ui.res.bulk_category_exists
+import app.openbill.ui.res.bulk_check_changes
+import app.openbill.ui.res.bulk_could_not_add
+import app.openbill.ui.res.bulk_could_not_save
+import app.openbill.ui.res.bulk_diff_category
+import app.openbill.ui.res.bulk_diff_gst
+import app.openbill.ui.res.bulk_diff_price
+import app.openbill.ui.res.bulk_diff_unit
+import app.openbill.ui.res.bulk_edit_items
+import app.openbill.ui.res.bulk_eg_grocery
+import app.openbill.ui.res.bulk_gst_rate
+import app.openbill.ui.res.bulk_leave_field_hint
+import app.openbill.ui.res.bulk_name
+import app.openbill.ui.res.bulk_name_required
+import app.openbill.ui.res.bulk_new_category
+import app.openbill.ui.res.bulk_no_category
+import app.openbill.ui.res.bulk_none
+import app.openbill.ui.res.bulk_nothing_would_change
+import app.openbill.ui.res.bulk_preview
+import app.openbill.ui.res.bulk_price_error
+import app.openbill.ui.res.bulk_reset_all_to_unchanged
+import app.openbill.ui.res.bulk_sale_price
+import app.openbill.ui.res.bulk_sale_price_supporting
+import app.openbill.ui.res.bulk_saving
+import app.openbill.ui.res.bulk_unchanged
+import app.openbill.ui.res.bulk_unit
+import app.openbill.ui.res.bulk_unit_change_warning
+import app.openbill.ui.res.bulk_updated_items
 
 /**
  * Category picker with "No category" first and, for users who may change masters, a New
@@ -45,39 +81,43 @@ fun ItemCategorySheet(container: AppContainer, firmId: String, selectedId: Strin
     val categories by remember(firmId) { container.repositories.catalog.observeCategories(firmId) }.collectAsState(initial = emptyList())
     var adding by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val noCategoryLabel = stringResource(Res.string.bulk_no_category)
     PickerSheet<ItemCategory?>(
-        title = "Category",
+        title = stringResource(Res.string.bulk_category),
         options = listOf<ItemCategory?>(null) + categories.filter { it.deletedAt == null }.sortedBy { it.name.lowercase() },
-        label = { it?.name ?: "No category" },
+        label = { it?.name ?: noCategoryLabel },
         selected = { it?.id == selectedId },
         key = { it?.id ?: "none" },
         onSelect = { onPick(it?.id) },
         onDismiss = onDismiss,
-        header = if (Access.can(Permission.MANAGE_MASTERS)) ({ TextButton(onClick = { adding = "" }) { Text("New category") } }) else null,
+        header = if (Access.can(Permission.MANAGE_MASTERS)) ({ TextButton(onClick = { adding = "" }) { Text(stringResource(Res.string.bulk_new_category)) } }) else null,
     )
     adding?.let { text ->
         var error by remember { mutableStateOf<String?>(null) }
+        val nameRequired = stringResource(Res.string.bulk_name_required)
+        val categoryExists = stringResource(Res.string.bulk_category_exists)
+        val couldNotAdd = stringResource(Res.string.bulk_could_not_add)
         AlertDialog(
             onDismissRequest = { adding = null },
-            title = { Text("New category") },
-            text = { FormField("Name", text, { adding = it.take(40); error = null }, error = error, placeholder = "e.g. Grocery") },
+            title = { Text(stringResource(Res.string.bulk_new_category)) },
+            text = { FormField(stringResource(Res.string.bulk_name), text, { adding = it.take(40); error = null }, error = error, placeholder = stringResource(Res.string.bulk_eg_grocery)) },
             confirmButton = {
                 TextButton(onClick = {
                     val name = text.trim()
                     when {
-                        name.isEmpty() -> error = "Name is required"
-                        categories.any { it.deletedAt == null && it.name.equals(name, true) } -> error = "This category exists"
+                        name.isEmpty() -> error = nameRequired
+                        categories.any { it.deletedAt == null && it.name.equals(name, true) } -> error = categoryExists
                         else -> scope.launch {
                             val now = container.now()
                             val c = ItemCategory(container.newId(), firmId, name, createdAt = now, updatedAt = now)
                             runCatching { container.repositories.catalog.saveCategory(c) }
                                 .onSuccess { adding = null; onPick(c.id) }
-                                .onFailure { error = it.message ?: "Could not add" }
+                                .onFailure { error = it.message ?: couldNotAdd }
                         }
                     }
-                }) { Text("Add") }
+                }) { Text(stringResource(Res.string.bulk_add)) }
             },
-            dismissButton = { TextButton(onClick = { adding = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { adding = null }) { Text(stringResource(Res.string.bulk_cancel)) } },
         )
     }
 }
@@ -103,37 +143,45 @@ fun BulkItemEditDialog(container: AppContainer, firmId: String, selected: List<I
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
     val priceChange = PriceChange.parse(price)
-    val priceError = if (price.isNotBlank() && priceChange == null) "Enter a price such as 120, or a change such as +10% or -5%" else null
+    val priceError = if (price.isNotBlank() && priceChange == null) stringResource(Res.string.bulk_price_error) else null
     val edit = BulkItemEdit(categoryId, rate, unitId, priceChange)
     val changes = remember(edit, selected) { selected.mapNotNull { old -> edit.apply(old, container.now())?.let { old to it } } }
-    val catName = { id: String? -> if (id == null) "None" else categories.firstOrNull { it.id == id }?.name ?: "?" }
+    val noneText = stringResource(Res.string.bulk_none)
+    val catName = { id: String? -> if (id == null) noneText else categories.firstOrNull { it.id == id }?.name ?: "?" }
     val unitName = { id: String -> units.firstOrNull { it.id == id }?.symbol ?: "?" }
+    val updatedMessage = pluralStringResource(Res.plurals.bulk_updated_items, changes.size, changes.size)
+    val couldNotSave = stringResource(Res.string.bulk_could_not_save)
     AlertDialog(
         onDismissRequest = { if (!saving) onDone(false) },
-        title = { Text(if (preview) "Check ${changes.size} ${if (changes.size == 1) "change" else "changes"}" else "Edit ${selected.size} items") },
+        title = {
+            Text(
+                if (preview) pluralStringResource(Res.plurals.bulk_check_changes, changes.size, changes.size)
+                else stringResource(Res.string.bulk_edit_items, selected.size),
+            )
+        },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (!preview) {
-                    Text("Leave a field as it is to keep each item's own value.", style = MaterialTheme.typography.bodyMedium)
-                    PickerField("Category", when (categoryId) { null -> "Unchanged"; BulkItemEdit.NO_CATEGORY -> "No category"; else -> catName(categoryId) }, { pick = "category" })
-                    PickerField("GST rate", rate?.let { "${Fmt.percent(it)}%" } ?: "Unchanged", { pick = "rate" })
-                    PickerField("Unit", unitId?.let { id -> units.firstOrNull { it.id == id }?.let { "${it.name} (${it.symbol})" } } ?: "Unchanged", { pick = "unit" })
+                    Text(stringResource(Res.string.bulk_leave_field_hint), style = MaterialTheme.typography.bodyMedium)
+                    PickerField(stringResource(Res.string.bulk_category), when (categoryId) { null -> stringResource(Res.string.bulk_unchanged); BulkItemEdit.NO_CATEGORY -> stringResource(Res.string.bulk_no_category); else -> catName(categoryId) }, { pick = "category" })
+                    PickerField(stringResource(Res.string.bulk_gst_rate), rate?.let { "${Fmt.percent(it)}%" } ?: stringResource(Res.string.bulk_unchanged), { pick = "rate" })
+                    PickerField(stringResource(Res.string.bulk_unit), unitId?.let { id -> units.firstOrNull { it.id == id }?.let { "${it.name} (${it.symbol})" } } ?: stringResource(Res.string.bulk_unchanged), { pick = "unit" })
                     FormField(
-                        "Sale price", price, { price = it.take(12) }, error = priceError,
-                        placeholder = "Unchanged", supporting = "New price (120) or change (+10%, -5%), before GST",
+                        stringResource(Res.string.bulk_sale_price), price, { price = it.take(12) }, error = priceError,
+                        placeholder = stringResource(Res.string.bulk_unchanged), supporting = stringResource(Res.string.bulk_sale_price_supporting),
                     )
                     if (categoryId != null || rate != null || unitId != null) {
-                        TextButton(onClick = { categoryId = null; rate = null; unitId = null; price = "" }) { Text("Reset all to unchanged") }
+                        TextButton(onClick = { categoryId = null; rate = null; unitId = null; price = "" }) { Text(stringResource(Res.string.bulk_reset_all_to_unchanged)) }
                     }
-                    if (unitId != null) Text("Changing the unit does not convert stock or past documents; quantities keep their numbers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    if (unitId != null) Text(stringResource(Res.string.bulk_unit_change_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 } else {
-                    if (changes.isEmpty()) Text("Nothing would change: the items already have these values.")
+                    if (changes.isEmpty()) Text(stringResource(Res.string.bulk_nothing_would_change))
                     changes.forEach { (old, new) ->
                         val parts = buildList {
-                            if (old.categoryId != new.categoryId) add("Category ${catName(old.categoryId)} → ${catName(new.categoryId)}")
-                            if (old.taxRate != new.taxRate) add("GST ${Fmt.percent(old.taxRate)}% → ${Fmt.percent(new.taxRate)}%")
-                            if (old.unitId != new.unitId) add("Unit ${unitName(old.unitId)} → ${unitName(new.unitId)}")
-                            if (old.salePrice != new.salePrice) add("Price ${Fmt.inr(old.salePrice)} → ${Fmt.inr(new.salePrice)}")
+                            if (old.categoryId != new.categoryId) add(stringResource(Res.string.bulk_diff_category, catName(old.categoryId), catName(new.categoryId)))
+                            if (old.taxRate != new.taxRate) add(stringResource(Res.string.bulk_diff_gst, Fmt.percent(old.taxRate), Fmt.percent(new.taxRate)))
+                            if (old.unitId != new.unitId) add(stringResource(Res.string.bulk_diff_unit, unitName(old.unitId), unitName(new.unitId)))
+                            if (old.salePrice != new.salePrice) add(stringResource(Res.string.bulk_diff_price, Fmt.inr(old.salePrice), Fmt.inr(new.salePrice)))
                         }
                         ListItem(
                             headlineContent = { Text(old.name) },
@@ -147,22 +195,22 @@ fun BulkItemEditDialog(container: AppContainer, firmId: String, selected: List<I
         },
         confirmButton = {
             if (!preview) {
-                TextButton(enabled = !edit.isEmpty && priceError == null, onClick = { preview = true }) { Text("Preview") }
+                TextButton(enabled = !edit.isEmpty && priceError == null, onClick = { preview = true }) { Text(stringResource(Res.string.bulk_preview)) }
             } else {
                 TextButton(enabled = changes.isNotEmpty() && !saving, onClick = {
                     saving = true
                     failure = null
                     scope.launch {
                         runCatching { container.repositories.catalog.saveItems(changes.map { it.second }) }
-                            .onSuccess { messages?.show("Updated ${changes.size} ${if (changes.size == 1) "item" else "items"}"); onDone(true) }
-                            .onFailure { failure = it.message ?: "Could not save; nothing was changed"; saving = false }
+                            .onSuccess { messages?.show(updatedMessage); onDone(true) }
+                            .onFailure { failure = it.message ?: couldNotSave; saving = false }
                     }
-                }) { Text(if (saving) "Saving…" else "Apply to ${changes.size}") }
+                }) { Text(if (saving) stringResource(Res.string.bulk_saving) else stringResource(Res.string.bulk_apply_to_count, changes.size)) }
             }
         },
         dismissButton = {
-            if (preview) TextButton(enabled = !saving, onClick = { preview = false }) { Text("Back") }
-            else TextButton(onClick = { onDone(false) }) { Text("Cancel") }
+            if (preview) TextButton(enabled = !saving, onClick = { preview = false }) { Text(stringResource(Res.string.bulk_back)) }
+            else TextButton(onClick = { onDone(false) }) { Text(stringResource(Res.string.bulk_cancel)) }
         },
     )
     when (pick) {

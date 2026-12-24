@@ -67,6 +67,9 @@ import app.openbill.ui.components.AppTopBar
 import app.openbill.ui.components.LoadingState
 import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.PickerSheet
+import app.openbill.ui.labelRes
+import app.openbill.ui.titleRes
+import app.openbill.ui.descriptionRes
 import app.openbill.ui.pdf.CopyMode
 import app.openbill.ui.pdf.InvoiceLayout
 import app.openbill.ui.pdf.InvoicePdf
@@ -77,6 +80,27 @@ import app.openbill.ui.pdf.Paper
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.ipdf_could_not_action_pdf
+import app.openbill.ui.res.ipdf_print_receipt_mm
+import app.openbill.ui.res.ipdf_could_not_print
+import app.openbill.ui.res.ipdf_cancel
+import app.openbill.ui.res.ipdf_draft
+import app.openbill.ui.res.ipdf_title
+import app.openbill.ui.res.ipdf_share_pdf
+import app.openbill.ui.res.ipdf_more_actions
+import app.openbill.ui.res.ipdf_thermal_printer
+import app.openbill.ui.res.ipdf_no_printer_found
+import app.openbill.ui.res.ipdf_no_printer_access
+import app.openbill.ui.res.ipdf_saved_as_default
+import app.openbill.ui.res.ipdf_set_as_default
+import app.openbill.ui.res.ipdf_could_not_render_pdf
+import app.openbill.ui.res.ipdf_page_number
+import app.openbill.ui.res.ipdf_page_of
+import app.openbill.ui.res.ipdf_template_for_this_pdf
+import app.openbill.ui.res.ipdf_copy_label
 
 /**
  * In-app PDF viewer. Pages are rendered from the same laid-out draw commands that the PDF is
@@ -129,7 +153,7 @@ fun InvoicePdfScreen(
         scope.launch {
             runCatching { container.platform.invoicePdfAction(d, l, action) }
                 .onSuccess { msg -> msg?.let { messages?.show(it) } }
-                .onFailure { messages?.show("Could not ${action.label.lowercase()} the PDF: ${it.message}") }
+                .onFailure { messages?.show(getString(Res.string.ipdf_could_not_action_pdf, getString(action.labelRes()).lowercase(), it.message.orEmpty())) }
             busy = false
         }
     }
@@ -137,7 +161,7 @@ fun InvoicePdfScreen(
     if (printers.isNotEmpty()) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { printers = emptyList() },
-            title = { Text("Print receipt (${if (style.template.paper == Paper.THERMAL_58) "58" else "80"} mm)") },
+            title = { Text(stringResource(Res.string.ipdf_print_receipt_mm, if (style.template.paper == Paper.THERMAL_58) "58" else "80")) },
             text = {
                 Column {
                     printers.forEach { p ->
@@ -148,36 +172,37 @@ fun InvoicePdfScreen(
                             scope.launch {
                                 runCatching { container.platform.thermalPrint(p, EscPos.receipt(d, style.template.paper)) }
                                     .onSuccess { msg -> msg?.let { messages?.show(it) } }
-                                    .onFailure { messages?.show("Could not print: ${it.message}") }
+                                    .onFailure { messages?.show(getString(Res.string.ipdf_could_not_print, it.message.orEmpty())) }
                                 busy = false
                             }
                         }) { Text(p) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { printers = emptyList() }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { printers = emptyList() }) { Text(stringResource(Res.string.ipdf_cancel)) } },
         )
     }
 
+    val draft = stringResource(Res.string.ipdf_draft)
     Scaffold(
         topBar = {
-            AppTopBar("${voucher?.number ?: "Draft"} PDF", onBack = onBack) {
+            AppTopBar(stringResource(Res.string.ipdf_title, voucher?.number ?: draft), onBack = onBack) {
                 IconButton(onClick = { run(PdfAction.SHARE) }, enabled = layout != null && !busy) {
-                    Icon(Icons.Filled.Share, contentDescription = "Share PDF")
+                    Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.ipdf_share_pdf))
                 }
                 Box {
-                    IconButton(onClick = { menu = true }, enabled = layout != null) { Icon(Icons.Filled.MoreVert, contentDescription = "More actions") }
+                    IconButton(onClick = { menu = true }, enabled = layout != null) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.ipdf_more_actions)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         listOf(PdfAction.IMAGE, PdfAction.PRINT, PdfAction.SAVE, PdfAction.OPEN).forEach { a ->
-                            DropdownMenuItem(text = { Text(a.label) }, onClick = { menu = false; run(a) }, enabled = !busy)
+                            DropdownMenuItem(text = { Text(stringResource(a.labelRes())) }, onClick = { menu = false; run(a) }, enabled = !busy)
                         }
                         if (container.platform.supportsThermalPrint) {
-                            DropdownMenuItem(text = { Text("Thermal printer") }, enabled = !busy, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.ipdf_thermal_printer)) }, enabled = !busy, onClick = {
                                 menu = false
                                 scope.launch {
                                     runCatching { container.platform.thermalPrinters() }
-                                        .onSuccess { if (it.isEmpty()) messages?.show("No printer found. Pair the printer or connect it first.") else printers = it }
-                                        .onFailure { messages?.show(it.message ?: "No printer access") }
+                                        .onSuccess { if (it.isEmpty()) messages?.show(getString(Res.string.ipdf_no_printer_found)) else printers = it }
+                                        .onFailure { messages?.show(it.message ?: getString(Res.string.ipdf_no_printer_access)) }
                                 }
                             })
                         }
@@ -188,6 +213,7 @@ fun InvoicePdfScreen(
         snackbarHost = { AppSnackbarHost() },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            val savedAsDefault = stringResource(Res.string.ipdf_saved_as_default)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.md, vertical = Spacing.xs),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -195,12 +221,12 @@ fun InvoicePdfScreen(
             ) {
                 AssistChip(
                     onClick = { pickTemplate = true },
-                    label = { Text("${style.template.title} · ${style.template.paper.label}") },
+                    label = { Text("${stringResource(style.template.titleRes())} · ${style.template.paper.label}") },
                     trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
                 )
                 AssistChip(
                     onClick = { pickCopies = true },
-                    label = { Text(style.options.copies.label) },
+                    label = { Text(stringResource(style.options.copies.labelRes())) },
                     trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
                 )
                 if (style != defaultStyle) {
@@ -208,8 +234,8 @@ fun InvoicePdfScreen(
                         container.invoiceStyles.update(firmId) { style }
                         template = null
                         copies = null
-                        messages?.show("Saved as the default for new PDFs")
-                    }) { Text("Set as default") }
+                        messages?.show(savedAsDefault)
+                    }) { Text(stringResource(Res.string.ipdf_set_as_default)) }
                 }
             }
             HorizontalDivider()
@@ -229,7 +255,7 @@ fun InvoicePdfScreen(
                     val d = doc ?: return@LaunchedEffect
                     error = null
                     runCatching { layout = InvoicePdf.layout(container, firmId, d, style) }
-                        .onFailure { error = "Could not render the PDF: ${it.message}" }
+                        .onFailure { error = getString(Res.string.ipdf_could_not_render_pdf, it.message.orEmpty()) }
                 }
                 LaunchedEffect(layout, renderPx) {
                     val l = layout ?: return@LaunchedEffect
@@ -237,7 +263,7 @@ fun InvoicePdfScreen(
                         val images = l.pages.indices.mapNotNull { container.platform.renderPagePreview(l, it, renderPx) }
                         pages.clear()
                         pages.addAll(images)
-                    }.onFailure { error = "Could not render the PDF: ${it.message}" }
+                    }.onFailure { error = getString(Res.string.ipdf_could_not_render_pdf, it.message.orEmpty()) }
                 }
                 val listState = rememberLazyListState()
                 val current by remember { derivedStateOf { listState.firstVisibleItemIndex + 1 } }
@@ -276,7 +302,7 @@ fun InvoicePdfScreen(
                                 itemsIndexed(pages) { i, page ->
                                     Image(
                                         page,
-                                        contentDescription = "Page ${i + 1}",
+                                        contentDescription = stringResource(Res.string.ipdf_page_number, i + 1),
                                         contentScale = ContentScale.FillWidth,
                                         modifier = Modifier.width(pageWidth)
                                             .aspectRatio(page.width.toFloat() / page.height)
@@ -296,7 +322,7 @@ fun InvoicePdfScreen(
                                 TextButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(1f) }, enabled = zoom > 1f) {
                                     Text("−", color = MaterialTheme.colorScheme.inverseOnSurface)
                                 }
-                                Text("Page $current of ${pages.size}", style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(Res.string.ipdf_page_of, current, pages.size), style = MaterialTheme.typography.labelLarge)
                                 TextButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(4f) }) {
                                     Text("+", color = MaterialTheme.colorScheme.inverseOnSurface)
                                 }
@@ -310,11 +336,13 @@ fun InvoicePdfScreen(
     }
 
     if (pickTemplate) {
+        val templateTitles = InvoiceTemplate.entries.associateWith { stringResource(it.titleRes()) }
+        val templateDescriptions = InvoiceTemplate.entries.associateWith { stringResource(it.descriptionRes()) }
         PickerSheet(
-            title = "Template for this PDF",
+            title = stringResource(Res.string.ipdf_template_for_this_pdf),
             options = InvoiceTemplate.entries.toList(),
-            label = { it.title },
-            supporting = { "${it.paper.label} · ${it.description}" },
+            label = { templateTitles[it] ?: it.title },
+            supporting = { "${it.paper.label} · ${templateDescriptions[it] ?: it.description}" },
             selected = { it == style.template },
             onSelect = { t -> template = t; pickTemplate = false },
             onDismiss = { pickTemplate = false },
@@ -322,10 +350,11 @@ fun InvoicePdfScreen(
         )
     }
     if (pickCopies) {
+        val copyLabels = CopyMode.entries.associateWith { stringResource(it.labelRes()) }
         PickerSheet(
-            title = "Copy label",
+            title = stringResource(Res.string.ipdf_copy_label),
             options = CopyMode.entries.toList(),
-            label = { it.label },
+            label = { copyLabels[it] ?: it.label },
             selected = { it == style.options.copies },
             onSelect = { c -> copies = c; pickCopies = false },
             onDismiss = { pickCopies = false },

@@ -176,7 +176,16 @@ private fun taxSplit(f: Frame): Float {
     }
 }
 
-internal fun DrawScope.invoiceScene(f: Frame) {
+internal fun DrawScope.invoiceScene(
+    f: Frame,
+    taxInvoice: String,
+    cgstSgst: String,
+    igst: String,
+    cgstRate: String,
+    sgstRate: String,
+    igstRate: String,
+    total: String,
+) {
     val c = f.c
     val cardX = 50f
     val cardY = 22f
@@ -207,7 +216,7 @@ internal fun DrawScope.invoiceScene(f: Frame) {
             addRoundRect(topRounded(cardX, cardY, cardX + cardW, cardY + 48f, 16f))
         }
         clipPath(headClip) { drawRect(c.primary, Offset(cardX, cardY), Size(cardW * head, 48f)) }
-        text(f, "TAX INVOICE", left, cardY + 17f, 10f, c.onPrimary, bold = true, alpha = head)
+        text(f, taxInvoice, left, cardY + 17f, 10f, c.onPrimary, bold = true, alpha = head)
         text(f, "INV-0042", right, cardY + 17f, 10f, c.onPrimary, bold = true, align = 1f, alpha = head)
         text(f, "22 Oct 2026", right, cardY + 33f, 8.5f, c.onPrimary, align = 1f, alpha = head * 0.85f)
         text(f, "Kavya Traders", left, cardY + 33f, 8.5f, c.onPrimary, alpha = head * 0.85f)
@@ -238,8 +247,8 @@ internal fun DrawScope.invoiceScene(f: Frame) {
             roundRect(c.line, chipB[0], chipY - 11f, chipB[1], 22f, 11f, stroke = 1f, alpha = chipsIn2)
         }
         roundRect(c.primaryContainer, pillX, chipY - 11f, pillW, 22f, 11f, alpha = clamp01(chipsIn))
-        text(f, "CGST + SGST", chipA[0] + chipA[1] / 2f, chipY, 9f, mix(c.onPrimaryContainer, c.muted, sel), bold = sel < 0.5f, align = 0.5f, alpha = chipsIn)
-        text(f, "IGST", chipB[0] + chipB[1] / 2f, chipY, 9f, mix(c.muted, c.onPrimaryContainer, sel), bold = sel >= 0.5f, align = 0.5f, alpha = chipsIn2)
+        text(f, cgstSgst, chipA[0] + chipA[1] / 2f, chipY, 9f, mix(c.onPrimaryContainer, c.muted, sel), bold = sel < 0.5f, align = 0.5f, alpha = chipsIn)
+        text(f, igst, chipB[0] + chipB[1] / 2f, chipY, 9f, mix(c.muted, c.onPrimaryContainer, sel), bold = sel >= 0.5f, align = 0.5f, alpha = chipsIn2)
 
         // Tap ripple on the chip being chosen.
         if (!f.reduced && f.ms > 3000f) {
@@ -255,16 +264,16 @@ internal fun DrawScope.invoiceScene(f: Frame) {
         // Tax rows cross-fade between the two splits; the total stays the same.
         val taxIn = f.p(1500f, 420f)
         val ty = chipY + 26f
-        text(f, "CGST 9%", left, ty - 6f * sel, 9f, c.muted, alpha = taxIn * (1f - sel))
+        text(f, cgstRate, left, ty - 6f * sel, 9f, c.muted, alpha = taxIn * (1f - sel))
         text(f, "₹360.00", right, ty - 6f * sel, 9f, c.muted, align = 1f, alpha = taxIn * (1f - sel))
-        text(f, "SGST 9%", left, ty + 16f - 6f * sel, 9f, c.muted, alpha = taxIn * (1f - sel))
+        text(f, sgstRate, left, ty + 16f - 6f * sel, 9f, c.muted, alpha = taxIn * (1f - sel))
         text(f, "₹360.00", right, ty + 16f - 6f * sel, 9f, c.muted, align = 1f, alpha = taxIn * (1f - sel))
-        text(f, "IGST 18%", left, ty + 8f + 6f * (1f - sel) - 8f, 9f, c.muted, alpha = taxIn * sel)
+        text(f, igstRate, left, ty + 8f + 6f * (1f - sel) - 8f, 9f, c.muted, alpha = taxIn * sel)
         text(f, "₹720.00", right, ty + 8f + 6f * (1f - sel) - 8f, 9f, c.muted, align = 1f, alpha = taxIn * sel)
 
         val totalY = cardY + cardH - 22f
         trimmedLine(Offset(left, totalY - 17f), Offset(right, totalY - 17f), f.p(1700f, 420f), c.ink, 1.2f, alpha = 0.7f)
-        text(f, "Total", left, totalY, 12f, c.ink, bold = true, alpha = f.p(1750f, 300f, ::linear))
+        text(f, total, left, totalY, 12f, c.ink, bold = true, alpha = f.p(1750f, 300f, ::linear))
         rollingAmount(f, "₹4,720.00", right, totalY, 13f, c.primary, start = 1850f)
     }
 
@@ -316,7 +325,6 @@ private fun DrawScope.rollingAmount(f: Frame, s: String, rightX: Float, cy: Floa
 // 3. PDF templates fan out and shuffle; a logo stamp drops in; share and print pop.
 // ---------------------------------------------------------------------------------------------
 
-private val templateNames = listOf("GST Detailed", "Modern", "Receipt")
 private const val CARD_W = 118f
 private const val CARD_H = 166f
 
@@ -327,7 +335,7 @@ private fun shufflePhase(f: Frame): Float {
     return step + easeInOut(((base % 2900f) / 760f))
 }
 
-internal fun DrawScope.templatesScene(f: Frame) {
+internal fun DrawScope.templatesScene(f: Frame, templateNames: List<String>) {
     val c = f.c
     val fan = f.p(620f, 760f, ::backOut)
     val phase = shufflePhase(f)
@@ -539,7 +547,7 @@ private fun searchState(f: Frame): Pair<Int, Float> {
     return typed to filter
 }
 
-internal fun DrawScope.partiesScene(f: Frame) {
+internal fun DrawScope.partiesScene(f: Frame, searchPlaceholder: String, foundCount: String) {
     val c = f.c
     val (typed, fl) = searchState(f)
 
@@ -553,7 +561,7 @@ internal fun DrawScope.partiesScene(f: Frame) {
         val q = QUERY.take(typed)
         val tx = 68f
         if (q.isEmpty()) {
-            text(f, "Search parties and items", tx, 41f, 10.5f, c.muted, alpha = sIn * 0.85f)
+            text(f, searchPlaceholder, tx, 41f, 10.5f, c.muted, alpha = sIn * 0.85f)
         } else {
             text(f, q, tx, 41f, 11f, c.ink, bold = true, alpha = sIn)
         }
@@ -563,7 +571,7 @@ internal fun DrawScope.partiesScene(f: Frame) {
             val cx = if (q.isEmpty()) tx - 2f else tx + measure(f, q, 11f, bold = true).size.width + 1.5f
             drawLine(c.primary, Offset(cx, 33f), Offset(cx, 49f), 1.5f)
         }
-        text(f, "2 found", 276f, 41f, 9f, c.primary, bold = true, align = 1f, alpha = fl * sIn)
+        text(f, foundCount, 276f, 41f, 9f, c.primary, bold = true, align = 1f, alpha = fl * sIn)
     }
 
     val rowStep = 54f
@@ -747,7 +755,7 @@ private fun DrawScope.device(
 // 6. Everywhere: Android, Windows and Linux devices slide in, each running OpenBill.
 // ---------------------------------------------------------------------------------------------
 
-internal fun DrawScope.platformsScene(f: Frame) {
+internal fun DrawScope.platformsScene(f: Frame, windows: String, android: String, linux: String) {
     val c = f.c
 
     // Monitor (back layer).
@@ -761,7 +769,7 @@ internal fun DrawScope.platformsScene(f: Frame) {
             roundRect(c.muted, 134f, 162f, 64f, 7f, 3.5f, alpha = a)
             roundRect(c.ink, 92f, 46f, 148f, 102f, 9f, alpha = a * 0.92f)
             miniApp(f, 98f, 52f, 136f, 90f, a, 0f)
-            text(f, "Windows", 166f, 182f, 10f, c.muted, bold = true, align = 0.5f, alpha = f.p(1200f, 400f, ::linear))
+            text(f, windows, 166f, 182f, 10f, c.muted, bold = true, align = 0.5f, alpha = f.p(1200f, 400f, ::linear))
         }
     }
     // Phone (front left).
@@ -773,7 +781,7 @@ internal fun DrawScope.platformsScene(f: Frame) {
             drawOval(c.shadow, Offset(32f, 248f), Size(60f, 8f), alpha = a)
             roundRect(c.ink, 30f, 118f, 62f, 124f, 12f, alpha = a * 0.92f)
             miniApp(f, 34f, 126f, 54f, 108f, a, 0.33f)
-            text(f, "Android", 61f, 266f, 10f, c.muted, bold = true, align = 0.5f, alpha = f.p(1350f, 400f, ::linear))
+            text(f, android, 61f, 266f, 10f, c.muted, bold = true, align = 0.5f, alpha = f.p(1350f, 400f, ::linear))
         }
     }
     // Laptop (front right).
@@ -786,7 +794,7 @@ internal fun DrawScope.platformsScene(f: Frame) {
             roundRect(c.ink, 198f, 146f, 104f, 72f, 7f, alpha = a * 0.92f)
             miniApp(f, 203f, 151f, 94f, 62f, a, 0.66f)
             roundRect(c.muted, 186f, 218f, 128f, 7f, 3.5f, alpha = a)
-            text(f, "Linux", 250f, 242f, 10f, c.muted, bold = true, align = 0.5f, alpha = f.p(1500f, 400f, ::linear))
+            text(f, linux, 250f, 242f, 10f, c.muted, bold = true, align = 0.5f, alpha = f.p(1500f, 400f, ::linear))
         }
     }
 }

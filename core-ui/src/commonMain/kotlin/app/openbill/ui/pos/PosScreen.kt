@@ -94,7 +94,7 @@ import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.needsReference
 import app.openbill.core.domain.service.StockPosition
 import app.openbill.core.domain.usecase.PosCheckout
-import app.openbill.core.domain.usecase.PosCheckout.label
+import app.openbill.ui.labelRes
 import app.openbill.core.domain.usecase.PosSettlement
 import app.openbill.core.domain.usecase.PosTender
 import app.openbill.core.model.Money
@@ -234,6 +234,12 @@ import app.openbill.ui.res.pos_on_party_account
 import app.openbill.ui.res.pos_still_to_pay
 import app.openbill.ui.res.pos_complete_sale
 import app.openbill.ui.res.pos_posting
+import app.openbill.ui.UiText
+import app.openbill.ui.labelRes
+import app.openbill.ui.res.misc_pos_stock_out_with_qty
+import app.openbill.ui.res.misc_pos_stock_out
+import app.openbill.ui.res.misc_pos_stock_low
+import app.openbill.ui.res.misc_pos_stock_in
 import app.openbill.ui.res.pos_back
 
 /** Keys of the POS counter, shown by F1 and the keyboard button. */
@@ -258,15 +264,15 @@ private data class TenderRow(val method: PaymentMethod, val accountId: String?, 
  * text plus whether it is short (out of stock or at/below the low-stock level). Null for services
  * and items without stock tracking. The words carry the state, so it is not colour-only.
  */
-internal fun posStockLabel(item: Item, position: StockPosition?, godownId: String?, unit: String?): Pair<String, Boolean>? {
+internal fun posStockLabel(item: Item, position: StockPosition?, godownId: String?, unit: String?): Pair<UiText, Boolean>? {
     if (!item.trackInventory || item.isService) return null
     val byGodown = position?.byGodown.orEmpty()
     val onHand = if (godownId != null) byGodown[godownId] ?: Quantity.of(0)
     else Quantity.ofScaledUnits(byGodown.values.sumOf { it.scaledUnits })
     return when {
-        onHand <= Quantity.of(0) -> (if (onHand < Quantity.of(0)) "Out of stock (${Fmt.qtyUnit(onHand, unit)})" else "Out of stock") to true
-        item.lowStockLevel?.let { onHand <= it } == true -> "Low stock: ${Fmt.qtyUnit(onHand, unit)}" to true
-        else -> "In stock: ${Fmt.qtyUnit(onHand, unit)}" to false
+        onHand <= Quantity.of(0) -> (if (onHand < Quantity.of(0)) UiText(Res.string.misc_pos_stock_out_with_qty, Fmt.qtyUnit(onHand, unit)) else UiText(Res.string.misc_pos_stock_out)) to true
+        item.lowStockLevel?.let { onHand <= it } == true -> UiText(Res.string.misc_pos_stock_low, Fmt.qtyUnit(onHand, unit)) to true
+        else -> UiText(Res.string.misc_pos_stock_in, Fmt.qtyUnit(onHand, unit)) to false
     }
 }
 
@@ -332,7 +338,11 @@ fun PosScreen(
 
     val msgAddItemBeforeHolding = stringResource(Res.string.pos_add_item_before_holding)
     val msgBillHeldResumeF6 = stringResource(Res.string.pos_bill_held_resume_f6)
-    val partyRateHintTemplate = stringResource(Res.string.pos_party_rate_hint)
+    val partyRateHints = partyPrices.mapNotNull { (itemId, special) ->
+        val item = items.firstOrNull { it.id == itemId }
+        if (item != null) itemId to stringResource(Res.string.pos_party_rate_hint, Fmt.inr(special), Fmt.inr(item.salePrice))
+        else null
+    }.toMap()
     val msgAddItemFirst = stringResource(Res.string.pos_add_item_first)
     val msgTotalMustBeAboveZero = stringResource(Res.string.pos_total_must_be_above_zero)
     val walkInCustomerSummary = stringResource(Res.string.pos_walk_in_customer_summary)
@@ -399,7 +409,7 @@ fun PosScreen(
             false,
             alt,
             special,
-            special?.let { partyRateHintTemplate.replace("%1\$s", Fmt.inr(it)).replace("%2\$s",Fmt.inr(item.salePrice)) },
+            partyRateHints[item.id],
         )
         if (item.trackInventory && !item.isService && (item.trackBatch || item.trackSerial)) {
             lineForm = form
@@ -562,7 +572,7 @@ fun PosScreen(
                         items(shown, key = { it.id }) { item ->
                             val stock = posStockLabel(item, positions[item.id], state.godownId, unitSymbol[item.unitId])
                             val addCd = if (stock != null) {
-                                stringResource(Res.string.pos_add_item_with_stock_cd, item.name, Fmt.inr(item.salePrice), stock.first)
+                                stringResource(Res.string.pos_add_item_with_stock_cd, item.name, Fmt.inr(item.salePrice), stock.first.text())
                             } else {
                                 stringResource(Res.string.pos_add_item_cd, item.name, Fmt.inr(item.salePrice))
                             }
@@ -580,7 +590,7 @@ fun PosScreen(
                                     )
                                     stock?.let { (text, short) ->
                                         Text(
-                                            text,
+                                            text.text(),
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = if (short) FontWeight.Bold else null,
                                             color = if (short) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -885,7 +895,9 @@ private fun PayDialog(
 
     val msgEnterAmountAboveZero = stringResource(Res.string.pos_enter_amount_above_zero)
     val msgAddCashAccountFirst = stringResource(Res.string.pos_add_cash_account_first)
-    val msgAddBankAccountTemplate = stringResource(Res.string.pos_add_bank_account_to_take)
+    val msgAddBankAccountByMethod = PaymentMethod.entries.associateWith { m ->
+        stringResource(Res.string.pos_add_bank_account_to_take, stringResource(m.labelRes()))
+    }
 
     val amounts = rows.map { Parse.money(it.amount) }
     val tendered = amounts.fold(Money.ZERO) { t, a -> t + (a ?: Money.ZERO) }
@@ -902,7 +914,7 @@ private fun PayDialog(
         val tenders = rows.mapIndexed { i, r ->
             val amount = amounts[i]?.takeIf { it > Money.ZERO } ?: run { error = msgEnterAmountAboveZero; return }
             val account = r.accountId ?: run {
-                error = if (r.method == PaymentMethod.CASH) msgAddCashAccountFirst else msgAddBankAccountTemplate.replace("%1\$s",r.method.label())
+                error = if (r.method == PaymentMethod.CASH) msgAddCashAccountFirst else msgAddBankAccountByMethod[r.method]
                 return
             }
             PosTender(r.method, account, amount, r.reference.trim().ifEmpty { null })
@@ -926,13 +938,13 @@ private fun PayDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.Center) {
                             listOf(PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.BANK).forEach { m ->
-                                SelectableChip(m.label(), r.method == m, {
+                                SelectableChip(stringResource(m.labelRes()), r.method == m, {
                                     rows[i] = r.copy(method = m, accountId = accountsFor(m).firstOrNull()?.id)
                                     error = null
                                 })
                             }
                             if (rows.size > 1) {
-                                IconButton(onClick = { rows.removeAt(i) }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.pos_remove_payment_cd, r.method.label())) }
+                                IconButton(onClick = { rows.removeAt(i) }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.pos_remove_payment_cd, stringResource(r.method.labelRes()))) }
                             }
                         }
                         val choices = accountsFor(r.method)
@@ -943,14 +955,14 @@ private fun PayDialog(
                         } else if (choices.isEmpty()) {
                             Text(
                                 if (r.method == PaymentMethod.CASH) stringResource(Res.string.pos_no_cash_account)
-                                else stringResource(Res.string.pos_no_bank_account_to_take, r.method.label()),
+                                else stringResource(Res.string.pos_no_bank_account_to_take, stringResource(r.method.labelRes())),
                                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             OutlinedTextField(
                                 r.amount, { v -> rows[i] = r.copy(amount = v); error = null },
-                                label = { Text(stringResource(Res.string.pos_method_amount, r.method.label())) },
+                                label = { Text(stringResource(Res.string.pos_method_amount, stringResource(r.method.labelRes()))) },
                                 prefix = { Text("₹") },
                                 singleLine = true,
                                 isError = amounts[i] == null && r.amount.isNotBlank(),
@@ -960,7 +972,7 @@ private fun PayDialog(
                             if (r.method != PaymentMethod.CASH) {
                                 OutlinedTextField(
                                     r.reference, { v -> rows[i] = r.copy(reference = v.take(40)); error = null },
-                                    label = { Text(refLabel(r.method) + if (r.method.needsReference(referenceRequired)) " *" else " " + stringResource(Res.string.pos_optional)) },
+                                    label = { Text(stringResource(refLabel(r.method)) + if (r.method.needsReference(referenceRequired)) " *" else " " + stringResource(Res.string.pos_optional)) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -971,7 +983,7 @@ private fun PayDialog(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     listOf(PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.BANK).forEach { m ->
-                        TextButton(onClick = { add(m) }) { Text(stringResource(Res.string.pos_add_payment_method, m.label())) }
+                        TextButton(onClick = { add(m) }) { Text(stringResource(Res.string.pos_add_payment_method, stringResource(m.labelRes()))) }
                     }
                 }
                 AmountRow(stringResource(Res.string.pos_tendered), tendered)

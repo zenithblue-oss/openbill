@@ -90,6 +90,60 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.openbill.ui.BackHandlerSlot
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.onb_app_name
+import app.openbill.ui.res.onb_back
+import app.openbill.ui.res.onb_invoice_art_description
+import app.openbill.ui.res.onb_invoice_body
+import app.openbill.ui.res.onb_invoice_point_numbering
+import app.openbill.ui.res.onb_invoice_point_pos
+import app.openbill.ui.res.onb_invoice_title
+import app.openbill.ui.res.onb_next
+import app.openbill.ui.res.onb_page_n_of_m
+import app.openbill.ui.res.onb_parties_art_description
+import app.openbill.ui.res.onb_parties_body
+import app.openbill.ui.res.onb_parties_title
+import app.openbill.ui.res.onb_platforms_art_description
+import app.openbill.ui.res.onb_platforms_body
+import app.openbill.ui.res.onb_platforms_chip_cli
+import app.openbill.ui.res.onb_platforms_chip_inventory
+import app.openbill.ui.res.onb_platforms_chip_payments
+import app.openbill.ui.res.onb_platforms_chip_reports
+import app.openbill.ui.res.onb_platforms_chip_sync
+import app.openbill.ui.res.onb_platforms_chips_label
+import app.openbill.ui.res.onb_platforms_title
+import app.openbill.ui.res.onb_privacy_art_description
+import app.openbill.ui.res.onb_privacy_body
+import app.openbill.ui.res.onb_privacy_point_no_account
+import app.openbill.ui.res.onb_privacy_point_no_ads
+import app.openbill.ui.res.onb_privacy_point_no_tracking
+import app.openbill.ui.res.onb_privacy_title
+import app.openbill.ui.res.onb_skip
+import app.openbill.ui.res.onb_templates_art_description
+import app.openbill.ui.res.onb_templates_body
+import app.openbill.ui.res.onb_templates_point_share
+import app.openbill.ui.res.onb_templates_title
+import app.openbill.ui.res.onb_welcome_art_description
+import app.openbill.ui.res.onb_welcome_body
+import app.openbill.ui.res.onb_welcome_point_foss
+import app.openbill.ui.res.onb_welcome_point_offline
+import app.openbill.ui.res.onb_welcome_point_privacy
+import app.openbill.ui.res.onb_welcome_title
+import app.openbill.ui.res.scn_cgst_9
+import app.openbill.ui.res.scn_cgst_sgst
+import app.openbill.ui.res.scn_igst
+import app.openbill.ui.res.scn_igst_18
+import app.openbill.ui.res.scn_platform_android
+import app.openbill.ui.res.scn_platform_linux
+import app.openbill.ui.res.scn_platform_windows
+import app.openbill.ui.res.scn_search_found
+import app.openbill.ui.res.scn_search_placeholder
+import app.openbill.ui.res.scn_sgst_9
+import app.openbill.ui.res.scn_tax_invoice
+import app.openbill.ui.res.scn_template_gst_detailed
+import app.openbill.ui.res.scn_template_modern
+import app.openbill.ui.res.scn_template_receipt
+import app.openbill.ui.res.scn_total
 import app.openbill.ui.theme.BrandLogo
 import app.openbill.ui.theme.LocalReducedMotion
 import app.openbill.ui.theme.Motion
@@ -97,6 +151,7 @@ import app.openbill.ui.theme.Spacing
 import app.openbill.ui.theme.platformPrefersKeyboard
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /** Copy and scene for one page of the introduction. All wording is OpenBill's own. */
 private class IntroPage(
@@ -109,53 +164,118 @@ private class IntroPage(
     val scene: androidx.compose.ui.graphics.drawscope.DrawScope.(Frame) -> Unit,
 )
 
-private val pages = listOf(
-    IntroPage(
-        title = "Welcome to OpenBill",
-        body = "Free GST billing, on your device.",
-        points = listOf("Free and open source", "Works offline, no internet needed", "Your data stays with you"),
-        artDescription = "The OpenBill logo building itself: a paper bill with a folded corner, an open ring and a total line.",
-        scene = { welcomeScene(it) },
-    ),
-    IntroPage(
-        title = "GST invoices in seconds",
-        body = "Pick a party, add items, and the tax works itself out: CGST and SGST within your state, IGST outside it.",
-        points = listOf("Place of supply decides the split", "Numbered in order, like INV-0001"),
-        artDescription = "An invoice filling in line by line. The tax switches between CGST plus SGST and IGST while the total stays ₹4,720.00.",
-        scene = { invoiceScene(it) },
-    ),
-    IntroPage(
-        title = "PDFs ready to send",
-        body = "Twelve invoice templates, from detailed GST layouts to 58 mm receipts. Your logo goes on top.",
-        points = listOf("Share, print or save as PDF"),
-        artDescription = "Three invoice templates, GST Detailed, Modern and Receipt, fanning out and taking turns at the front. A logo is stamped on, then share and print buttons appear.",
-        scene = { templatesScene(it) },
-    ),
-    IntroPage(
-        title = "Parties and items at hand",
-        body = "Save customers, suppliers and products once, then pick them on any invoice. Search finds them as you type.",
-        artDescription = "Parties and items arrive in a list. The search box types Ka and the list narrows to Kavya Traders and Kadai, steel.",
-        scene = { partiesScene(it) },
-    ),
-    IntroPage(
-        title = "Private by design",
-        body = "Your bills are stored on this device. Nothing is uploaded.",
-        points = listOf("No account", "No ads", "No tracking"),
-        artDescription = "A phone and a laptop lock their screens. A cloud is crossed out and a shield with a check mark pulses between them.",
-        scene = { privacyScene(it) },
-    ),
-    IntroPage(
-        title = "On your phone and computer",
-        body = "OpenBill runs on Android, Windows and Linux.",
-        chipsLabel = "Coming next",
-        chips = listOf("Inventory", "Payments", "Reports", "Command line", "Self-hosted sync"),
-        artDescription = "A phone, a desktop monitor and a laptop, labelled Android, Windows and Linux, each showing OpenBill.",
-        scene = { platformsScene(it) },
-    ),
-)
+@Composable
+private fun introPages(): List<IntroPage> {
+    val scnTaxInvoice = stringResource(Res.string.scn_tax_invoice)
+    val scnCgstSgst = stringResource(Res.string.scn_cgst_sgst)
+    val scnIgst = stringResource(Res.string.scn_igst)
+    val scnCgstRate = stringResource(Res.string.scn_cgst_9)
+    val scnSgstRate = stringResource(Res.string.scn_sgst_9)
+    val scnIgstRate = stringResource(Res.string.scn_igst_18)
+    val scnTotal = stringResource(Res.string.scn_total)
+    val scnTemplateGstDetailed = stringResource(Res.string.scn_template_gst_detailed)
+    val scnTemplateModern = stringResource(Res.string.scn_template_modern)
+    val scnTemplateReceipt = stringResource(Res.string.scn_template_receipt)
+    val scnSearchPlaceholder = stringResource(Res.string.scn_search_placeholder)
+    val scnSearchFound = stringResource(Res.string.scn_search_found)
+    val scnWindows = stringResource(Res.string.scn_platform_windows)
+    val scnAndroid = stringResource(Res.string.scn_platform_android)
+    val scnLinux = stringResource(Res.string.scn_platform_linux)
+
+    return listOf(
+        IntroPage(
+            title = stringResource(Res.string.onb_welcome_title),
+            body = stringResource(Res.string.onb_welcome_body),
+            points = listOf(
+                stringResource(Res.string.onb_welcome_point_foss),
+                stringResource(Res.string.onb_welcome_point_offline),
+                stringResource(Res.string.onb_welcome_point_privacy),
+            ),
+            artDescription = stringResource(Res.string.onb_welcome_art_description),
+            scene = { welcomeScene(it) },
+        ),
+        IntroPage(
+            title = stringResource(Res.string.onb_invoice_title),
+            body = stringResource(Res.string.onb_invoice_body),
+            points = listOf(
+                stringResource(Res.string.onb_invoice_point_pos),
+                stringResource(Res.string.onb_invoice_point_numbering),
+            ),
+            artDescription = stringResource(Res.string.onb_invoice_art_description),
+            scene = {
+                invoiceScene(
+                    it,
+                    scnTaxInvoice,
+                    scnCgstSgst,
+                    scnIgst,
+                    scnCgstRate,
+                    scnSgstRate,
+                    scnIgstRate,
+                    scnTotal,
+                )
+            },
+        ),
+        IntroPage(
+            title = stringResource(Res.string.onb_templates_title),
+            body = stringResource(Res.string.onb_templates_body),
+            points = listOf(stringResource(Res.string.onb_templates_point_share)),
+            artDescription = stringResource(Res.string.onb_templates_art_description),
+            scene = {
+                templatesScene(
+                    it,
+                    listOf(scnTemplateGstDetailed, scnTemplateModern, scnTemplateReceipt),
+                )
+            },
+        ),
+        IntroPage(
+            title = stringResource(Res.string.onb_parties_title),
+            body = stringResource(Res.string.onb_parties_body),
+            artDescription = stringResource(Res.string.onb_parties_art_description),
+            scene = {
+                partiesScene(
+                    it,
+                    scnSearchPlaceholder,
+                    scnSearchFound,
+                )
+            },
+        ),
+        IntroPage(
+            title = stringResource(Res.string.onb_privacy_title),
+            body = stringResource(Res.string.onb_privacy_body),
+            points = listOf(
+                stringResource(Res.string.onb_privacy_point_no_account),
+                stringResource(Res.string.onb_privacy_point_no_ads),
+                stringResource(Res.string.onb_privacy_point_no_tracking),
+            ),
+            artDescription = stringResource(Res.string.onb_privacy_art_description),
+            scene = { privacyScene(it) },
+        ),
+        IntroPage(
+            title = stringResource(Res.string.onb_platforms_title),
+            body = stringResource(Res.string.onb_platforms_body),
+            chipsLabel = stringResource(Res.string.onb_platforms_chips_label),
+            chips = listOf(
+                stringResource(Res.string.onb_platforms_chip_inventory),
+                stringResource(Res.string.onb_platforms_chip_payments),
+                stringResource(Res.string.onb_platforms_chip_reports),
+                stringResource(Res.string.onb_platforms_chip_cli),
+                stringResource(Res.string.onb_platforms_chip_sync),
+            ),
+            artDescription = stringResource(Res.string.onb_platforms_art_description),
+            scene = {
+                platformsScene(
+                    it,
+                    scnWindows,
+                    scnAndroid,
+                    scnLinux,
+                )
+            },
+        ),
+    )
+}
 
 /** Number of pages, exposed for tests and callers that need it. */
-internal val IntroPageCount: Int get() = pages.size
+internal val IntroPageCount: Int get() = 6
 
 /**
  * The animated introduction. On first launch it ends in business setup; replayed from More it
@@ -163,6 +283,7 @@ internal val IntroPageCount: Int get() = pages.size
  */
 @Composable
 fun OnboardingScreen(mode: OnboardingMode, onFinish: () -> Unit, backHandler: BackHandlerSlot) {
+    val pages = introPages()
     val reduced = LocalReducedMotion.current
     val pager = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
@@ -272,8 +393,8 @@ private fun TopRow(onSkip: () -> Unit, gutter: Dp, buttonModifier: Modifier) {
     ) {
         Image(rememberVectorPainter(BrandLogo.Mark), contentDescription = null, modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(Spacing.sm))
-        Text("OpenBill", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        TextButton(onClick = onSkip, modifier = buttonModifier) { Text("Skip") }
+        Text(stringResource(Res.string.onb_app_name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        TextButton(onClick = onSkip, modifier = buttonModifier) { Text(stringResource(Res.string.onb_skip)) }
     }
 }
 
@@ -439,7 +560,7 @@ private fun Controls(
     modifier: Modifier,
 ) {
     val page = pager.currentPage
-    val last = page == pages.size - 1
+    val last = page == pager.pageCount - 1
     val reduced = LocalReducedMotion.current
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         PageIndicator(pager, Modifier.padding(bottom = Spacing.md))
@@ -448,7 +569,7 @@ private fun Controls(
                 onClick = onBack,
                 enabled = page > 0,
                 modifier = buttonModifier.graphicsLayer { alpha = if (page > 0) 1f else 0f },
-            ) { Text("Back") }
+            ) { Text(stringResource(Res.string.onb_back)) }
             Spacer(Modifier.weight(1f))
             Button(onClick = onNext, modifier = buttonModifier.weight(1f, fill = false)) {
                 AnimatedContent(
@@ -464,10 +585,10 @@ private fun Controls(
                     label = "cta",
                 ) { isLast ->
                     if (isLast) {
-                        Text(mode.finishLabel, textAlign = TextAlign.Center)
+                        Text(stringResource(mode.labelRes), textAlign = TextAlign.Center)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Next")
+                            Text(stringResource(Res.string.onb_next))
                             Spacer(Modifier.width(Spacing.sm))
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
@@ -483,11 +604,11 @@ private fun Controls(
 private fun PageIndicator(pager: PagerState, modifier: Modifier = Modifier) {
     val active = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.outlineVariant
-    val count = pages.size
+    val count = pager.pageCount
     val dot = 8.dp
     val pill = 28.dp
     val gap = 8.dp
-    val label = "Page ${pager.currentPage + 1} of $count"
+    val label = stringResource(Res.string.onb_page_n_of_m, pager.currentPage + 1, count)
     Canvas(
         modifier
             .size(width = dot * (count - 1) + pill + gap * (count - 1), height = dot)

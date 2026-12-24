@@ -110,7 +110,20 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.getString
+import app.openbill.ui.UiText
 import app.openbill.ui.res.Res
+import app.openbill.ui.res.val_item_name_required
+import app.openbill.ui.res.val_item_unit_required
+import app.openbill.ui.res.val_item_quantity
+import app.openbill.ui.res.val_item_quantity_positive
+import app.openbill.ui.res.val_item_opening_batch_serial
+import app.openbill.ui.res.val_item_barcode_chars
+import app.openbill.ui.res.val_item_batch_and_serial
+import app.openbill.ui.res.val_item_alt_unit_diff
+import app.openbill.ui.res.val_item_alt_factor
+import app.openbill.ui.res.val_item_not_found
+import app.openbill.ui.res.val_item_could_not_remove
+import app.openbill.ui.res.val_item_could_not_save
 import app.openbill.ui.res.item_added
 import app.openbill.ui.res.item_alt_holds
 import app.openbill.ui.res.item_alt_supporting
@@ -448,7 +461,7 @@ data class ItemForm(
     val openingCost: String = "",
     /** The business's custom item fields (label to value), plus any label this item still has that was removed since. */
     val custom: List<Pair<String, String>> = emptyList(),
-    val errors: Map<String, String> = emptyMap(),
+    val errors: Map<String, UiText> = emptyMap(),
     val saving: Boolean = false,
     val failure: String? = null,
     /** Bumped on each rejected save so the screen can scroll the first error into view. */
@@ -463,24 +476,24 @@ object ItemRules {
     fun hasChanges(baseline: ItemForm?, current: ItemForm): Boolean =
         baseline != null && content(baseline) != content(current)
 
-    fun validate(form: ItemForm): Map<String, String> = buildMap {
-        if (form.name.isBlank()) put("name", "Name is required")
-        if (form.unitId == null) put("unit", "Choose a unit")
+    fun validate(form: ItemForm): Map<String, UiText> = buildMap {
+        if (form.name.isBlank()) put("name", UiText(Res.string.val_item_name_required))
+        if (form.unitId == null) put("unit", UiText(Res.string.val_item_unit_required))
         Validation.hsnError(form.hsnSac)?.let { put("hsn", it) }
         Validation.moneyError(form.salePrice)?.let { put("sale", it) }
         Validation.moneyError(form.purchasePrice)?.let { put("purchase", it) }
-        if (form.lowStock.isNotBlank() && Parse.quantity(form.lowStock) == null) put("low", "Enter a quantity")
-        if (form.trackInventory && !form.isService && form.reorder.isNotBlank() && Parse.quantity(form.reorder)?.let { it.scaledUnits > 0 } != true) put("reorder", "Enter a quantity above zero")
-        if (form.openingQty.isNotBlank() && (Parse.quantity(form.openingQty)?.let { it.scaledUnits < 0 } != false)) put("opening", "Enter a quantity")
+        if (form.lowStock.isNotBlank() && Parse.quantity(form.lowStock) == null) put("low", UiText(Res.string.val_item_quantity))
+        if (form.trackInventory && !form.isService && form.reorder.isNotBlank() && Parse.quantity(form.reorder)?.let { it.scaledUnits > 0 } != true) put("reorder", UiText(Res.string.val_item_quantity_positive))
+        if (form.openingQty.isNotBlank() && (Parse.quantity(form.openingQty)?.let { it.scaledUnits < 0 } != false)) put("opening", UiText(Res.string.val_item_quantity))
         Validation.moneyError(form.openingCost)?.let { put("openingCost", it) }
         // The opening adjustment needs batch or serial numbers it cannot collect; failing after the item is saved would duplicate it on retry.
         if (form.openingQty.isNotBlank() && form.trackInventory && !form.isService && (form.trackBatch || form.trackSerial) && "opening" !in this)
-            put("opening", "Batch and serial items get stock from a purchase, not an opening quantity")
-        if (form.barcode.isNotBlank() && form.barcode.any { it.code !in 32..126 }) put("barcode", "Use letters, digits and symbols only")
-        if (form.trackInventory && !form.isService && form.trackBatch && form.trackSerial) put("serial", "Use batches or serial numbers, not both")
+            put("opening", UiText(Res.string.val_item_opening_batch_serial))
+        if (form.barcode.isNotBlank() && form.barcode.any { it.code !in 32..126 }) put("barcode", UiText(Res.string.val_item_barcode_chars))
+        if (form.trackInventory && !form.isService && form.trackBatch && form.trackSerial) put("serial", UiText(Res.string.val_item_batch_and_serial))
         if (form.altUnitId != null) {
-            if (form.altUnitId == form.unitId) put("altUnit", "Choose a different unit")
-            if (Parse.quantity(form.altFactor)?.let { it.scaledUnits > 0 } != true) put("altFactor", "Enter how many units it holds")
+            if (form.altUnitId == form.unitId) put("altUnit", UiText(Res.string.val_item_alt_unit_diff))
+            if (Parse.quantity(form.altFactor)?.let { it.scaledUnits > 0 } != true) put("altFactor", UiText(Res.string.val_item_alt_factor))
         }
     }
 }
@@ -510,7 +523,7 @@ class ItemEditorModel(
                 val item = container.repositories.catalog.findItem(itemId)
                 existing = item
                 _state.value = if (item == null) {
-                    ItemForm(loaded = true, failure = "Item not found")
+                    ItemForm(loaded = true, failure = getString(Res.string.val_item_not_found))
                 } else {
                     ItemForm(
                         loaded = true,
@@ -554,7 +567,7 @@ class ItemEditorModel(
         scope.launch {
             runCatching { container.repositories.catalog.archiveItem(id, container.now()) }
                 .onSuccess { onDone(existing) }
-                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: "Could not remove") } }
+                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: getString(Res.string.val_item_could_not_remove)) } }
         }
     }
 
@@ -629,7 +642,7 @@ class ItemEditorModel(
                 baseline = _state.value
                 onSaved(saved)
             }
-                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: "Could not save") } }
+                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: getString(Res.string.val_item_could_not_save)) } }
         }
     }
 }
@@ -696,7 +709,7 @@ fun ItemEditScreen(
         }
         CenteredContent(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             FormColumn(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = pageGutter, vertical = Spacing.sm)) {
-                FormField(stringResource(Res.string.item_name_required), form.name, { v -> model.edit { it.copy(name = v) } }, error = form.errors["name"], capitalization = KeyboardCapitalization.Words)
+                FormField(stringResource(Res.string.item_name_required), form.name, { v -> model.edit { it.copy(name = v) } }, error = form.errors["name"]?.text(), capitalization = KeyboardCapitalization.Words)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     SelectableChip(stringResource(Res.string.item_goods), !form.isService, { model.edit { it.copy(isService = false) } })
                     SelectableChip(stringResource(Res.string.item_service), form.isService, { model.edit { it.copy(isService = true) } })
@@ -720,13 +733,13 @@ fun ItemEditScreen(
                     stringResource(Res.string.item_unit_required),
                     units.firstOrNull { it.id == form.unitId }?.let { "${it.name} (${it.symbol})" } ?: "",
                     { pickUnit = true },
-                    error = form.errors["unit"],
+                    error = form.errors["unit"]?.text(),
                 )
                 PickerField(
                     stringResource(Res.string.item_alternate_unit),
                     units.firstOrNull { it.id == form.altUnitId }?.let { "${it.name} (${it.symbol})" } ?: "",
                     { pickAltUnit = true },
-                    error = form.errors["altUnit"],
+                    error = form.errors["altUnit"]?.text(),
                     placeholder = stringResource(Res.string.item_alternate_unit_placeholder),
                 )
                 if (form.altUnitId != null) {
@@ -734,7 +747,7 @@ fun ItemEditScreen(
                     val unit = units.firstOrNull { it.id == form.unitId }?.symbol.orEmpty()
                     FormField(
                         stringResource(Res.string.item_alt_holds, alt), form.altFactor, { v -> model.edit { it.copy(altFactor = v) } },
-                        error = form.errors["altFactor"], keyboardType = KeyboardType.Decimal, suffix = unit,
+                        error = form.errors["altFactor"]?.text(), keyboardType = KeyboardType.Decimal, suffix = unit,
                         supporting = stringResource(Res.string.item_alt_supporting, alt, unit),
                     )
                     TextButton(onClick = { model.edit { it.copy(altUnitId = null, altFactor = "") } }) { Text(stringResource(Res.string.item_no_alternate_unit)) }
@@ -743,7 +756,7 @@ fun ItemEditScreen(
                     stringResource(if (form.isService) Res.string.item_sac_code_label else Res.string.item_hsn_code_label),
                     form.hsnSac,
                     { v -> model.edit { it.copy(hsnSac = v.filter(Char::isDigit).take(8)) } },
-                    error = form.errors["hsn"],
+                    error = form.errors["hsn"]?.text(),
                     keyboardType = KeyboardType.Number,
                     supporting = stringResource(Res.string.item_hsn_digits_supporting),
                 )
@@ -779,7 +792,7 @@ fun ItemEditScreen(
                     stringResource(Res.string.item_sale_price_before_gst),
                     form.salePrice,
                     { v -> model.edit { it.copy(salePrice = v) } },
-                    error = form.errors["sale"],
+                    error = form.errors["sale"]?.text(),
                     keyboardType = KeyboardType.Decimal,
                     prefix = "₹",
                     supporting = stringResource(Res.string.item_sale_price_supporting),
@@ -788,7 +801,7 @@ fun ItemEditScreen(
                     stringResource(Res.string.item_purchase_price),
                     form.purchasePrice,
                     { v -> model.edit { it.copy(purchasePrice = v) } },
-                    error = form.errors["purchase"],
+                    error = form.errors["purchase"]?.text(),
                     keyboardType = KeyboardType.Decimal,
                     prefix = "₹",
                     imeAction = ImeAction.Done,
@@ -800,14 +813,14 @@ fun ItemEditScreen(
                         // An item uses batches or serials, never both: switching one on turns the other off.
                         SwitchRow(stringResource(Res.string.item_batch_and_expiry), stringResource(Res.string.item_batch_and_expiry_supporting), form.trackBatch, { v -> model.edit { it.copy(trackBatch = v, trackSerial = it.trackSerial && !v) } })
                         SwitchRow(stringResource(Res.string.item_serial_imei), stringResource(Res.string.item_serial_imei_supporting), form.trackSerial, { v -> model.edit { it.copy(trackSerial = v, trackBatch = it.trackBatch && !v) } })
-                        form.errors["serial"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        form.errors["serial"]?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             FormField(
                                 stringResource(Res.string.item_low_stock_level),
                                 form.lowStock,
                                 { v -> model.edit { it.copy(lowStock = v) } },
                                 Modifier.weight(1f),
-                                error = form.errors["low"],
+                                error = form.errors["low"]?.text(),
                                 keyboardType = KeyboardType.Decimal,
                                 supporting = stringResource(Res.string.item_low_stock_supporting),
                             )
@@ -816,7 +829,7 @@ fun ItemEditScreen(
                                 form.reorder,
                                 { v -> model.edit { it.copy(reorder = v) } },
                                 Modifier.weight(1f),
-                                error = form.errors["reorder"],
+                                error = form.errors["reorder"]?.text(),
                                 keyboardType = KeyboardType.Decimal,
                                 supporting = stringResource(Res.string.item_reorder_supporting),
                             )
@@ -828,7 +841,7 @@ fun ItemEditScreen(
                                     form.openingQty,
                                     { v -> model.edit { it.copy(openingQty = v) } },
                                     Modifier.weight(1f),
-                                    error = form.errors["opening"],
+                                    error = form.errors["opening"]?.text(),
                                     keyboardType = KeyboardType.Decimal,
                                 )
                                 FormField(
@@ -836,7 +849,7 @@ fun ItemEditScreen(
                                     form.openingCost,
                                     { v -> model.edit { it.copy(openingCost = v) } },
                                     Modifier.weight(1f),
-                                    error = form.errors["openingCost"],
+                                    error = form.errors["openingCost"]?.text(),
                                     keyboardType = KeyboardType.Decimal,
                                     prefix = "₹",
                                 )
@@ -858,7 +871,7 @@ fun ItemEditScreen(
                     stringResource(Res.string.item_barcode),
                     form.barcode,
                     { v -> model.edit { it.copy(barcode = v.trim()) } },
-                    error = form.errors["barcode"],
+                    error = form.errors["barcode"]?.text(),
                     supporting = stringResource(Res.string.item_barcode_supporting),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

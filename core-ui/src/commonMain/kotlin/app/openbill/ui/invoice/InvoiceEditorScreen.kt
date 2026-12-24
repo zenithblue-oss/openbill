@@ -1,5 +1,6 @@
 package app.openbill.ui.invoice
 
+import app.openbill.ui.docLabels
 import kotlinx.coroutines.launch
 
 import app.openbill.ui.barcode.BarcodeScanButton
@@ -80,6 +81,7 @@ import app.openbill.core.tax.TaxTreatment
 import app.openbill.ui.AppContainer
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
+import app.openbill.ui.UiText
 import app.openbill.ui.components.AmountRow
 import app.openbill.ui.components.AnimatedMoney
 import app.openbill.ui.components.AppTopBar
@@ -252,6 +254,8 @@ fun InvoiceEditorScreen(
     val model = remember(voucherId) { InvoiceEditorModel(container, session, voucherId, scope, newType, returnOf) }
     val state by model.state.collectAsState()
     val doc = docLabels(state.type)
+    val docTitle = stringResource(doc.title)
+    val docNoun = stringResource(doc.noun)
     val purchaseSide = state.type.isPurchaseSide()
     val godowns by remember { container.repositories.catalog.observeGodowns(session.firm.id) }.collectAsState(initial = emptyList())
     var pickGodown by remember { mutableStateOf(false) }
@@ -286,7 +290,7 @@ fun InvoiceEditorScreen(
     var lineForm by remember { mutableStateOf<LineForm?>(null) }
     var chargeForm by remember { mutableStateOf<ChargeForm?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    var filingWarning by remember { mutableStateOf<String?>(null) }
+    var filingWarning by remember { mutableStateOf<UiText?>(null) }
     /** Item and the line rate that differs from its master price, offered as an update. */
     var priceChange by remember { mutableStateOf<Pair<app.openbill.core.domain.model.Item, Money>?>(null) }
     var totalsOpen by rememberSaveable { mutableStateOf(false) }
@@ -304,8 +308,8 @@ fun InvoiceEditorScreen(
         // Save/post failures render below the notes, off-screen on most windows.
         if (state.failure != null) scroll.animateScrollTo(scroll.maxValue)
     }
-    val docIssuedText = stringResource(Res.string.ied_doc_issued, doc.title)
-    val docPostedText = stringResource(Res.string.ied_doc_posted, doc.title)
+    val docIssuedText = stringResource(Res.string.ied_doc_issued, docTitle)
+    val docPostedText = stringResource(Res.string.ied_doc_posted, docTitle)
     val draftSavedText = stringResource(Res.string.ied_draft_saved)
     val finished: (String, Boolean) -> Unit = { id, posted ->
         messages?.show(if (posted) (if (state.type.isIssueOnly()) docIssuedText else docPostedText) else draftSavedText)
@@ -315,7 +319,7 @@ fun InvoiceEditorScreen(
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
-            topBar = { AppTopBar(if (voucherId == null) stringResource(Res.string.ied_new_doc, doc.noun) else stringResource(Res.string.ied_edit_draft), onBack = requestClose) },
+            topBar = { AppTopBar(if (voucherId == null) stringResource(Res.string.ied_new_doc, docNoun) else stringResource(Res.string.ied_edit_draft), onBack = requestClose) },
             bottomBar = {
                 if (state.loaded) {
                     TotalsBar(
@@ -343,7 +347,7 @@ fun InvoiceEditorScreen(
                         state.party,
                         state.errors["party"],
                         if (purchaseSide) stringResource(Res.string.ied_supplier_required) else stringResource(Res.string.ied_bill_to_required),
-                        if (purchaseSide) stringResource(Res.string.ied_supplier_you_are_buying_from) else stringResource(Res.string.ied_customer_this_doc_is_for, doc.noun),
+                        if (purchaseSide) stringResource(Res.string.ied_supplier_you_are_buying_from) else stringResource(Res.string.ied_customer_this_doc_is_for, docNoun),
                     ) { pickParty = true }
                     if (state.type == VoucherType.SALE) CreditTermsNote(container, session, state.party, model.parsedDate(), state.summary?.grandTotal)
                     if (purchaseSide && state.type != VoucherType.PURCHASE_ORDER) {
@@ -371,12 +375,12 @@ fun InvoiceEditorScreen(
                     }
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            DateField(stringResource(Res.string.ied_doc_date, doc.title), date, { model.setDate(it.toString()) }, Modifier.weight(1f), error = state.errors["date"])
+                            DateField(stringResource(Res.string.ied_doc_date, docTitle), date, { model.setDate(it.toString()) }, Modifier.weight(1f), error = state.errors["date"])
                             PickerField(stringResource(Res.string.ied_place_of_supply), Fmt.stateName(state.placeOfSupply), { pickPos = true }, Modifier.weight(1f), supporting = supplyNote)
                         }
                     } else {
                         // Stacked on phones so a long state name never wraps inside a half-width field.
-                        DateField(stringResource(Res.string.ied_doc_date, doc.title), date, { model.setDate(it.toString()) }, error = state.errors["date"])
+                        DateField(stringResource(Res.string.ied_doc_date, docTitle), date, { model.setDate(it.toString()) }, error = state.errors["date"])
                         PickerField(stringResource(Res.string.ied_place_of_supply), Fmt.stateName(state.placeOfSupply), { pickPos = true }, supporting = supplyNote)
                     }
 
@@ -443,10 +447,10 @@ fun InvoiceEditorScreen(
                     DocumentFieldsSection(state.type, state.fields, state.errors, model::setFields, model::setCustomLabels)
 
                     SectionHeader(stringResource(Res.string.ied_notes))
-                    FormField(stringResource(Res.string.ied_notes_terms_printed, doc.noun), state.notes, model::setNotes, singleLine = false)
+                    FormField(stringResource(Res.string.ied_notes_terms_printed, docNoun), state.notes, model::setNotes, singleLine = false)
                     state.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Text(
-                        (if (state.type.isIssueOnly()) stringResource(Res.string.ied_number_assigned_when_issue, doc.noun) else stringResource(Res.string.ied_number_assigned_when_post, doc.noun)) +
+                        (if (state.type.isIssueOnly()) stringResource(Res.string.ied_number_assigned_when_issue, docNoun) else stringResource(Res.string.ied_number_assigned_when_post, docNoun)) +
                             when {
                                 state.type.isIssueOnly() -> " " + stringResource(Res.string.ied_does_not_affect_stock_or_accounts)
                                 state.type != VoucherType.SALE || godowns.isNotEmpty() -> " " + stringResource(Res.string.ied_posting_updates_stock)
@@ -543,7 +547,7 @@ fun InvoiceEditorScreen(
 
     if (confirmDiscard) {
         DiscardChangesDialog(
-            message = stringResource(Res.string.ied_discard_changes_message, doc.noun),
+            message = stringResource(Res.string.ied_discard_changes_message, docNoun),
             onDiscard = { confirmDiscard = false; onClose() },
             onKeepEditing = { confirmDiscard = false },
             onSave = { confirmDiscard = false; model.save(post = false, onDone = finished) },
@@ -554,7 +558,7 @@ fun InvoiceEditorScreen(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { filingWarning = null },
             title = { Text(stringResource(Res.string.ied_past_gst_filing_period)) },
-            text = { Text(text) },
+            text = { Text(text.text()) },
             confirmButton = {
                 TextButton(onClick = {
                     filingWarning = null
@@ -620,7 +624,7 @@ fun InvoiceEditorScreen(
             header = {
                 ListItem(
                     headlineContent = { Text(stringResource(Res.string.ied_new_party)) },
-                    supportingContent = { Text(if (purchaseSide) stringResource(Res.string.ied_add_supplier_without_leaving, doc.noun) else stringResource(Res.string.ied_add_customer_without_leaving, doc.noun)) },
+                    supportingContent = { Text(if (purchaseSide) stringResource(Res.string.ied_add_supplier_without_leaving, docNoun) else stringResource(Res.string.ied_add_customer_without_leaving, docNoun)) },
                     leadingContent = { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier.clickable(role = Role.Button) {
@@ -873,7 +877,7 @@ internal fun LineEditor(
     slabDate: kotlinx.datetime.LocalDate,
     purchase: Boolean,
     preview: (LineForm) -> Money?,
-    onSave: (LineForm) -> Map<String, String>,
+    onSave: (LineForm) -> Map<String, UiText>,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
     /** Foreign-currency invoice: rates and discounts are typed in this currency. */
@@ -882,7 +886,7 @@ internal fun LineEditor(
     // While the editor animates out (form == null) it keeps showing the last edited values.
     val holder = remember { object { var last = LineForm() } }
     var edit by remember(form) { mutableStateOf(form ?: holder.last) }
-    var errors by remember(form) { mutableStateOf(emptyMap<String, String>()) }
+    var errors by remember(form) { mutableStateOf(emptyMap<String, UiText>()) }
     var pickRate by remember { mutableStateOf(false) }
     if (form != null) holder.last = edit
     val current = edit
@@ -894,12 +898,12 @@ internal fun LineEditor(
         onClose = onDismiss,
     ) {
         FormColumn {
-            FormField(stringResource(Res.string.ied_description_required), current.description, { edit = edit.copy(description = it) }, error = errors["description"])
+            FormField(stringResource(Res.string.ied_description_required), current.description, { edit = edit.copy(description = it) }, error = errors["description"]?.text())
             FormField(
                 stringResource(Res.string.ied_hsn_sac),
                 current.hsnSac.orEmpty(),
                 { edit = edit.copy(hsnSac = it.filter(Char::isDigit).take(8)) },
-                error = errors["hsn"],
+                error = errors["hsn"]?.text(),
                 keyboardType = KeyboardType.Number,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -907,7 +911,7 @@ internal fun LineEditor(
                     stringResource(Res.string.ied_quantity),
                     current.quantity,
                     { edit = edit.copy(quantity = it) },
-                    error = errors["quantity"],
+                    error = errors["quantity"]?.text(),
                     keyboardType = KeyboardType.Decimal,
                     suffix = current.unit,
                     modifier = Modifier.weight(1f),
@@ -916,7 +920,7 @@ internal fun LineEditor(
                     stringResource(Res.string.ied_rate),
                     current.rate,
                     { edit = edit.copy(rate = it) },
-                    error = errors["rate"],
+                    error = errors["rate"]?.text(),
                     keyboardType = KeyboardType.Decimal,
                     prefix = if (currency == null) "₹" else "$currency ",
                     modifier = Modifier.weight(1f),
@@ -935,7 +939,7 @@ internal fun LineEditor(
                 stringResource(Res.string.ied_discount),
                 current.discount,
                 { edit = edit.copy(discount = it) },
-                error = errors["discount"],
+                error = errors["discount"]?.text(),
                 supporting = if (currency != null) stringResource(Res.string.ied_discount_supporting_in_currency, currency) else stringResource(Res.string.ied_discount_supporting),
                 imeAction = ImeAction.Done,
                 onImeAction = { errors = onSave(edit) },
@@ -944,7 +948,7 @@ internal fun LineEditor(
                 stringResource(Res.string.ied_free_quantity),
                 current.freeQuantity,
                 { edit = edit.copy(freeQuantity = it) },
-                error = errors["free"],
+                error = errors["free"]?.text(),
                 keyboardType = KeyboardType.Decimal,
                 suffix = current.unit,
                 supporting = stringResource(Res.string.ied_bonus_units_supporting),
@@ -977,10 +981,10 @@ internal fun LineEditor(
                         SelectableChip(label, current.batchNumber == b.batchNumber, { edit = edit.copy(batchNumber = b.batchNumber, expiryDate = b.expiryDate) })
                     }
                 }
-                errors["batch"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                errors["batch"]?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             } else if (current.trackBatch) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    FormField(stringResource(Res.string.ied_batch_number_required), current.batchNumber, { edit = edit.copy(batchNumber = it) }, Modifier.weight(1f), error = errors["batch"])
+                    FormField(stringResource(Res.string.ied_batch_number_required), current.batchNumber, { edit = edit.copy(batchNumber = it) }, Modifier.weight(1f), error = errors["batch"]?.text())
                     DateField(stringResource(Res.string.ied_expiry), current.expiryDate, { edit = edit.copy(expiryDate = it) }, Modifier.weight(1f), onClear = { edit = edit.copy(expiryDate = null) })
                 }
             }
@@ -989,7 +993,7 @@ internal fun LineEditor(
                     stringResource(Res.string.ied_serials_required),
                     current.serials,
                     { edit = edit.copy(serials = it) },
-                    error = errors["serials"],
+                    error = errors["serials"]?.text(),
                     singleLine = false,
                     supporting = stringResource(Res.string.ied_serials_supporting, LineRules.serialList(current.serials).size),
                 )
@@ -1022,21 +1026,6 @@ internal fun LineEditor(
     if (pickRate) {
         GstRateSheet(slabs, current.gstRate, { r -> edit = edit.copy(gstRate = r); pickRate = false }, { pickRate = false })
     }
-}
-
-/** Wording for each document the editor can make. */
-internal data class DocLabels(val title: String, val noun: String)
-
-internal fun docLabels(type: VoucherType): DocLabels = when (type) {
-    VoucherType.PURCHASE -> DocLabels("Purchase bill", "purchase bill")
-    VoucherType.DEBIT_NOTE -> DocLabels("Purchase return", "purchase return")
-    VoucherType.CREDIT_NOTE -> DocLabels("Sales return", "sales return")
-    VoucherType.QUOTATION -> DocLabels("Quotation", "quotation")
-    VoucherType.PROFORMA -> DocLabels("Proforma invoice", "proforma invoice")
-    VoucherType.DELIVERY_CHALLAN -> DocLabels("Delivery challan", "delivery challan")
-    VoucherType.SALES_ORDER -> DocLabels("Sales order", "sales order")
-    VoucherType.PURCHASE_ORDER -> DocLabels("Purchase order", "purchase order")
-    else -> DocLabels("Invoice", "invoice")
 }
 
 /** Non-posting documents: numbered when issued, no stock or ledger effect. */

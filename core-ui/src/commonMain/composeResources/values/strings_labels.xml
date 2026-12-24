@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Role labels & summaries -->
+    <string name="lbl_role_owner">Owner</string>
+    <string name="lbl_role_owner_summary">Everything, including settings, users and backups</string>
+    <string name="lbl_role_manager">Manager</string>
+    <string name="lbl_role_manager_summary">Billing, masters, prices, cancels, reports</string>
+    <string name="lbl_role_cashier">Salesperson / cashier</string>
+    <string name="lbl_role_cashier_summary">Billing and parties; no price changes, cancels or reports</string>
+    <string name="lbl_role_accountant">Accountant / CA</string>
+    <string name="lbl_role_accountant_summary">Read-only: reports, exports and the activity log</string>
+
+    <!-- RecurrenceFrequency labels & units -->
+    <string name="lbl_frequency_daily">Daily</string>
+    <string name="lbl_frequency_unit_day">day</string>
+    <string name="lbl_frequency_weekly">Weekly</string>
+    <string name="lbl_frequency_unit_week">week</string>
+    <string name="lbl_frequency_monthly">Monthly</string>
+    <string name="lbl_frequency_unit_month">month</string>
+    <string name="lbl_frequency_yearly">Yearly</string>
+    <string name="lbl_frequency_unit_year">year</string>
+
+    <!-- OrderStatus -->
+    <string name="lbl_order_draft">Draft</string>
+    <string name="lbl_order_open">Open</string>
+    <string name="lbl_order_partial">Partially fulfilled</string>
+    <string name="lbl_order_closed">Closed</string>
+    <string name="lbl_order_cancelled">Cancelled</string>
+
+    <!-- ExportType -->
+    <string name="lbl_export_with_tax">Export with IGST paid</string>
+    <string name="lbl_export_under_lut">Export under LUT/bond (no IGST)</string>
+    <string name="lbl_export_sez_with_tax">SEZ supply with IGST paid</string>
+    <string name="lbl_export_sez_under_lut">SEZ supply under LUT/bond (no IGST)</string>
+
+    <!-- PaymentMethod -->
+    <string name="lbl_payment_cash">Cash</string>
+    <string name="lbl_payment_upi">UPI</string>
+    <string name="lbl_payment_card">Card</string>
+    <string name="lbl_payment_bank">Bank</string>
+    <string name="lbl_payment_cheque">Cheque</string>
+
+    <!-- PeriodPreset -->
+    <string name="lbl_period_this_month">This month</string>
+    <string name="lbl_period_last_month">Last month</string>
+    <string name="lbl_period_this_quarter">This quarter</string>
+    <string name="lbl_period_this_fy">This FY</string>
+    <string name="lbl_period_last_fy">Last FY</string>
+
+    <!-- ReportGroup -->
+    <string name="lbl_report_group_transactions">Transactions</string>
+    <string name="lbl_report_group_parties">Parties and money</string>
+    <string name="lbl_report_group_stock">Stock and profit</string>
+    <string name="lbl_report_group_gst">GST</string>
+
+    <!-- ReportKind -->
+    <string name="lbl_report_sales_register">Sales register</string>
+    <string name="lbl_report_purchase_register">Purchase register</string>
+    <string name="lbl_report_day_book">Day book</string>
+    <string name="lbl_report_sales_by_user">Sales summary by user</string>
+    <string name="lbl_report_day_book_by_user">Day book by user</string>
+    <string name="lbl_report_day_summary">Day summary</string>
+    <string name="lbl_report_cash_bank_book">Cash and bank book</string>
+    <string name="lbl_report_expenses">Expense report</string>
+    <string name="lbl_report_outstanding">Party-wise outstanding</string>
+    <string name="lbl_report_party_statement">Party statement</string>
+    <string name="lbl_report_stock_summary">Stock summary</string>
+    <string name="lbl_report_low_stock">Low-stock report</string>
+    <string name="lbl_report_batch_expiry">Batch and expiry report</string>
+    <string name="lbl_report_item_profit">Item-wise profit</string>
+    <string name="lbl_report_profit_loss">Profit and loss</string>
+    <string name="lbl_report_gstr1">GSTR-1 summary</string>
+    <string name="lbl_report_gstr3b">GSTR-3B summary</string>
+    <string name="lbl_report_gstr2">GSTR-2 working (purchases)</string>
+    <string name="lbl_report_hsn_summary">HSN-wise summary</string>
+
+    <!-- PdfAction -->
+    <string name="lbl_pdf_action_share">Share</string>
+    <string name="lbl_pdf_action_print">Print</string>
+    <string name="lbl_pdf_action_save">Save as</string>
+    <string name="lbl_pdf_action_open">Open in another app</string>
+    <string name="lbl_pdf_action_image">Share as image</string>
+
+    <!-- CopyMode -->
+    <string name="lbl_copy_original">Original for recipient</string>
+    <string name="lbl_copy_duplicate">Duplicate for transporter</string>
+    <string name="lbl_copy_triplicate">Triplicate for supplier</string>
+    <string name="lbl_copy_all_three">All three copies</string>
+    <string name="lbl_copy_none">No copy label</string>
+
+    <!-- Accent -->
+    <string name="lbl_accent_peacock">Peacock</string>
+    <string name="lbl_accent_indigo">Indigo</string>
+    <string name="lbl_accent_forest">Forest</string>
+    <string name="lbl_accent_wine">Wine</string>
+    <string name="lbl_accent_rust">Rust</string>
+    <string name="lbl_accent_graphite">Graphite</string>
+
+    <!-- InvoiceTemplate titles -->
+    <string name="lbl_tpl_title_gst_detailed">GST Detailed</string>
+    <string name="lbl_tpl_title_ledger">Ledger</string>
+    <string name="lbl_tpl_title_simple">Simple</string>
+    <string name="lbl_tpl_title_modern">Modern</string>
+    <string name="lbl_tpl_title_elegant">Elegant</string>
+    <string name="lbl_tpl_title_counter">Counter</string>
+    <string name="lbl_tpl_title_gst_detailed_a5">GST Detailed A5</string>
+    <string name="lbl_tpl_title_simple_a5">Simple A5</string>
+    <string name="lbl_tpl_title_receipt_80_tax">Receipt 80 mm</string>
+    <string name="lbl_tpl_title_receipt_80">Receipt 80 mm, short</string>
+    <string name="lbl_tpl_title_receipt_58_tax">Receipt 58 mm</string>
+    <string name="lbl_tpl_title_receipt_58">Receipt 58 mm, short</string>
+
+    <!-- InvoiceTemplate descriptions -->
+    <string name="lbl_tpl_desc_gst_detailed">Bordered compliance grid with rate-wise and HSN tax summaries</string>
+    <string name="lbl_tpl_desc_ledger">Accounting columns with CGST, SGST or IGST on every line</string>
+    <string name="lbl_tpl_desc_simple">Monochrome and airy, thin rules, light on printer ink</string>
+    <string name="lbl_tpl_desc_modern">Colour header band, rounded cards and a highlighted total</string>
+    <string name="lbl_tpl_desc_elegant">Centred letterhead, fine double rules and refined spacing</string>
+    <string name="lbl_tpl_desc_counter">Dense bill-book layout for retail counters, fits many lines</string>
+    <string name="lbl_tpl_desc_gst_detailed_a5">The compliance grid on half-size paper</string>
+    <string name="lbl_tpl_desc_simple_a5">The simple layout on half-size paper</string>
+    <string name="lbl_tpl_desc_receipt_80_tax">3-inch roll receipt with GST breakup</string>
+    <string name="lbl_tpl_desc_receipt_80">3-inch roll receipt without tax breakup</string>
+    <string name="lbl_tpl_desc_receipt_58_tax">2-inch roll receipt with GST breakup</string>
+    <string name="lbl_tpl_desc_receipt_58">2-inch roll receipt without tax breakup</string>
+
+    <!-- DocLabels titles & nouns -->
+    <string name="lbl_doc_title_purchase">Purchase bill</string>
+    <string name="lbl_doc_noun_purchase">purchase bill</string>
+    <string name="lbl_doc_title_debit_note">Purchase return</string>
+    <string name="lbl_doc_noun_debit_note">purchase return</string>
+    <string name="lbl_doc_title_credit_note">Sales return</string>
+    <string name="lbl_doc_noun_credit_note">sales return</string>
+    <string name="lbl_doc_title_quotation">Quotation</string>
+    <string name="lbl_doc_noun_quotation">quotation</string>
+    <string name="lbl_doc_title_proforma">Proforma invoice</string>
+    <string name="lbl_doc_noun_proforma">proforma invoice</string>
+    <string name="lbl_doc_title_delivery_challan">Delivery challan</string>
+    <string name="lbl_doc_noun_delivery_challan">delivery challan</string>
+    <string name="lbl_doc_title_sales_order">Sales order</string>
+    <string name="lbl_doc_noun_sales_order">sales order</string>
+    <string name="lbl_doc_title_purchase_order">Purchase order</string>
+    <string name="lbl_doc_noun_purchase_order">purchase order</string>
+    <string name="lbl_doc_title_invoice">Invoice</string>
+    <string name="lbl_doc_noun_invoice">invoice</string>
+</resources>

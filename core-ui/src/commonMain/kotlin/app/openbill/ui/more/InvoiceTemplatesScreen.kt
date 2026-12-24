@@ -72,6 +72,9 @@ import app.openbill.ui.components.CenteredContent
 import app.openbill.ui.components.FormField
 import app.openbill.ui.components.PickerField
 import app.openbill.ui.components.PickerSheet
+import app.openbill.ui.labelRes
+import app.openbill.ui.titleRes
+import app.openbill.ui.descriptionRes
 import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.pdf.Accent
@@ -83,6 +86,48 @@ import app.openbill.ui.pdf.Paper
 import app.openbill.ui.pdf.PrintOptions
 import app.openbill.ui.pdf.SampleInvoice
 import app.openbill.ui.theme.Spacing
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.tpl_accent_colour
+import app.openbill.ui.res.tpl_choose_how_invoices_look
+import app.openbill.ui.res.tpl_close_preview
+import app.openbill.ui.res.tpl_copy_all_three_supporting
+import app.openbill.ui.res.tpl_copy_label
+import app.openbill.ui.res.tpl_could_not_render_preview
+import app.openbill.ui.res.tpl_invoice_templates
+import app.openbill.ui.res.tpl_label_language
+import app.openbill.ui.res.tpl_language_hindi_supporting
+import app.openbill.ui.res.tpl_opt_amount_in_words
+import app.openbill.ui.res.tpl_opt_bank_details
+import app.openbill.ui.res.tpl_opt_bank_details_sub
+import app.openbill.ui.res.tpl_opt_business_logo
+import app.openbill.ui.res.tpl_opt_business_logo_sub
+import app.openbill.ui.res.tpl_opt_discount_col
+import app.openbill.ui.res.tpl_opt_discount_col_sub
+import app.openbill.ui.res.tpl_opt_due_date
+import app.openbill.ui.res.tpl_opt_gst_summary
+import app.openbill.ui.res.tpl_opt_gst_summary_sub
+import app.openbill.ui.res.tpl_opt_hsn_sac
+import app.openbill.ui.res.tpl_opt_notes
+import app.openbill.ui.res.tpl_opt_party_balance
+import app.openbill.ui.res.tpl_opt_party_balance_sub
+import app.openbill.ui.res.tpl_opt_signature
+import app.openbill.ui.res.tpl_opt_terms
+import app.openbill.ui.res.tpl_opt_upi_qr
+import app.openbill.ui.res.tpl_opt_upi_qr_sub
+import app.openbill.ui.res.tpl_page_n
+import app.openbill.ui.res.tpl_paper_section
+import app.openbill.ui.res.tpl_preview_full_page
+import app.openbill.ui.res.tpl_previews_unavailable
+import app.openbill.ui.res.tpl_print_options
+import app.openbill.ui.res.tpl_receipt_printers
+import app.openbill.ui.res.tpl_template_black_grey_only
+import app.openbill.ui.res.tpl_template_cd
+import app.openbill.ui.res.tpl_terms_supporting
+import app.openbill.ui.res.tpl_upi_id
+import app.openbill.ui.res.tpl_upi_invalid
+import app.openbill.ui.res.tpl_upi_placeholder
+import app.openbill.ui.res.tpl_upi_supporting
 
 /** More → Invoice templates: live gallery, accent colour, print options and full-page preview. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -99,20 +144,20 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
     fun options(t: (PrintOptions) -> PrintOptions) = update { it.copy(options = t(it.options)) }
     backHandler(previewOpen) { previewOpen = false }
 
-    Scaffold(topBar = { AppTopBar("Invoice templates", onBack = onBack) }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.tpl_invoice_templates), onBack = onBack) }) { padding ->
         CenteredContent(Modifier.padding(padding)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter)) {
                 Text(
-                    "Choose how shared and printed invoices look. The previews use a sample invoice with your business details.",
+                    stringResource(Res.string.tpl_choose_how_invoices_look),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.sm),
                 )
                 if (sample == null) {
-                    Text("Previews are unavailable for this business.", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.tpl_previews_unavailable), color = MaterialTheme.colorScheme.error)
                 }
-                Paper.entries.groupBy { if (it.thermal) "Receipt printers" else "${it.label} paper" }.forEach { (group, papers) ->
-                    SectionHeader(group)
+                Paper.entries.groupBy { if (it.thermal) null else it.label }.forEach { (paperLabel, papers) ->
+                    SectionHeader(if (paperLabel == null) stringResource(Res.string.tpl_receipt_printers) else stringResource(Res.string.tpl_paper_section, paperLabel))
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val columns = if (maxWidth < 420.dp) 2 else if (maxWidth < 640.dp) 3 else 4
                         val cardW = (maxWidth - Spacing.md * (columns - 1)) / columns
@@ -131,15 +176,15 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
                 }
                 Spacer(Modifier.height(Spacing.md))
                 OutlinedButton(onClick = { previewOpen = true }, enabled = sample != null, modifier = Modifier.fillMaxWidth()) {
-                    Text("Preview full page")
+                    Text(stringResource(Res.string.tpl_preview_full_page))
                 }
 
-                SectionHeader("Accent colour")
+                SectionHeader(stringResource(Res.string.tpl_accent_colour))
                 Text(
                     if (style.template == InvoiceTemplate.SIMPLE || style.template == InvoiceTemplate.SIMPLE_A5 || style.template.paper.thermal) {
-                        "The selected template prints in black and grey only."
+                        stringResource(Res.string.tpl_template_black_grey_only)
                     } else {
-                        style.accent.label
+                        stringResource(style.accent.labelRes())
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -147,6 +192,7 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
                 Row(Modifier.padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     Accent.entries.forEach { a ->
                         val selected = style.accent == a
+                        val cd = stringResource(a.labelRes())
                         Box(
                             Modifier
                                 .size(40.dp)
@@ -156,7 +202,7 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
                                 .clip(CircleShape)
                                 .background(Color(a.argb))
                                 .selectable(selected, role = Role.RadioButton) { update { s -> s.copy(accent = a) } }
-                                .semantics { contentDescription = a.label },
+                                .semantics { contentDescription = cd },
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -164,45 +210,46 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
                     }
                 }
 
-                SectionHeader("Print options")
+                SectionHeader(stringResource(Res.string.tpl_print_options))
                 val o = style.options
-                OptionSwitch("Business logo", "Set it in Business details", o.showLogo) { v -> options { it.copy(showLogo = v) } }
-                OptionSwitch("HSN/SAC codes", null, o.showHsn) { v -> options { it.copy(showHsn = v) } }
-                OptionSwitch("Discount column", "Only when an invoice has discounts", o.showDiscount) { v -> options { it.copy(showDiscount = v) } }
-                OptionSwitch("Due date", null, o.showDueDate) { v -> options { it.copy(showDueDate = v) } }
-                OptionSwitch("Amount in words", null, o.showAmountInWords) { v -> options { it.copy(showAmountInWords = v) } }
-                OptionSwitch("GST summary table", "Tax by rate (and by HSN/SAC on GST Detailed)", o.showTaxSummary) { v -> options { it.copy(showTaxSummary = v) } }
-                OptionSwitch("Bank details", "From Business details", o.showBank) { v -> options { it.copy(showBank = v) } }
-                OptionSwitch("UPI payment QR", "Needs a UPI ID below; the QR is made on this device", o.showUpiQr) { v -> options { it.copy(showUpiQr = v) } }
-                OptionSwitch("Notes", null, o.showNotes) { v -> options { it.copy(showNotes = v) } }
-                OptionSwitch("Terms and conditions", null, o.showTerms) { v -> options { it.copy(showTerms = v) } }
-                OptionSwitch("Signature image", "Set it in Business details", o.showSignature) { v -> options { it.copy(showSignature = v) } }
-                OptionSwitch("Party balance", "Previous and current balance on posted documents", o.showPartyBalance) { v -> options { it.copy(showPartyBalance = v) } }
+                val logoSub = stringResource(Res.string.tpl_opt_business_logo_sub)
+                OptionSwitch(stringResource(Res.string.tpl_opt_business_logo), logoSub, o.showLogo) { v -> options { it.copy(showLogo = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_hsn_sac), null, o.showHsn) { v -> options { it.copy(showHsn = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_discount_col), stringResource(Res.string.tpl_opt_discount_col_sub), o.showDiscount) { v -> options { it.copy(showDiscount = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_due_date), null, o.showDueDate) { v -> options { it.copy(showDueDate = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_amount_in_words), null, o.showAmountInWords) { v -> options { it.copy(showAmountInWords = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_gst_summary), stringResource(Res.string.tpl_opt_gst_summary_sub), o.showTaxSummary) { v -> options { it.copy(showTaxSummary = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_bank_details), stringResource(Res.string.tpl_opt_bank_details_sub), o.showBank) { v -> options { it.copy(showBank = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_upi_qr), stringResource(Res.string.tpl_opt_upi_qr_sub), o.showUpiQr) { v -> options { it.copy(showUpiQr = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_notes), null, o.showNotes) { v -> options { it.copy(showNotes = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_terms), null, o.showTerms) { v -> options { it.copy(showTerms = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_signature), logoSub, o.showSignature) { v -> options { it.copy(showSignature = v) } }
+                OptionSwitch(stringResource(Res.string.tpl_opt_party_balance), stringResource(Res.string.tpl_opt_party_balance_sub), o.showPartyBalance) { v -> options { it.copy(showPartyBalance = v) } }
                 Spacer(Modifier.height(Spacing.sm))
-                PickerField("Copy label", o.copies.label, onClick = { copyPicker = true })
+                PickerField(stringResource(Res.string.tpl_copy_label), stringResource(o.copies.labelRes()), onClick = { copyPicker = true })
                 Spacer(Modifier.height(Spacing.sm))
-                PickerField("Label language", o.language.label, onClick = { languagePicker = true })
+                PickerField(stringResource(Res.string.tpl_label_language), o.language.label, onClick = { languagePicker = true })
                 Spacer(Modifier.height(Spacing.sm))
                 var upi by remember(firmId) { mutableStateOf(o.upiId) }
                 FormField(
-                    "UPI ID",
+                    stringResource(Res.string.tpl_upi_id),
                     upi,
                     { v -> upi = v.trim(); options { it.copy(upiId = upi) } },
-                    placeholder = "yourname@bank",
+                    placeholder = stringResource(Res.string.tpl_upi_placeholder),
                     supporting = if (upi.isNotEmpty() && !Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,64}$").matches(upi)) {
-                        "This does not look like a UPI ID (name@bank)"
+                        stringResource(Res.string.tpl_upi_invalid)
                     } else {
-                        "Printed with a QR code for the invoice amount"
+                        stringResource(Res.string.tpl_upi_supporting)
                     },
                     capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None,
                 )
                 var terms by remember(firmId) { mutableStateOf(o.terms) }
                 FormField(
-                    "Terms and conditions",
+                    stringResource(Res.string.tpl_opt_terms),
                     terms,
                     { v -> terms = v; options { it.copy(terms = v) } },
                     singleLine = false,
-                    supporting = "Printed at the end of every invoice",
+                    supporting = stringResource(Res.string.tpl_terms_supporting),
                 )
                 Spacer(Modifier.height(Spacing.xl))
             }
@@ -210,11 +257,13 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
     }
 
     if (copyPicker) {
+        val copySupporting = stringResource(Res.string.tpl_copy_all_three_supporting)
+        val copyLabels = CopyMode.entries.associateWith { stringResource(it.labelRes()) }
         PickerSheet(
-            title = "Copy label",
+            title = stringResource(Res.string.tpl_copy_label),
             options = CopyMode.entries.toList(),
-            label = { it.label },
-            supporting = { if (it == CopyMode.ALL_THREE) "Original, duplicate and triplicate in one PDF" else null },
+            label = { copyLabels[it] ?: it.label },
+            supporting = { if (it == CopyMode.ALL_THREE) copySupporting else null },
             selected = { it == style.options.copies },
             onSelect = { c -> options { it.copy(copies = c) }; copyPicker = false },
             onDismiss = { copyPicker = false },
@@ -222,12 +271,13 @@ fun InvoiceTemplatesScreen(container: AppContainer, session: Session, onBack: ()
         )
     }
     if (languagePicker) {
+        val hindiSupporting = stringResource(Res.string.tpl_language_hindi_supporting)
         PickerSheet(
-            title = "Label language",
+            title = stringResource(Res.string.tpl_label_language),
             options = app.openbill.ui.pdf.InvoiceLanguage.entries.toList(),
             label = { it.label },
             supporting = {
-                if (it == app.openbill.ui.pdf.InvoiceLanguage.HINDI) "Headings, column titles and copy labels in Hindi; names, items and amount in words print as entered. Thermal receipts stay English." else null
+                if (it == app.openbill.ui.pdf.InvoiceLanguage.HINDI) hindiSupporting else null
             },
             selected = { it == style.options.language },
             onSelect = { l -> options { it.copy(language = l) }; languagePicker = false },
@@ -273,11 +323,12 @@ private fun TemplateCard(
         }.getOrNull()
     }
     val border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val templateContentDesc = stringResource(Res.string.tpl_template_cd, stringResource(t.titleRes()))
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = "${t.title} template" },
+            .semantics { contentDescription = templateContentDesc },
     ) {
         Surface(shape = RoundedCornerShape(12.dp), border = border, color = Color.White, modifier = Modifier.fillMaxWidth().aspectRatio(1f / 1.2f)) {
             Box(contentAlignment = Alignment.Center) {
@@ -300,9 +351,9 @@ private fun TemplateCard(
                 }
             }
         }
-        Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.xs))
+        Text(stringResource(t.titleRes()), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.xs))
         Text(
-            t.description,
+            stringResource(t.descriptionRes()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -336,9 +387,9 @@ private fun FullPagePreview(
                 }
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Close preview") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.tpl_close_preview)) }
                         Text(
-                            "${style.template.title} · ${style.template.paper.label}",
+                            "${stringResource(style.template.titleRes())} · ${style.template.paper.label}",
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f),
                         )
@@ -349,12 +400,12 @@ private fun FullPagePreview(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
-                        if (failed) Text("Could not render the preview.", color = MaterialTheme.colorScheme.error)
+                        if (failed) Text(stringResource(Res.string.tpl_could_not_render_preview), color = MaterialTheme.colorScheme.error)
                         if (pages.isEmpty() && !failed) CircularProgressIndicator(Modifier.padding(Spacing.xl))
                         pages.forEachIndexed { i, page ->
                             Image(
                                 page,
-                                contentDescription = "Page ${i + 1}",
+                                contentDescription = stringResource(Res.string.tpl_page_n, i + 1),
                                 contentScale = ContentScale.FillWidth,
                                 modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth().background(Color.White),
                             )

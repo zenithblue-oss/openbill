@@ -33,6 +33,17 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.openbill.ui.AppContainer
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.upd_changes_in_openbill
+import app.openbill.ui.res.upd_check_for_updates
+import app.openbill.ui.res.upd_check_for_updates_supporting
+import app.openbill.ui.res.upd_dismiss
+import app.openbill.ui.res.upd_ok
+import app.openbill.ui.res.upd_openbill_is_available
+import app.openbill.ui.res.upd_view
+import app.openbill.ui.res.upd_whats_new
+import app.openbill.ui.res.upd_whats_new_in_openbill
+import org.jetbrains.compose.resources.stringResource
 import app.openbill.ui.theme.Spacing
 
 private val SEMVER = Regex("""v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?""")
@@ -158,9 +169,9 @@ internal fun currentReleaseNotes(version: String): String? = releaseNotes(CHANGE
 fun WhatsNewDialog(version: String, notes: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("What's new in OpenBill $version") },
+        title = { Text(stringResource(Res.string.upd_whats_new_in_openbill, version)) },
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(notes) } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.upd_ok)) } },
     )
 }
 
@@ -202,9 +213,9 @@ fun UpdateBanner(container: AppContainer, modifier: Modifier = Modifier) {
         shadowElevation = 3.dp,
     ) {
         Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            Text("OpenBill $version is available", Modifier.weight(1f))
-            TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text("View") }
-            TextButton(onClick = { updates.dismiss(version); available = null }) { Text("Dismiss") }
+            Text(stringResource(Res.string.upd_openbill_is_available, version), Modifier.weight(1f))
+            TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text(stringResource(Res.string.upd_view)) }
+            TextButton(onClick = { updates.dismiss(version); available = null }) { Text(stringResource(Res.string.upd_dismiss)) }
         }
     }
 }
@@ -217,8 +228,8 @@ fun UpdateItems(container: AppContainer, colors: ListItemColors) {
     var open by remember { mutableStateOf(false) }
     if (notes != null) {
         ListItem(
-            headlineContent = { Text("What's new") },
-            supportingContent = { Text("Changes in OpenBill $version") },
+            headlineContent = { Text(stringResource(Res.string.upd_whats_new)) },
+            supportingContent = { Text(stringResource(Res.string.upd_changes_in_openbill, version)) },
             leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
             colors = colors,
             modifier = Modifier.clickable(role = Role.Button) { open = true },
@@ -228,8 +239,8 @@ fun UpdateItems(container: AppContainer, colors: ListItemColors) {
     if (!container.platform.supportsUpdateCheck) return
     var enabled by remember { mutableStateOf(container.updates.enabled) }
     ListItem(
-        headlineContent = { Text("Check for updates") },
-        supportingContent = { Text("Once a day, ask GitHub for the latest version number. No business data is sent and nothing is downloaded.") },
+        headlineContent = { Text(stringResource(Res.string.upd_check_for_updates)) },
+        supportingContent = { Text(stringResource(Res.string.upd_check_for_updates_supporting)) },
         leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
         trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
         colors = colors,

@@ -34,25 +34,61 @@ import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.ui.AppContainer
 import app.openbill.ui.Session
+import app.openbill.ui.UiText
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.nav.Route
 import app.openbill.ui.nav.Tab
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.guided_add_item_hint
+import app.openbill.ui.res.guided_add_item_title
+import app.openbill.ui.res.guided_add_party_hint
+import app.openbill.ui.res.guided_add_party_title
+import app.openbill.ui.res.guided_complete_profile_hint
+import app.openbill.ui.res.guided_complete_profile_title
+import app.openbill.ui.res.guided_done
+import app.openbill.ui.res.guided_get_started
+import app.openbill.ui.res.guided_hide
+import app.openbill.ui.res.guided_hint_ask_owner
+import app.openbill.ui.res.guided_make_backup_hint
+import app.openbill.ui.res.guided_make_backup_title
+import app.openbill.ui.res.guided_post_invoice_hint
+import app.openbill.ui.res.guided_post_invoice_title
+import app.openbill.ui.res.guided_progress
+import app.openbill.ui.res.guided_todo
 import app.openbill.ui.theme.Spacing
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /** One step of the getting-started checklist and where it is done. */
-data class SetupStep(val title: String, val hint: String, val done: Boolean, val route: Route, val permission: Permission?)
+data class SetupStep(val title: UiText, val hint: UiText, val done: Boolean, val route: Route, val permission: Permission?)
 
 /** The checklist: business details, first item, first party, first posted invoice, first backup. */
 fun setupSteps(firm: Firm, hasItem: Boolean, hasParty: Boolean, hasInvoice: Boolean, backedUp: Boolean): List<SetupStep> = listOf(
     SetupStep(
-        "Complete the business profile", "Address, city and phone print on every invoice",
+        UiText(Res.string.guided_complete_profile_title),
+        UiText(Res.string.guided_complete_profile_hint),
         firm.addressLine1.isNotBlank() && firm.city.isNotBlank() && !firm.phone.isNullOrBlank(), Route.BusinessEdit, Permission.SETTINGS,
     ),
-    SetupStep("Add your first item", "A product or service with its price and GST rate", hasItem, Route.ItemEdit(null), Permission.MANAGE_MASTERS),
-    SetupStep("Add your first party", "A customer or supplier you bill", hasParty, Route.PartyEdit(null), Permission.EDIT_PARTIES),
-    SetupStep("Post your first invoice", "Create a GST invoice and post it", hasInvoice, Route.InvoiceEditor(null), Permission.CREATE_VOUCHERS),
-    SetupStep("Make a backup", "Save everything to a file you keep somewhere safe", backedUp, Route.Home(Tab.MORE), Permission.BACKUP_RESTORE),
+    SetupStep(
+        UiText(Res.string.guided_add_item_title),
+        UiText(Res.string.guided_add_item_hint),
+        hasItem, Route.ItemEdit(null), Permission.MANAGE_MASTERS,
+    ),
+    SetupStep(
+        UiText(Res.string.guided_add_party_title),
+        UiText(Res.string.guided_add_party_hint),
+        hasParty, Route.PartyEdit(null), Permission.EDIT_PARTIES,
+    ),
+    SetupStep(
+        UiText(Res.string.guided_post_invoice_title),
+        UiText(Res.string.guided_post_invoice_hint),
+        hasInvoice, Route.InvoiceEditor(null), Permission.CREATE_VOUCHERS,
+    ),
+    SetupStep(
+        UiText(Res.string.guided_make_backup_title),
+        UiText(Res.string.guided_make_backup_hint),
+        backedUp, Route.Home(Tab.MORE), Permission.BACKUP_RESTORE,
+    ),
 )
 
 /**
@@ -82,13 +118,13 @@ fun GuidedSetupCard(container: AppContainer, session: Session, onOpen: (Route) -
         Column(Modifier.padding(vertical = Spacing.sm)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Get started", style = MaterialTheme.typography.titleMedium)
-                    Text("$done of ${steps.size} done", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.guided_get_started), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.guided_progress, done, steps.size), style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = {
                     hidden = true
                     runCatching { store.putString(hideKey, "true") }
-                }) { Text("Hide") }
+                }) { Text(stringResource(Res.string.guided_hide)) }
             }
             LinearProgressIndicator(progress = { done / steps.size.toFloat() }, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.xs))
             steps.forEach { s ->
@@ -97,12 +133,12 @@ fun GuidedSetupCard(container: AppContainer, session: Session, onOpen: (Route) -
                     leadingContent = {
                         Icon(
                             if (s.done) Icons.Filled.CheckCircle else Icons.Outlined.Info,
-                            contentDescription = if (s.done) "Done" else "To do",
+                            contentDescription = stringResource(if (s.done) Res.string.guided_done else Res.string.guided_todo),
                             tint = if (s.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
-                    headlineContent = { Text(s.title, textDecoration = if (s.done) TextDecoration.LineThrough else null) },
-                    supportingContent = { Text(if (allowed || s.done) s.hint else "${s.hint} (ask the owner)") },
+                    headlineContent = { Text(s.title.text(), textDecoration = if (s.done) TextDecoration.LineThrough else null) },
+                    supportingContent = { Text(if (allowed || s.done) s.hint.text() else stringResource(Res.string.guided_hint_ask_owner, s.hint.text())) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
                     modifier = Modifier.clickable(enabled = !s.done && allowed, role = Role.Button) { onOpen(s.route) },
                 )

@@ -12,9 +12,9 @@ import org.jetbrains.compose.resources.stringResource
  */
 class UiText(val res: StringResource, vararg val args: Any) {
     @Composable
-    fun text(): String = stringResource(res, *args)
+    fun text(): String = if (args.isEmpty()) stringResource(res) else stringResource(res, *args.map { if (it is UiText) it.text() else it }.toTypedArray())
 
-    suspend fun resolve(): String = getString(res, *args)
+    suspend fun resolve(): String = if (args.isEmpty()) getString(res) else getString(res, *args.map { if (it is UiText) it.resolve() else it }.toTypedArray())
 
     override fun equals(other: Any?) = other is UiText && other.res == res && other.args.contentEquals(args)
     override fun hashCode() = res.hashCode() * 31 + args.contentHashCode()

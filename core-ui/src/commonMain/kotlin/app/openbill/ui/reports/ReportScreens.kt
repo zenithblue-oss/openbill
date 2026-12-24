@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.openbill.core.domain.report.Gstr1
+import app.openbill.ui.labelRes
+import app.openbill.ui.titleRes
 import app.openbill.core.domain.report.PeriodPreset
 import app.openbill.core.domain.report.ReportGroup
 import app.openbill.core.domain.report.ReportKind
@@ -163,7 +165,7 @@ fun PeriodPicker(period: ReportPeriod, today: kotlinx.datetime.LocalDate, startM
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PeriodPreset.entries.forEach { p ->
             val r = p.resolve(today, startMonth)
-            SelectableChip(p.label, !custom && r == period, { custom = false; onChange(r) })
+            SelectableChip(stringResource(p.labelRes()), !custom && r == period, { custom = false; onChange(r) })
         }
         SelectableChip(stringResource(Res.string.rep_custom), custom, { custom = true })
     }
@@ -228,10 +230,10 @@ fun ReportsScreen(
                     }
                 }
                 ReportGroup.entries.forEach { group ->
-                    item(key = "h-" + group.name) { SectionHeader(group.label, Modifier.padding(horizontal = pageGutter)) }
+                    item(key = "h-" + group.name) { SectionHeader(stringResource(group.labelRes()), Modifier.padding(horizontal = pageGutter)) }
                     items(ReportKind.entries.filter { it.group == group }, key = { it.key }) { kind ->
                         ListItem(
-                            headlineContent = { Text(kind.title) },
+                            headlineContent = { Text(stringResource(kind.titleRes())) },
                             supportingContent = { REPORT_HINTS[kind]?.let { Text(stringResource(it)) } },
                             modifier = Modifier.clickable { if (kind.needsParty) pickParty = true else onOpen(kind, period, null) },
                         )
@@ -320,7 +322,7 @@ fun ReportsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(checked = on, onCheckedChange = null)
-                                Text(kind.title, Modifier.padding(start = Spacing.sm))
+                                Text(stringResource(kind.titleRes()), Modifier.padding(start = Spacing.sm))
                             }
                         }
                     }
@@ -455,7 +457,7 @@ fun ReportScreen(
 
     Scaffold(
         topBar = {
-            AppTopBar(table?.title ?: kind.title, onBack = onBack) {
+            AppTopBar(table?.title ?: stringResource(kind.titleRes()), onBack = onBack) {
                 IconButton(onClick = { menu = true }, enabled = table != null) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.rep_export)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(Res.string.rep_export_csv)) }, onClick = { menu = false; csvAct { _, csv -> container.platform.saveTextFile("$stem.csv", csv) } })
@@ -465,7 +467,7 @@ fun ReportScreen(
                         menu = false
                         act { container.platform.saveTextFile("$stem.json", it.toJson(mapOf("from" to period.from.toString(), "to" to period.to.toString()))) }
                     })
-                    PdfAction.entries.forEach { a -> DropdownMenuItem(text = { Text(stringResource(Res.string.rep_pdf_action, a.label)) }, onClick = { menu = false; pdf(a) }) }
+                    PdfAction.entries.forEach { a -> DropdownMenuItem(text = { Text(stringResource(Res.string.rep_pdf_action, stringResource(a.labelRes()))) }, onClick = { menu = false; pdf(a) }) }
                 }
             }
         },
@@ -478,7 +480,7 @@ fun ReportScreen(
             }
             val r = result
             when {
-                r == null -> ProgressOverlay(progress, stringResource(Res.string.rep_preparing, kind.title.lowercase()), onCancel = onBack)
+                r == null -> ProgressOverlay(progress, stringResource(Res.string.rep_preparing, stringResource(kind.titleRes()).lowercase()), onCancel = onBack)
                 r.isFailure -> Text(r.exceptionOrNull()?.message ?: stringResource(Res.string.rep_could_not_run_report), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(pageGutter))
                 else -> ReportTableView(table ?: r.getOrThrow(), onEnd = if (paged) ::loadMore else null)
             }

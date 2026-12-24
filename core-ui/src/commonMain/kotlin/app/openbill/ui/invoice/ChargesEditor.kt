@@ -47,10 +47,16 @@ import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.SelectableChip
 import app.openbill.ui.format.Fmt
 import app.openbill.ui.format.Parse
+import app.openbill.ui.UiText
 import app.openbill.ui.items.GstRateSheet
 import app.openbill.ui.theme.Spacing
 import org.jetbrains.compose.resources.stringResource
 import app.openbill.ui.res.Res
+import app.openbill.ui.res.val_charge_basis_non_taxable
+import app.openbill.ui.res.val_charge_basis_explicit_rate
+import app.openbill.ui.res.val_charge_basis_principal_supply
+import app.openbill.ui.res.val_charge_name_required
+import app.openbill.ui.res.val_charge_amount_positive
 import app.openbill.ui.res.chg_add_charge
 import app.openbill.ui.res.chg_amount_includes_gst
 import app.openbill.ui.res.chg_amount_includes_gst_supporting
@@ -87,17 +93,17 @@ object ChargeRules {
 
     fun fromDraft(c: DraftCharge) = ChargeForm(c.key, c.name, c.amount.format(), c.basis, c.gstRate, c.inclusive)
 
-    fun basisLabel(b: ChargeTaxBasis): String = when (b) {
-        ChargeTaxBasis.NON_TAXABLE -> "Non-taxable"
-        ChargeTaxBasis.EXPLICIT_RATE -> "Explicit GST rate"
-        ChargeTaxBasis.PRINCIPAL_SUPPLY -> "Follow principal item"
+    fun basisLabel(b: ChargeTaxBasis): UiText = when (b) {
+        ChargeTaxBasis.NON_TAXABLE -> UiText(Res.string.val_charge_basis_non_taxable)
+        ChargeTaxBasis.EXPLICIT_RATE -> UiText(Res.string.val_charge_basis_explicit_rate)
+        ChargeTaxBasis.PRINCIPAL_SUPPLY -> UiText(Res.string.val_charge_basis_principal_supply)
     }
 
-    fun validate(form: ChargeForm, newKey: () -> String): Pair<DraftCharge?, Map<String, String>> {
-        val errors = mutableMapOf<String, String>()
-        if (form.name.isBlank()) errors["name"] = "Name is required"
+    fun validate(form: ChargeForm, newKey: () -> String): Pair<DraftCharge?, Map<String, UiText>> {
+        val errors = mutableMapOf<String, UiText>()
+        if (form.name.isBlank()) errors["name"] = UiText(Res.string.val_charge_name_required)
         val amount = Parse.money(form.amount)
-        if (amount == null || amount.paise <= 0) errors["amount"] = "Enter an amount above zero"
+        if (amount == null || amount.paise <= 0) errors["amount"] = UiText(Res.string.val_charge_amount_positive)
         if (errors.isNotEmpty()) return null to errors
         return DraftCharge(
             key = form.key ?: newKey(),
@@ -153,7 +159,7 @@ fun ChargesSection(state: InvoiceEditorState, onAdd: () -> Unit, onEdit: (DraftC
 fun ChargeEditor(
     form: ChargeForm?,
     slabs: List<Rate>,
-    onSave: (ChargeForm) -> Map<String, String>,
+    onSave: (ChargeForm) -> Map<String, UiText>,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
     currency: String? = null,
@@ -161,7 +167,7 @@ fun ChargeEditor(
     // While the editor animates out (form == null) it keeps showing the last edited values.
     val holder = remember { object { var last = ChargeForm() } }
     var edit by remember(form) { mutableStateOf(form ?: holder.last) }
-    var errors by remember(form) { mutableStateOf(emptyMap<String, String>()) }
+    var errors by remember(form) { mutableStateOf(emptyMap<String, UiText>()) }
     var pickRate by remember { mutableStateOf(false) }
     var pickBasis by remember { mutableStateOf(false) }
     if (form != null) holder.last = edit
@@ -174,7 +180,7 @@ fun ChargeEditor(
         onClose = onDismiss,
     ) {
         FormColumn {
-            FormField(stringResource(Res.string.chg_name_required), current.name, { edit = edit.copy(name = it) }, error = errors["name"])
+            FormField(stringResource(Res.string.chg_name_required), current.name, { edit = edit.copy(name = it) }, error = errors["name"]?.text())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 ChargeRules.suggestions.forEach { s ->
                     SelectableChip(s, current.name == s, { edit = edit.copy(name = s) })
@@ -184,13 +190,13 @@ fun ChargeEditor(
                 stringResource(Res.string.chg_amount_required),
                 current.amount,
                 { edit = edit.copy(amount = it) },
-                error = errors["amount"],
+                error = errors["amount"]?.text(),
                 keyboardType = KeyboardType.Decimal,
                 prefix = if (currency == null) "₹" else "$currency ",
                 imeAction = ImeAction.Done,
                 onImeAction = { errors = onSave(edit) },
             )
-            PickerField(stringResource(Res.string.chg_tax), ChargeRules.basisLabel(current.basis), { pickBasis = true })
+            PickerField(stringResource(Res.string.chg_tax), ChargeRules.basisLabel(current.basis).text(), { pickBasis = true })
             if (current.basis == ChargeTaxBasis.EXPLICIT_RATE) {
                 PickerField(stringResource(Res.string.chg_gst_rate_label), "${Fmt.percent(current.gstRate)}%", { pickRate = true })
             }
@@ -215,13 +221,14 @@ fun ChargeEditor(
         }
     }
     if (pickBasis) {
+        val basisLabels = ChargeTaxBasis.entries.associateWith { ChargeRules.basisLabel(it).text() }
         val nonTaxableSupporting = stringResource(Res.string.chg_basis_non_taxable_supporting)
         val explicitRateSupporting = stringResource(Res.string.chg_basis_explicit_rate_supporting)
         val principalSupplySupporting = stringResource(Res.string.chg_basis_principal_supply_supporting)
         app.openbill.ui.components.PickerSheet(
             title = stringResource(Res.string.chg_tax_on_charge),
             options = ChargeTaxBasis.entries.toList(),
-            label = { ChargeRules.basisLabel(it) },
+            label = { basisLabels[it].orEmpty() },
             supporting = {
                 when (it) {
                     ChargeTaxBasis.NON_TAXABLE -> nonTaxableSupporting

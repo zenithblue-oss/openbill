@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigator -->
+    <string name="nav_invoices">Invoices</string>
+    <string name="nav_parties">Parties</string>
+    <string name="nav_items">Items</string>
+    <string name="nav_money">Money</string>
+    <string name="nav_more">More</string>
+
+    <!-- Command palette -->
+    <string name="cmd_type_a_command_or_screen">Type a command or screen; Enter runs the first</string>
+    <string name="cmd_no_matching_command">No matching command</string>
+
+    <!-- Inbox -->
+    <string name="inbox_cat_low_stock">Low stock</string>
+    <string name="inbox_cat_low_stock_desc">Items at or below their low-stock level</string>
+    <string name="inbox_cat_near_expiry">Near expiry</string>
+    <string name="inbox_cat_near_expiry_desc">Batches expiring within the business\'s near-expiry window</string>
+    <string name="inbox_cat_overdue">Overdue payments</string>
+    <string name="inbox_cat_overdue_desc">Customers past their credit days</string>
+    <string name="inbox_cat_backup">Backups</string>
+    <string name="inbox_cat_backup_desc">Backup failures, and a reminder when no backup was made recently</string>
+    <string name="inbox_cat_recurring">Recurring invoices</string>
+    <string name="inbox_cat_recurring_desc">Invoices made by a schedule, and schedules that failed</string>
+    <string name="inbox_notifications">Notifications</string>
+    <string name="inbox_notifications_unread">Notifications, %1$d unread</string>
+    <string name="inbox_badge_overflow">99+</string>
+    <string name="inbox_mark_all_read">Mark all read</string>
+    <string name="inbox_all_caught_up">All caught up</string>
+    <string name="inbox_all_caught_up_desc">Low stock, expiring batches, overdue customers, backups and recurring invoices show up here.</string>
+    <string name="inbox_new">new</string>
+    <string name="inbox_mark_read">Mark read</string>
+    <string name="inbox_open">Open</string>
+    <string name="inbox_backup_reminder">Backup reminder</string>
+    <string name="inbox_off">Off</string>
+    <string name="inbox_after_days_without_backup">After %1$d days without a backup · tap to change</string>
+    <string name="inbox_change">Change</string>
+</resources>

@@ -54,9 +54,39 @@ import app.openbill.ui.components.LocalAppMessages
 import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.format.Fmt
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.led_account
+import app.openbill.ui.res.led_ageing_days
+import app.openbill.ui.res.led_balance
+import app.openbill.ui.res.led_bank_reconcile_hint
+import app.openbill.ui.res.led_cleared_bank
+import app.openbill.ui.res.led_cleared_on
+import app.openbill.ui.res.led_cr
+import app.openbill.ui.res.led_dr
+import app.openbill.ui.res.led_edit_account
+import app.openbill.ui.res.led_make_payment
+import app.openbill.ui.res.led_no_entries_yet
+import app.openbill.ui.res.led_no_transactions_yet
+import app.openbill.ui.res.led_nothing_outstanding
+import app.openbill.ui.res.led_opening_balance
+import app.openbill.ui.res.led_party_ledger
+import app.openbill.ui.res.led_payable_advance
+import app.openbill.ui.res.led_payables
+import app.openbill.ui.res.led_receive_payment
+import app.openbill.ui.res.led_receivable
+import app.openbill.ui.res.led_receivables
+import app.openbill.ui.res.led_send_reminder
+import app.openbill.ui.res.led_settled
+import app.openbill.ui.res.led_share_payment_reminder
+import app.openbill.ui.res.led_share_statement
+import app.openbill.ui.res.led_share_statement_button
+import app.openbill.ui.res.led_statement_report_cd
+import app.openbill.ui.res.led_total_to_pay
+import app.openbill.ui.res.led_total_to_receive
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /** Cash or bank account: balance, running statement and manual reconciliation (bank). */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -83,8 +113,8 @@ fun AccountScreen(
     val canManage = app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
     Scaffold(
         topBar = {
-            AppTopBar(account?.name ?: "Account", onBack = onBack) {
-                if (account != null && canManage) IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit account") }
+            AppTopBar(account?.name ?: stringResource(Res.string.led_account), onBack = onBack) {
+                if (account != null && canManage) IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.led_edit_account)) }
             }
         },
         snackbarHost = { AppSnackbarHost() },
@@ -106,19 +136,19 @@ fun AccountScreen(
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Spacing.xl)) {
                 item {
                     Column(Modifier.padding(horizontal = pageGutter, vertical = Spacing.sm)) {
-                        AmountRow("Opening balance", Fmt.inrSigned(account.openingBalance))
-                        AmountRow("Balance", Fmt.inrSigned(balance), emphasize = true)
+                        AmountRow(stringResource(Res.string.led_opening_balance), Fmt.inrSigned(account.openingBalance))
+                        AmountRow(stringResource(Res.string.led_balance), Fmt.inrSigned(balance), emphasize = true)
                         if (bank) {
-                            AmountRow("Cleared (as per bank)", Fmt.inrSigned(cleared))
+                            AmountRow(stringResource(Res.string.led_cleared_bank), Fmt.inrSigned(cleared))
                             if (canManage) Text(
-                                "Tick entries that appear on your bank statement to reconcile. Untick to undo.",
+                                stringResource(Res.string.led_bank_reconcile_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
-                if (rows.isEmpty()) item { SectionHeader("No transactions yet", Modifier.padding(horizontal = pageGutter)) }
+                if (rows.isEmpty()) item { SectionHeader(stringResource(Res.string.led_no_transactions_yet), Modifier.padding(horizontal = pageGutter)) }
                 items(rows, key = { it.first.entry.id }) { (t, balance) ->
                     val e = t.entry
                     ListItem(
@@ -136,7 +166,7 @@ fun AccountScreen(
                         headlineContent = { Text(listOfNotNull(moneyTitle(t.voucherType), t.voucherNumber).joinToString(" "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = {
                             Text(
-                                listOfNotNull(Fmt.date(e.date), e.narration, e.clearedOn?.let { "cleared ${Fmt.date(it)}" }).joinToString(" · "),
+                                listOfNotNull(Fmt.date(e.date), e.narration, e.clearedOn?.let { stringResource(Res.string.led_cleared_on, Fmt.date(it)) }).joinToString(" · "),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -165,7 +195,7 @@ fun AgeingRow(b: AgeingBuckets, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         b.asList().forEach { (label, amount) ->
             Column {
-                Text("$label days", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.led_ageing_days, label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(Fmt.inr(if (amount < Money.ZERO) -amount else amount), style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -182,7 +212,7 @@ fun OutstandingScreen(
     onParty: (String) -> Unit,
 ) {
     val overview by rememberMoneyOverview(container, session.firm.id)
-    Scaffold(topBar = { AppTopBar(if (receivable) "Receivables" else "Payables", onBack = onBack) }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(if (receivable) Res.string.led_receivables else Res.string.led_payables), onBack = onBack) }) { padding ->
         val o = overview
         if (o == null) {
             LoadingState(Modifier.padding(padding))
@@ -194,11 +224,11 @@ fun OutstandingScreen(
             LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl)) {
                 item {
                     Column(Modifier.padding(horizontal = pageGutter, vertical = Spacing.sm)) {
-                        AmountRow(if (receivable) "Total to receive" else "Total to pay", Fmt.inr(if (receivable) o.receivable else o.payable), emphasize = true)
+                        AmountRow(stringResource(if (receivable) Res.string.led_total_to_receive else Res.string.led_total_to_pay), Fmt.inr(if (receivable) o.receivable else o.payable), emphasize = true)
                         AgeingRow(total, Modifier.padding(top = Spacing.xs))
                     }
                 }
-                if (rows.isEmpty()) item { SectionHeader("Nothing outstanding", Modifier.padding(horizontal = pageGutter)) }
+                if (rows.isEmpty()) item { SectionHeader(stringResource(Res.string.led_nothing_outstanding), Modifier.padding(horizontal = pageGutter)) }
                 items(rows, key = { it.party.id }) { p ->
                     ListItem(
                         headlineContent = { Text(p.party.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -234,8 +264,8 @@ fun PartyLedgerScreen(
     val p = party
     Scaffold(
         topBar = {
-            AppTopBar(p?.name ?: "Ledger", onBack = onBack) {
-                if (onStatement != null && app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.VIEW_REPORTS)) IconButton(onClick = onStatement) { Icon(Icons.Filled.List, contentDescription = "Statement report (CSV, PDF)") }
+            AppTopBar(p?.name ?: stringResource(Res.string.led_party_ledger), onBack = onBack) {
+                if (onStatement != null && app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.VIEW_REPORTS)) IconButton(onClick = onStatement) { Icon(Icons.Filled.List, contentDescription = stringResource(Res.string.led_statement_report_cd)) }
             }
         },
         snackbarHost = { AppSnackbarHost() },
@@ -247,6 +277,10 @@ fun PartyLedgerScreen(
         }
         val closing = l.closingBalance
         val ageing = overview?.positions?.firstOrNull { it.party.id == partyId }?.ageing ?: AgeingBuckets()
+        val sharePaymentReminder = stringResource(Res.string.led_share_payment_reminder)
+        val shareStatement = stringResource(Res.string.led_share_statement)
+        val dr = stringResource(Res.string.led_dr)
+        val cr = stringResource(Res.string.led_cr)
         fun share() = scope.launch {
             val text = if (closing > Money.ZERO) {
                 val open = runCatching { repos.payments.outstandingInvoices(session.firm.id, partyId, VoucherType.SALE) }.getOrDefault(emptyList())
@@ -258,7 +292,7 @@ fun PartyLedgerScreen(
             } else {
                 statementText(session.firm.name, p.name, l.openingBalance, l.entries.map { Triple(it.date, listOfNotNull(moneyTitle(it.voucherType), it.voucherNumber).joinToString(" "), it.net) })
             }
-            container.platform.shareText(if (closing > Money.ZERO) "Payment reminder" else "Statement", text)?.let { messages?.show(it) }
+            container.platform.shareText(if (closing > Money.ZERO) sharePaymentReminder else shareStatement, text)?.let { messages?.show(it) }
         }
         var running = l.openingBalance
         val rows = l.entries.map { e -> running += e.net; e to running }
@@ -266,13 +300,15 @@ fun PartyLedgerScreen(
             LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl)) {
                 item {
                     Column(Modifier.padding(horizontal = pageGutter, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        AmountRow("Opening balance", Fmt.inrSigned(l.openingBalance))
+                        AmountRow(stringResource(Res.string.led_opening_balance), Fmt.inrSigned(l.openingBalance))
                         AmountRow(
-                            when {
-                                closing > Money.ZERO -> "Receivable"
-                                closing < Money.ZERO -> "Payable / advance"
-                                else -> "Settled"
-                            },
+                            stringResource(
+                                when {
+                                    closing > Money.ZERO -> Res.string.led_receivable
+                                    closing < Money.ZERO -> Res.string.led_payable_advance
+                                    else -> Res.string.led_settled
+                                }
+                            ),
                             Fmt.inr(if (closing < Money.ZERO) -closing else closing),
                             emphasize = true,
                         )
@@ -280,15 +316,15 @@ fun PartyLedgerScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             FilledTonalButton(onClick = { share() }) {
                                 Icon(Icons.Filled.Share, contentDescription = null)
-                                Text(if (closing > Money.ZERO) " Send reminder" else " Share statement")
+                                Text(" " + stringResource(if (closing > Money.ZERO) Res.string.led_send_reminder else Res.string.led_share_statement_button))
                             }
                             if (app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.CREATE_VOUCHERS)) OutlinedButton(onClick = { onRecordPayment(if (closing >= Money.ZERO) VoucherType.PAYMENT_IN else VoucherType.PAYMENT_OUT) }) {
-                                Text(if (closing >= Money.ZERO) "Receive payment" else "Make payment")
+                                Text(stringResource(if (closing >= Money.ZERO) Res.string.led_receive_payment else Res.string.led_make_payment))
                             }
                         }
                     }
                 }
-                if (rows.isEmpty()) item { SectionHeader("No entries yet", Modifier.padding(horizontal = pageGutter)) }
+                if (rows.isEmpty()) item { SectionHeader(stringResource(Res.string.led_no_entries_yet), Modifier.padding(horizontal = pageGutter)) }
                 items(rows.reversed(), key = { it.first.id }) { (e, balance) ->
                     ListItem(
                         headlineContent = { Text(listOfNotNull(moneyTitle(e.voucherType), e.voucherNumber).joinToString(" ")) },
@@ -296,7 +332,7 @@ fun PartyLedgerScreen(
                         trailingContent = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                                 Text(
-                                    if (e.debit > Money.ZERO) "Dr " + Fmt.inr(e.debit) else "Cr " + Fmt.inr(e.credit),
+                                    if (e.debit > Money.ZERO) "$dr " + Fmt.inr(e.debit) else "$cr " + Fmt.inr(e.credit),
                                     style = MaterialTheme.typography.titleSmall,
                                 )
                                 Text(Fmt.inrSigned(balance), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Components.kt -->
+    <string name="comp_back">Back</string>
+    <string name="comp_tap_to_choose">Tap to choose</string>
+    <string name="comp_picker_description">%1$s: %2$s</string>
+    <string name="comp_choose_label">Choose %1$s</string>
+    <string name="comp_clear_search">Clear search</string>
+    <string name="comp_status_draft">Draft</string>
+    <string name="comp_status_issued">Issued</string>
+    <string name="comp_status_posted">Posted</string>
+    <string name="comp_status_cancelled">Cancelled</string>
+    <string name="comp_save">Save</string>
+    <string name="comp_discard_changes_title">Discard changes?</string>
+    <string name="comp_keep_editing">Keep editing</string>
+    <string name="comp_discard">Discard</string>
+
+    <!-- Sheets.kt -->
+    <string name="sheet_nothing_to_choose_yet">Nothing to choose yet.</string>
+    <string name="sheet_search">Search</string>
+    <string name="sheet_clear_search">Clear search</string>
+    <string name="sheet_nothing_matches">Nothing matches \"%1$s\".</string>
+    <string name="sheet_selected">Selected</string>
+    <string name="sheet_choose_a_date">Choose a date</string>
+    <string name="sheet_clear_label">Clear %1$s</string>
+    <string name="sheet_ok">OK</string>
+    <string name="sheet_cancel">Cancel</string>
+    <string name="sheet_close">Close</string>
+
+    <!-- ProgressOverlay.kt -->
+    <string name="prog_starting">Starting…</string>
+    <string name="prog_cancel">Cancel</string>
+
+    <!-- OpenBillApp.kt -->
+    <plurals name="app_recurring_invoices_made">
+        <item quantity="one">%1$d recurring invoice made</item>
+        <item quantity="other">%1$d recurring invoices made</item>
+    </plurals>
+    <string name="app_link_not_for_firm">That link is not for anything in %1$s</string>
+    <string name="app_openbill">OpenBill</string>
+    <string name="app_new_invoice">New invoice</string>
+    <string name="app_new_invoice_shortcut">New invoice (Ctrl+N)</string>
+    <string name="app_new_party">New party</string>
+    <string name="app_new_item">New item</string>
+    <string name="app_payment_in">Payment in</string>
+    <string name="app_record_payment_received">Record payment received</string>
+
+    <!-- AppSettings.kt -->
+    <string name="aset_theme_system">System</string>
+    <string name="aset_theme_light">Light</string>
+    <string name="aset_theme_dark">Dark</string>
+
+    <!-- Modules.kt -->
+    <string name="mod_pos_title">POS billing</string>
+    <string name="mod_pos_description">Counter screen with scan, split payment and held bills</string>
+    <string name="mod_documents_title">Quotations, challans and orders</string>
+    <string name="mod_documents_description">Quotations, proforma invoices, delivery challans, sales and purchase orders</string>
+    <string name="mod_recurring_title">Recurring invoices</string>
+    <string name="mod_recurring_description">Invoices made on a schedule</string>
+    <string name="mod_hidden_description">Hidden. Existing records stay and keep working.</string>
+
+    <!-- Licenses.kt -->
+    <string name="lic_licenses_and_app_info">Licenses and app info</string>
+    <string name="lic_openbill_apache_supporting">OpenBill is Apache-2.0; open-source components it uses</string>
+    <string name="lic_dialog_title">OpenBill %1$s</string>
+    <string name="lic_licensed_under">Licensed under the Apache License 2.0. Source: https://github.com/zenithblue-oss/openbill</string>
+    <string name="lic_close">Close</string>
+
+    <!-- InvoicePdfScreen.kt -->
+    <string name="ipdf_could_not_action_pdf">Could not %1$s the PDF: %2$s</string>
+    <string name="ipdf_print_receipt_mm">Print receipt (%1$s mm)</string>
+    <string name="ipdf_could_not_print">Could not print: %1$s</string>
+    <string name="ipdf_cancel">Cancel</string>
+    <string name="ipdf_draft">Draft</string>
+    <string name="ipdf_title">%1$s PDF</string>
+    <string name="ipdf_share_pdf">Share PDF</string>
+    <string name="ipdf_more_actions">More actions</string>
+    <string name="ipdf_thermal_printer">Thermal printer</string>
+    <string name="ipdf_no_printer_found">No printer found. Pair the printer or connect it first.</string>
+    <string name="ipdf_no_printer_access">No printer access</string>
+    <string name="ipdf_saved_as_default">Saved as the default for new PDFs</string>
+    <string name="ipdf_set_as_default">Set as default</string>
+    <string name="ipdf_could_not_render_pdf">Could not render the PDF: %1$s</string>
+    <string name="ipdf_page_number">Page %1$d</string>
+    <string name="ipdf_page_of">Page %1$d of %2$d</string>
+    <string name="ipdf_template_for_this_pdf">Template for this PDF</string>
+    <string name="ipdf_copy_label">Copy label</string>
+</resources>

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Item bulk edit -->
+    <string name="bulk_category">Category</string>
+    <string name="bulk_no_category">No category</string>
+    <string name="bulk_new_category">New category</string>
+    <string name="bulk_name">Name</string>
+    <string name="bulk_eg_grocery">e.g. Grocery</string>
+    <string name="bulk_name_required">Name is required</string>
+    <string name="bulk_category_exists">This category exists</string>
+    <string name="bulk_could_not_add">Could not add</string>
+    <string name="bulk_add">Add</string>
+    <string name="bulk_cancel">Cancel</string>
+    <string name="bulk_price_error">Enter a price such as 120, or a change such as +10% or -5%</string>
+    <string name="bulk_none">None</string>
+    <plurals name="bulk_check_changes">
+        <item quantity="one">Check %1$d change</item>
+        <item quantity="other">Check %1$d changes</item>
+    </plurals>
+    <string name="bulk_edit_items">Edit %1$d items</string>
+    <string name="bulk_leave_field_hint">Leave a field as it is to keep each item\'s own value.</string>
+    <string name="bulk_unchanged">Unchanged</string>
+    <string name="bulk_gst_rate">GST rate</string>
+    <string name="bulk_unit">Unit</string>
+    <string name="bulk_sale_price">Sale price</string>
+    <string name="bulk_sale_price_supporting">New price (120) or change (+10%, -5%), before GST</string>
+    <string name="bulk_reset_all_to_unchanged">Reset all to unchanged</string>
+    <string name="bulk_unit_change_warning">Changing the unit does not convert stock or past documents; quantities keep their numbers.</string>
+    <string name="bulk_nothing_would_change">Nothing would change: the items already have these values.</string>
+    <string name="bulk_diff_category">Category %1$s → %2$s</string>
+    <string name="bulk_diff_gst">GST %1$s% → %2$s%</string>
+    <string name="bulk_diff_unit">Unit %1$s → %2$s</string>
+    <string name="bulk_diff_price">Price %1$s → %2$s</string>
+    <string name="bulk_preview">Preview</string>
+    <plurals name="bulk_updated_items">
+        <item quantity="one">Updated %1$d item</item>
+        <item quantity="other">Updated %1$d items</item>
+    </plurals>
+    <string name="bulk_could_not_save">Could not save; nothing was changed</string>
+    <string name="bulk_saving">Saving…</string>
+    <string name="bulk_apply_to_count">Apply to %1$d</string>
+    <string name="bulk_back">Back</string>
+
+    <!-- Barcode labels screen -->
+    <string name="bcl_could_not_action_labels">Could not %1$s the labels: %2$s</string>
+    <string name="bcl_barcode_labels">Barcode labels</string>
+    <string name="bcl_share_pdf">Share PDF</string>
+    <string name="bcl_more_actions">More actions</string>
+    <string name="bcl_no_barcodes_yet">No barcodes yet</string>
+    <string name="bcl_no_barcodes_supporting">Add a barcode to an item to print labels for it.</string>
+    <string name="bcl_print_price">Print price</string>
+    <plurals name="bcl_labels_roll_count">
+        <item quantity="one">%1$d label, one per page for a label printer</item>
+        <item quantity="other">%1$d labels, one per page for a label printer</item>
+    </plurals>
+    <plurals name="bcl_labels_count">
+        <item quantity="one">%1$d label</item>
+        <item quantity="other">%1$d labels</item>
+    </plurals>
+    <plurals name="bcl_sheets_count">
+        <item quantity="one">%1$d sheet (A4, %2$d per sheet)</item>
+        <item quantity="other">%1$d sheets (A4, %2$d per sheet)</item>
+    </plurals>
+    <string name="bcl_label_stock">Label stock</string>
+    <string name="bcl_roll_supporting">For label printers (TSC, Zebra, thermal): set the same label size in the printer\'s settings</string>
+
+    <!-- Invoice templates screen -->
+    <string name="tpl_invoice_templates">Invoice templates</string>
+    <string name="tpl_choose_how_invoices_look">Choose how shared and printed invoices look. The previews use a sample invoice with your business details.</string>
+    <string name="tpl_previews_unavailable">Previews are unavailable for this business.</string>
+    <string name="tpl_receipt_printers">Receipt printers</string>
+    <string name="tpl_paper_section">%1$s paper</string>
+    <string name="tpl_preview_full_page">Preview full page</string>
+    <string name="tpl_accent_colour">Accent colour</string>
+    <string name="tpl_template_black_grey_only">The selected template prints in black and grey only.</string>
+    <string name="tpl_print_options">Print options</string>
+    <string name="tpl_opt_business_logo">Business logo</string>
+    <string name="tpl_opt_business_logo_sub">Set it in Business details</string>
+    <string name="tpl_opt_hsn_sac">HSN/SAC codes</string>
+    <string name="tpl_opt_discount_col">Discount column</string>
+    <string name="tpl_opt_discount_col_sub">Only when an invoice has discounts</string>
+    <string name="tpl_opt_due_date">Due date</string>
+    <string name="tpl_opt_amount_in_words">Amount in words</string>
+    <string name="tpl_opt_gst_summary">GST summary table</string>
+    <string name="tpl_opt_gst_summary_sub">Tax by rate (and by HSN/SAC on GST Detailed)</string>
+    <string name="tpl_opt_bank_details">Bank details</string>
+    <string name="tpl_opt_bank_details_sub">From Business details</string>
+    <string name="tpl_opt_upi_qr">UPI payment QR</string>
+    <string name="tpl_opt_upi_qr_sub">Needs a UPI ID below; the QR is made on this device</string>
+    <string name="tpl_opt_notes">Notes</string>
+    <string name="tpl_opt_terms">Terms and conditions</string>
+    <string name="tpl_opt_signature">Signature image</string>
+    <string name="tpl_opt_party_balance">Party balance</string>
+    <string name="tpl_opt_party_balance_sub">Previous and current balance on posted documents</string>
+    <string name="tpl_copy_label">Copy label</string>
+    <string name="tpl_label_language">Label language</string>
+    <string name="tpl_upi_id">UPI ID</string>
+    <string name="tpl_upi_placeholder">yourname@bank</string>
+    <string name="tpl_upi_invalid">This does not look like a UPI ID (name@bank)</string>
+    <string name="tpl_upi_supporting">Printed with a QR code for the invoice amount</string>
+    <string name="tpl_terms_supporting">Printed at the end of every invoice</string>
+    <string name="tpl_copy_all_three_supporting">Original, duplicate and triplicate in one PDF</string>
+    <string name="tpl_language_hindi_supporting">Headings, column titles and copy labels in Hindi; names, items and amount in words print as entered. Thermal receipts stay English.</string>
+    <string name="tpl_template_cd">%1$s template</string>
+    <string name="tpl_close_preview">Close preview</string>
+    <string name="tpl_could_not_render_preview">Could not render the preview.</string>
+    <string name="tpl_page_n">Page %1$d</string>
+</resources>

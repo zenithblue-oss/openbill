@@ -101,6 +101,21 @@ import app.openbill.ui.theme.Spacing
 import app.openbill.ui.theme.motionTween
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.comp_back
+import app.openbill.ui.res.comp_tap_to_choose
+import app.openbill.ui.res.comp_picker_description
+import app.openbill.ui.res.comp_choose_label
+import app.openbill.ui.res.comp_clear_search
+import app.openbill.ui.res.comp_status_draft
+import app.openbill.ui.res.comp_status_issued
+import app.openbill.ui.res.comp_status_posted
+import app.openbill.ui.res.comp_status_cancelled
+import app.openbill.ui.res.comp_save
+import app.openbill.ui.res.comp_discard_changes_title
+import app.openbill.ui.res.comp_keep_editing
+import app.openbill.ui.res.comp_discard
 
 // ---------------------------------------------------------------------------------------------
 // Adaptive helpers
@@ -151,7 +166,7 @@ fun AppSnackbarHost() {
 
 @Composable
 fun BackButton(onBack: () -> Unit) {
-    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.comp_back)) }
 }
 
 /** Small top app bar for detail and form screens. */
@@ -236,13 +251,15 @@ fun PickerField(
     modifier: Modifier = Modifier,
     error: String? = null,
     supporting: String? = null,
-    placeholder: String = "Tap to choose",
+    placeholder: String = stringResource(Res.string.comp_tap_to_choose),
     /** Null hides the icon (e.g. for a locked field that cannot be changed). */
     trailingIcon: ImageVector? = Icons.Filled.ArrowDropDown,
 ) {
     // The overlay is the single focus/tap target (Tab, Enter and Space open the picker); it
     // shares its interaction source with the field so the field shows the focused outline.
     val interaction = remember { MutableInteractionSource() }
+    val chooseLabel = stringResource(Res.string.comp_choose_label, label)
+    val pickerDescription = stringResource(Res.string.comp_picker_description, label, value.ifEmpty { placeholder })
     Box(modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,
@@ -261,7 +278,7 @@ fun PickerField(
             Modifier
                 .matchParentSize()
                 .padding(top = 8.dp)
-                .semantics { contentDescription = "$label: ${value.ifEmpty { placeholder }}" }
+                .semantics { contentDescription = pickerDescription }
                 .onPreviewKeyEvent { e ->
                     val opens = e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar || e.key == Key.DirectionDown
                     if (opens && e.type == KeyEventType.KeyUp) onClick()
@@ -271,7 +288,7 @@ fun PickerField(
                     interactionSource = interaction,
                     indication = null,
                     role = Role.Button,
-                    onClickLabel = "Choose $label",
+                    onClickLabel = chooseLabel,
                     onClick = onClick,
                 ),
         )
@@ -305,7 +322,7 @@ fun AppSearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: St
                 placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = if (query.isNotEmpty()) {
-                    { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") } }
+                    { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.comp_clear_search)) } }
                 } else {
                     null
                 },
@@ -451,10 +468,14 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Compo
 fun StatusChip(status: VoucherStatus, modifier: Modifier = Modifier, issued: Boolean = false, postedLabel: String? = null) {
     val ext = LocalExtendedColors.current
     val scheme = MaterialTheme.colorScheme
+    val draftLabel = stringResource(Res.string.comp_status_draft)
+    val issuedLabel = stringResource(Res.string.comp_status_issued)
+    val postedLabelText = stringResource(Res.string.comp_status_posted)
+    val cancelledLabel = stringResource(Res.string.comp_status_cancelled)
     val (label, icon, colors) = when (status) {
-        VoucherStatus.DRAFT -> Triple("Draft", Icons.Filled.Edit, scheme.secondaryContainer to scheme.onSecondaryContainer)
-        VoucherStatus.POSTED -> Triple(postedLabel ?: if (issued) "Issued" else "Posted", Icons.Filled.CheckCircle, ext.successContainer to ext.onSuccessContainer)
-        VoucherStatus.CANCELLED -> Triple("Cancelled", Icons.Filled.Close, scheme.errorContainer to scheme.onErrorContainer)
+        VoucherStatus.DRAFT -> Triple(draftLabel, Icons.Filled.Edit, scheme.secondaryContainer to scheme.onSecondaryContainer)
+        VoucherStatus.POSTED -> Triple(postedLabel ?: if (issued) issuedLabel else postedLabelText, Icons.Filled.CheckCircle, ext.successContainer to ext.onSuccessContainer)
+        VoucherStatus.CANCELLED -> Triple(cancelledLabel, Icons.Filled.Close, scheme.errorContainer to scheme.onErrorContainer)
     }
     Surface(color = colors.first, contentColor = colors.second, shape = MaterialTheme.shapes.small, modifier = modifier) {
         Row(
@@ -535,23 +556,23 @@ fun DiscardChangesDialog(
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
     onSave: (() -> Unit)? = null,
-    saveLabel: String = "Save",
+    saveLabel: String = stringResource(Res.string.comp_save),
 ) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
-        title = { Text("Discard changes?") },
+        title = { Text(stringResource(Res.string.comp_discard_changes_title)) },
         text = { Text(message) },
         confirmButton = {
             if (onSave != null) {
                 TextButton(onClick = onSave) { Text(saveLabel) }
             } else {
-                TextButton(onClick = onKeepEditing) { Text("Keep editing") }
+                TextButton(onClick = onKeepEditing) { Text(stringResource(Res.string.comp_keep_editing)) }
             }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = onDiscard) { Text("Discard", color = MaterialTheme.colorScheme.error) }
-                if (onSave != null) TextButton(onClick = onKeepEditing) { Text("Keep editing") }
+                TextButton(onClick = onDiscard) { Text(stringResource(Res.string.comp_discard), color = MaterialTheme.colorScheme.error) }
+                if (onSave != null) TextButton(onClick = onKeepEditing) { Text(stringResource(Res.string.comp_keep_editing)) }
             }
         },
     )

@@ -51,14 +51,45 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.inbox_after_days_without_backup
+import app.openbill.ui.res.inbox_all_caught_up
+import app.openbill.ui.res.inbox_all_caught_up_desc
+import app.openbill.ui.res.inbox_backup_reminder
+import app.openbill.ui.res.inbox_badge_overflow
+import app.openbill.ui.res.inbox_cat_backup
+import app.openbill.ui.res.inbox_cat_backup_desc
+import app.openbill.ui.res.inbox_cat_low_stock
+import app.openbill.ui.res.inbox_cat_low_stock_desc
+import app.openbill.ui.res.inbox_cat_near_expiry
+import app.openbill.ui.res.inbox_cat_near_expiry_desc
+import app.openbill.ui.res.inbox_cat_overdue
+import app.openbill.ui.res.inbox_cat_overdue_desc
+import app.openbill.ui.res.inbox_cat_recurring
+import app.openbill.ui.res.inbox_cat_recurring_desc
+import app.openbill.ui.res.inbox_change
+import app.openbill.ui.res.inbox_mark_all_read
+import app.openbill.ui.res.inbox_mark_read
+import app.openbill.ui.res.inbox_new
+import app.openbill.ui.res.inbox_notifications
+import app.openbill.ui.res.inbox_notifications_unread
+import app.openbill.ui.res.inbox_off
+import app.openbill.ui.res.inbox_open
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Kinds of in-app alert; each can be switched off in More > Notifications. */
-enum class InboxCategory(val label: String, val description: String) {
-    LOW_STOCK("Low stock", "Items at or below their low-stock level"),
-    NEAR_EXPIRY("Near expiry", "Batches expiring within the business's near-expiry window"),
-    OVERDUE("Overdue payments", "Customers past their credit days"),
-    BACKUP("Backups", "Backup failures, and a reminder when no backup was made recently"),
-    RECURRING("Recurring invoices", "Invoices made by a schedule, and schedules that failed"),
+enum class InboxCategory(
+    val label: String,
+    val description: String,
+    val labelRes: StringResource,
+    val descriptionRes: StringResource,
+) {
+    LOW_STOCK("Low stock", "Items at or below their low-stock level", Res.string.inbox_cat_low_stock, Res.string.inbox_cat_low_stock_desc),
+    NEAR_EXPIRY("Near expiry", "Batches expiring within the business's near-expiry window", Res.string.inbox_cat_near_expiry, Res.string.inbox_cat_near_expiry_desc),
+    OVERDUE("Overdue payments", "Customers past their credit days", Res.string.inbox_cat_overdue, Res.string.inbox_cat_overdue_desc),
+    BACKUP("Backups", "Backup failures, and a reminder when no backup was made recently", Res.string.inbox_cat_backup, Res.string.inbox_cat_backup_desc),
+    RECURRING("Recurring invoices", "Invoices made by a schedule, and schedules that failed", Res.string.inbox_cat_recurring, Res.string.inbox_cat_recurring_desc),
 }
 
 /** One inbox row; [key] identifies it for read state (a changed amount is a new key, so unread again). */
@@ -233,8 +264,9 @@ fun InboxButton(container: AppContainer, session: Session, onOpen: () -> Unit) {
         val read = container.inbox.readKeys(session.firm.id)
         unread = runCatching { inboxEntries(container, session).count { it.key !in read } }.getOrDefault(0)
     }
-    IconButton(onClick = onOpen, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Notifications, $unread unread" else "Notifications" }) {
-        BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
+    val notifDesc = if (unread > 0) stringResource(Res.string.inbox_notifications_unread, unread) else stringResource(Res.string.inbox_notifications)
+    IconButton(onClick = onOpen, modifier = Modifier.semantics { contentDescription = notifDesc }) {
+        BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) stringResource(Res.string.inbox_badge_overflow) else unread.toString()) } }) {
             Icon(Icons.Outlined.Notifications, contentDescription = null)
         }
     }
@@ -251,9 +283,9 @@ fun InboxScreen(container: AppContainer, session: Session, onBack: () -> Unit, o
     val list = entries
     Scaffold(
         topBar = {
-            AppTopBar("Notifications", onBack = onBack, actions = {
+            AppTopBar(stringResource(Res.string.inbox_notifications), onBack = onBack, actions = {
                 if (!list.isNullOrEmpty() && list.any { it.key !in read }) {
-                    TextButton(onClick = { container.inbox.markRead(session.firm.id, list.map { it.key }) }) { Text("Mark all read") }
+                    TextButton(onClick = { container.inbox.markRead(session.firm.id, list.map { it.key }) }) { Text(stringResource(Res.string.inbox_mark_all_read)) }
                 }
             })
         },
@@ -262,21 +294,23 @@ fun InboxScreen(container: AppContainer, session: Session, onBack: () -> Unit, o
         CenteredContent(Modifier.padding(padding)) {
             when {
                 list == null -> LoadingState()
-                list.isEmpty() -> EmptyState(Icons.Outlined.Notifications, "All caught up", "Low stock, expiring batches, overdue customers, backups and recurring invoices show up here.")
+                list.isEmpty() -> EmptyState(Icons.Outlined.Notifications, stringResource(Res.string.inbox_all_caught_up), stringResource(Res.string.inbox_all_caught_up_desc))
                 else -> LazyColumn {
                     items(list, key = { it.key }) { e ->
                         val unread = e.key !in read
+                        val openLabel = stringResource(Res.string.inbox_open)
+                        val markReadLabel = stringResource(Res.string.inbox_mark_read)
                         ListItem(
                             overlineContent = {
-                                Text(e.category.label + (e.at?.let { " · " + Fmt.date(it.toLocalDateTime(TimeZone.currentSystemDefault()).date) } ?: "") + if (unread) " · new" else "")
+                                Text(stringResource(e.category.labelRes) + (e.at?.let { " · " + Fmt.date(it.toLocalDateTime(TimeZone.currentSystemDefault()).date) } ?: "") + if (unread) " · " + stringResource(Res.string.inbox_new) else "")
                             },
                             headlineContent = { Text(e.title, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal) },
                             supportingContent = { Text(e.body) },
                             trailingContent = if (unread) {
-                                { TextButton(onClick = { container.inbox.markRead(session.firm.id, listOf(e.key)) }) { Text("Mark read") } }
+                                { TextButton(onClick = { container.inbox.markRead(session.firm.id, listOf(e.key)) }) { Text(markReadLabel) } }
                             } else null,
                             colors = ListItemDefaults.colors(containerColor = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.clickable(onClickLabel = if (e.route != null) "Open" else "Mark read") {
+                            modifier = Modifier.clickable(onClickLabel = if (e.route != null) openLabel else markReadLabel) {
                                 container.inbox.markRead(session.firm.id, listOf(e.key))
                                 e.route?.let(onOpen)
                             },
@@ -294,14 +328,14 @@ fun NotificationPreferences(container: AppContainer, colors: androidx.compose.ma
     val version by container.inbox.version.collectAsState()
     val off = remember(version) { container.inbox.disabled() }
     InboxCategory.entries.forEach { c ->
-        app.openbill.ui.inventory.SwitchRow(c.label, c.description, c !in off, { container.inbox.setEnabled(c, it) })
+        app.openbill.ui.inventory.SwitchRow(stringResource(c.labelRes), stringResource(c.descriptionRes), c !in off, { container.inbox.setEnabled(c, it) })
     }
     val days = remember(version) { container.inbox.backupReminderDays }
     ListItem(
-        headlineContent = { Text("Backup reminder") },
-        supportingContent = { Text(if (days == 0) "Off" else "After $days days without a backup · tap to change") },
+        headlineContent = { Text(stringResource(Res.string.inbox_backup_reminder)) },
+        supportingContent = { Text(if (days == 0) stringResource(Res.string.inbox_off) else stringResource(Res.string.inbox_after_days_without_backup, days)) },
         colors = colors,
-        modifier = Modifier.clickable(onClickLabel = "Change") {
+        modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.inbox_change)) {
             container.inbox.backupReminderDays = BACKUP_DAY_CHOICES[(BACKUP_DAY_CHOICES.indexOf(days) + 1) % BACKUP_DAY_CHOICES.size]
         },
     )

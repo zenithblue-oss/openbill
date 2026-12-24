@@ -9,7 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.collectAsState
 import app.openbill.ui.format.Fmt
-import app.openbill.ui.invoice.docLabels
+import app.openbill.ui.docLabels
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -238,7 +238,7 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
                     if (bin.isEmpty()) Text(stringResource(Res.string.csv_empty))
                     bin.forEach { v ->
                         ListItem(
-                            headlineContent = { Text(stringResource(Res.string.csv_draft_headline, docLabels(v.type).title, Fmt.inr(v.total))) },
+                            headlineContent = { Text(stringResource(Res.string.csv_draft_headline, stringResource(docLabels(v.type).title), Fmt.inr(v.total))) },
                             supportingContent = { Text(stringResource(Res.string.csv_dated, Fmt.date(v.date))) },
                             trailingContent = {
                                 TextButton(onClick = { run { repos.vouchers.restoreDraft(v.id, container.now()); getString(Res.string.csv_draft_restored) } }) { Text(stringResource(Res.string.csv_restore)) }

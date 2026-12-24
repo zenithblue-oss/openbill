@@ -98,7 +98,21 @@ import app.openbill.ui.components.PAGE_SIZE
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.UiText
 import app.openbill.ui.res.Res
+import app.openbill.ui.res.val_party_name_required
+import app.openbill.ui.res.val_party_credit_days
+import app.openbill.ui.res.val_party_category_length
+import app.openbill.ui.res.val_party_currency_code
+import app.openbill.ui.res.val_party_address_street_or_clear
+import app.openbill.ui.res.val_party_city_with_address
+import app.openbill.ui.res.val_party_state_for_address
+import app.openbill.ui.res.val_party_ship_address_required
+import app.openbill.ui.res.val_party_ship_city_required
+import app.openbill.ui.res.val_party_ship_state_required
+import app.openbill.ui.res.val_party_not_found
+import app.openbill.ui.res.val_party_could_not_remove
+import app.openbill.ui.res.val_party_could_not_save
 import app.openbill.ui.res.party_add_shipping_address
 import app.openbill.ui.res.party_add_special_rate
 import app.openbill.ui.res.party_added
@@ -349,7 +363,7 @@ data class PartyForm(
     val category: String = "",
     /** Delivery sites; the first is the default ship-to on documents. */
     val shipping: List<ShipForm> = emptyList(),
-    val errors: Map<String, String> = emptyMap(),
+    val errors: Map<String, UiText> = emptyMap(),
     val saving: Boolean = false,
     val failure: String? = null,
     /** Bumped on each rejected save so the screen can scroll the first error into view. */
@@ -374,29 +388,29 @@ object PartyRules {
     fun hasChanges(baseline: PartyForm?, current: PartyForm): Boolean =
         baseline != null && content(baseline) != content(current)
 
-    fun validate(form: PartyForm): Map<String, String> = buildMap {
-        if (form.name.isBlank()) put("name", "Name is required")
+    fun validate(form: PartyForm): Map<String, UiText> = buildMap {
+        if (form.name.isBlank()) put("name", UiText(Res.string.val_party_name_required))
         Validation.phoneError(form.phone)?.let { put("phone", it) }
         Validation.gstinError(form.gstin)?.let { put("gstin", it) }
             ?: Validation.gstinStateMismatch(form.gstin, form.stateCode)?.let { put("gstin", it) }
         Validation.moneyError(form.openingBalance)?.let { put("opening", it) }
         Validation.moneyError(form.creditLimit)?.let { put("creditLimit", it) }
-        form.creditDays.takeIf { it.isNotBlank() && (it.trim().toIntOrNull() ?: -1) !in 0..365 }?.let { put("creditDays", "Enter 0 to 365 days") }
-        if (form.category.trim().length > 40) put("category", "At most 40 characters")
+        form.creditDays.takeIf { it.isNotBlank() && (it.trim().toIntOrNull() ?: -1) !in 0..365 }?.let { put("creditDays", UiText(Res.string.val_party_credit_days)) }
+        if (form.category.trim().length > 40) put("category", UiText(Res.string.val_party_category_length))
         form.defaultCurrency.takeIf { it.isNotEmpty() && (!ExportDetails.isCurrencyCode(it) || it == "INR") }
-            ?.let { put("currency", "Use a 3-letter code such as USD, or leave blank for rupees") }
+            ?.let { put("currency", UiText(Res.string.val_party_currency_code)) }
         val anyAddress = form.addressLine1.isNotBlank() || form.city.isNotBlank()
         if (anyAddress) {
-            if (form.addressLine1.isBlank()) put("address", "Add the street address or clear the city")
-            if (form.city.isBlank()) put("city", "City is required with an address")
-            if (form.stateCode == null) put("state", "Choose a state for the address")
+            if (form.addressLine1.isBlank()) put("address", UiText(Res.string.val_party_address_street_or_clear))
+            if (form.city.isBlank()) put("city", UiText(Res.string.val_party_city_with_address))
+            if (form.stateCode == null) put("state", UiText(Res.string.val_party_state_for_address))
         }
         form.shipping.forEachIndexed { i, s ->
-            if (s.line1.isBlank()) put("ship$i.address", "Street address is required")
-            if (s.city.isBlank()) put("ship$i.city", "City is required")
+            if (s.line1.isBlank()) put("ship$i.address", UiText(Res.string.val_party_ship_address_required))
+            if (s.city.isBlank()) put("ship$i.city", UiText(Res.string.val_party_ship_city_required))
             Validation.gstinError(s.gstin)?.let { put("ship$i.gstin", it) }
                 ?: Validation.gstinStateMismatch(s.gstin, s.stateCode)?.let { put("ship$i.gstin", it) }
-            if (s.stateCode == null) put("ship$i.state", "Choose a state")
+            if (s.stateCode == null) put("ship$i.state", UiText(Res.string.val_party_ship_state_required))
         }
     }
 }
@@ -449,7 +463,7 @@ class PartyEditorModel(
                     )
                     baseline = _state.value
                 } else {
-                    _state.update { it.copy(loaded = true, failure = "Party not found") }
+                    _state.update { it.copy(loaded = true, failure = getString(Res.string.val_party_not_found)) }
                 }
             }
         }
@@ -474,7 +488,7 @@ class PartyEditorModel(
         scope.launch {
             runCatching { container.repositories.parties.archiveParty(id, container.now()) }
                 .onSuccess { onDone(existing) }
-                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: "Could not remove") } }
+                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: getString(Res.string.val_party_could_not_remove)) } }
         }
     }
 
@@ -544,7 +558,7 @@ class PartyEditorModel(
                 baseline = _state.value
                 onSaved(saved)
             }
-                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: "Could not save") } }
+                .onFailure { e -> _state.update { it.copy(saving = false, failure = e.message ?: getString(Res.string.val_party_could_not_save)) } }
         }
     }
 }
@@ -631,24 +645,24 @@ fun PartyEditScreen(
                 PartyCoreFields(form, model::edit, onPickState = { pickState = true })
 
                 SectionHeader(stringResource(Res.string.party_billing_address))
-                FormField(stringResource(Res.string.party_street_address), form.addressLine1, { v -> model.edit { it.copy(addressLine1 = v) } }, error = form.errors["address"])
-                FormField(stringResource(Res.string.party_city), form.city, { v -> model.edit { it.copy(city = v) } }, error = form.errors["city"], capitalization = KeyboardCapitalization.Words)
+                FormField(stringResource(Res.string.party_street_address), form.addressLine1, { v -> model.edit { it.copy(addressLine1 = v) } }, error = form.errors["address"]?.text())
+                FormField(stringResource(Res.string.party_city), form.city, { v -> model.edit { it.copy(city = v) } }, error = form.errors["city"]?.text(), capitalization = KeyboardCapitalization.Words)
                 FormField(stringResource(Res.string.party_pin_code), form.pincode, { v -> model.edit { it.copy(pincode = v.filter(Char::isDigit).take(6)) } }, keyboardType = KeyboardType.Number)
 
                 SectionHeader(stringResource(Res.string.party_shipping_addresses))
                 form.shipping.forEachIndexed { i, s ->
                     fun ship(change: (ShipForm) -> ShipForm) = model.edit { f -> f.copy(shipping = f.shipping.toMutableList().also { it[i] = change(it[i]) }) }
                     Text(if (i == 0) stringResource(Res.string.party_default_delivery_site) else stringResource(Res.string.party_delivery_site_n, i + 1), style = MaterialTheme.typography.labelLarge)
-                    FormField(stringResource(Res.string.party_street_address), s.line1, { v -> ship { it.copy(line1 = v) } }, error = form.errors["ship$i.address"])
-                    FormField(stringResource(Res.string.party_city), s.city, { v -> ship { it.copy(city = v) } }, error = form.errors["ship$i.city"], capitalization = KeyboardCapitalization.Words)
+                    FormField(stringResource(Res.string.party_street_address), s.line1, { v -> ship { it.copy(line1 = v) } }, error = form.errors["ship$i.address"]?.text())
+                    FormField(stringResource(Res.string.party_city), s.city, { v -> ship { it.copy(city = v) } }, error = form.errors["ship$i.city"]?.text(), capitalization = KeyboardCapitalization.Words)
                     FormField(stringResource(Res.string.party_pin_code), s.pincode, { v -> ship { it.copy(pincode = v.filter(Char::isDigit).take(6)) } }, keyboardType = KeyboardType.Number)
                     FormField(
                         stringResource(Res.string.party_ship_to_gstin), s.gstin,
                         { v -> ship { it.copy(gstin = v.uppercase(), stateCode = Validation.stateFromGstin(v.uppercase()) ?: it.stateCode) } },
-                        error = form.errors["ship$i.gstin"], capitalization = KeyboardCapitalization.Characters,
+                        error = form.errors["ship$i.gstin"]?.text(), capitalization = KeyboardCapitalization.Characters,
                         supporting = stringResource(Res.string.party_leave_blank_unregistered),
                     )
-                    PickerField(stringResource(Res.string.party_state), s.stateCode?.let { Fmt.stateName(it) } ?: "", { pickShipState = i }, error = form.errors["ship$i.state"], placeholder = stringResource(Res.string.party_choose_a_state))
+                    PickerField(stringResource(Res.string.party_state), s.stateCode?.let { Fmt.stateName(it) } ?: "", { pickShipState = i }, error = form.errors["ship$i.state"]?.text(), placeholder = stringResource(Res.string.party_choose_a_state))
                     TextButton(onClick = { model.edit { f -> f.copy(shipping = f.shipping.filterIndexed { j, _ -> j != i }) } }) { Text(stringResource(Res.string.party_remove_delivery_site)) }
                 }
                 androidx.compose.material3.OutlinedButton(
@@ -661,7 +675,7 @@ fun PartyEditScreen(
                     stringResource(Res.string.party_amount),
                     form.openingBalance,
                     { v -> model.edit { it.copy(openingBalance = v) } },
-                    error = form.errors["opening"],
+                    error = form.errors["opening"]?.text(),
                     keyboardType = KeyboardType.Decimal,
                     prefix = "₹",
                     imeAction = ImeAction.Done,
@@ -675,19 +689,19 @@ fun PartyEditScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     FormField(
                         stringResource(Res.string.party_credit_limit), form.creditLimit, { v -> model.edit { it.copy(creditLimit = v) } }, Modifier.weight(1f),
-                        error = form.errors["creditLimit"], keyboardType = KeyboardType.Decimal, prefix = "₹", readOnly = !canSetCredit,
+                        error = form.errors["creditLimit"]?.text(), keyboardType = KeyboardType.Decimal, prefix = "₹", readOnly = !canSetCredit,
                         supporting = stringResource(if (canSetCredit) Res.string.party_blank_for_no_limit else Res.string.party_set_by_owner_or_manager),
                     )
                     FormField(
                         stringResource(Res.string.party_credit_days), form.creditDays, { v -> model.edit { it.copy(creditDays = v.filter(Char::isDigit).take(3)) } }, Modifier.weight(1f),
-                        error = form.errors["creditDays"], keyboardType = KeyboardType.Number, suffix = stringResource(Res.string.party_days), readOnly = !canSetCredit,
+                        error = form.errors["creditDays"]?.text(), keyboardType = KeyboardType.Number, suffix = stringResource(Res.string.party_days), readOnly = !canSetCredit,
                         supporting = stringResource(Res.string.party_sets_invoice_due_date),
                     )
                 }
                 val groups by remember { container.repositories.parties.observeCategories(session.firm.id) }.collectAsState(initial = emptyList())
                 FormField(
                     stringResource(Res.string.party_group), form.category, { v -> model.edit { it.copy(category = v.take(40)) } },
-                    error = form.errors["category"], capitalization = KeyboardCapitalization.Words,
+                    error = form.errors["category"]?.text(), capitalization = KeyboardCapitalization.Words,
                     supporting = stringResource(Res.string.party_group_supporting),
                 )
                 val suggestions = groups.filter { it != form.category.trim() && (form.category.isBlank() || it.contains(form.category.trim(), true)) }
@@ -702,7 +716,7 @@ fun PartyEditScreen(
                     stringResource(Res.string.party_default_currency),
                     form.defaultCurrency,
                     { v -> model.edit { it.copy(defaultCurrency = v.filter(Char::isLetter).take(3).uppercase()) } },
-                    error = form.errors["currency"],
+                    error = form.errors["currency"]?.text(),
                     capitalization = KeyboardCapitalization.Characters,
                     placeholder = stringResource(Res.string.party_currency_placeholder),
                     supporting = stringResource(Res.string.party_default_currency_supporting),
@@ -807,6 +821,7 @@ private fun PartyPricesSection(container: AppContainer, session: Session, partyI
     }
     editing?.let { (item, text) ->
         val existing = prices.any { it.itemId == item.id }
+        val moneyErrorMsg = Validation.moneyError(text, required = true)?.text()
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(item.name) },
@@ -819,7 +834,7 @@ private fun PartyPricesSection(container: AppContainer, session: Session, partyI
             confirmButton = {
                 TextButton(onClick = {
                     val price = Parse.money(text)
-                    error = Validation.moneyError(text, required = true)
+                    error = moneyErrorMsg
                     if (error == null && price != null) {
                         scope.launch {
                             runCatching { repos.parties.savePrice(session.firm.id, app.openbill.core.domain.model.PartyItemPrice(partyId, item.id, price)) }
@@ -853,8 +868,8 @@ fun PartyCoreFields(
     onPickState: () -> Unit,
     compact: Boolean = false,
 ) {
-    FormField(stringResource(Res.string.party_name_required), form.name, { v -> edit { it.copy(name = v) } }, error = form.errors["name"], capitalization = KeyboardCapitalization.Words)
-    FormField(stringResource(Res.string.party_phone), form.phone, { v -> edit { it.copy(phone = v) } }, error = form.errors["phone"], keyboardType = KeyboardType.Phone)
+    FormField(stringResource(Res.string.party_name_required), form.name, { v -> edit { it.copy(name = v) } }, error = form.errors["name"]?.text(), capitalization = KeyboardCapitalization.Words)
+    FormField(stringResource(Res.string.party_phone), form.phone, { v -> edit { it.copy(phone = v) } }, error = form.errors["phone"]?.text(), keyboardType = KeyboardType.Phone)
     if (!compact) {
         FormField(stringResource(Res.string.party_email), form.email, { v -> edit { it.copy(email = v) } }, keyboardType = KeyboardType.Email, capitalization = KeyboardCapitalization.None)
     }
@@ -862,7 +877,7 @@ fun PartyCoreFields(
         stringResource(Res.string.party_gstin),
         form.gstin,
         { v -> edit { it.copy(gstin = v.uppercase()) } },
-        error = form.errors["gstin"],
+        error = form.errors["gstin"]?.text(),
         capitalization = KeyboardCapitalization.Characters,
         // Offline: the state code and PAN are read from the GSTIN itself; there is no GST portal lookup.
         supporting = Validation.normalizedGstin(form.gstin)?.takeIf { Validation.gstinError(form.gstin) == null }?.let { g ->
@@ -877,7 +892,7 @@ fun PartyCoreFields(
         stringResource(Res.string.party_state_place_of_supply),
         form.stateCode?.let { Fmt.stateName(it) } ?: "",
         onPickState,
-        error = form.errors["state"],
+        error = form.errors["state"]?.text(),
         placeholder = stringResource(Res.string.party_choose_a_state),
     )
     // Role chips come after the text fields so Tab goes Name -> Phone -> ... without detours.

@@ -3,6 +3,11 @@ package app.openbill.ui.settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.jetbrains.compose.resources.StringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.aset_theme_system
+import app.openbill.ui.res.aset_theme_light
+import app.openbill.ui.res.aset_theme_dark
 
 /** Device setting: "true" sends Print straight to the default printer (desktop). */
 const val KEY_SILENT_PRINT = "print.silent"
@@ -11,10 +16,10 @@ const val KEY_SILENT_PRINT = "print.silent"
 const val KEY_THERMAL_BAUD = "print.thermalBaud"
 val THERMAL_BAUD_CHOICES = listOf("", "9600", "19200", "38400", "115200")
 
-enum class ThemeMode(val label: String) {
-    SYSTEM("System"),
-    LIGHT("Light"),
-    DARK("Dark"),
+enum class ThemeMode(val labelRes: StringResource) {
+    SYSTEM(Res.string.aset_theme_system),
+    LIGHT(Res.string.aset_theme_light),
+    DARK(Res.string.aset_theme_dark),
 }
 
 data class AppearanceSettings(

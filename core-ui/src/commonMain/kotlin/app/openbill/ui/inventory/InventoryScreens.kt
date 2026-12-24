@@ -94,7 +94,15 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.StringResource
 import app.openbill.ui.res.Res
+import app.openbill.ui.res.misc_movement
+import app.openbill.ui.res.misc_movement_sale
+import app.openbill.ui.res.misc_movement_purchase
+import app.openbill.ui.res.misc_movement_sales_return
+import app.openbill.ui.res.misc_movement_purchase_return
+import app.openbill.ui.res.misc_movement_adjustment
+import app.openbill.ui.res.misc_movement_transfer
 import app.openbill.ui.res.stock_add_godown
 import app.openbill.ui.res.stock_add_in
 import app.openbill.ui.res.stock_adjust
@@ -239,16 +247,23 @@ object Inventory {
     fun splitSerials(text: String): List<String> =
         text.split('\n', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
 
+    fun voucherKindRes(type: VoucherType?): StringResource = when (type) {
+        VoucherType.SALE -> Res.string.misc_movement_sale
+        VoucherType.PURCHASE -> Res.string.misc_movement_purchase
+        VoucherType.CREDIT_NOTE -> Res.string.misc_movement_sales_return
+        VoucherType.DEBIT_NOTE -> Res.string.misc_movement_purchase_return
+        VoucherType.STOCK_ADJUSTMENT -> Res.string.misc_movement_adjustment
+        VoucherType.STOCK_TRANSFER -> Res.string.misc_movement_transfer
+        else -> Res.string.misc_movement
+    }
+
+    @Composable
     fun voucherLabel(v: Voucher?): String {
-        if (v == null) return "Movement"
-        val kind = when (v.type) {
-            VoucherType.SALE -> "Sale"
-            VoucherType.PURCHASE -> "Purchase"
-            VoucherType.CREDIT_NOTE -> "Sales return"
-            VoucherType.DEBIT_NOTE -> "Purchase return"
-            VoucherType.STOCK_ADJUSTMENT -> v.notes ?: "Adjustment"
-            VoucherType.STOCK_TRANSFER -> "Transfer"
-            else -> v.type.name.lowercase()
+        if (v == null) return stringResource(Res.string.misc_movement)
+        val kind = if (v.type == VoucherType.STOCK_ADJUSTMENT && v.notes != null) {
+            v.notes
+        } else {
+            stringResource(voucherKindRes(v.type))
         }
         return listOfNotNull(kind, v.number).joinToString(" · ")
     }

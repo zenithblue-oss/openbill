@@ -24,6 +24,23 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.misc_money_title_payment_in
+import app.openbill.ui.res.misc_money_title_payment_out
+import app.openbill.ui.res.misc_money_title_expense
+import app.openbill.ui.res.misc_money_title_transfer
+import app.openbill.ui.res.misc_money_title_invoice
+import app.openbill.ui.res.misc_money_title_purchase_bill
+import app.openbill.ui.res.misc_money_title_credit_note
+import app.openbill.ui.res.misc_money_title_debit_note
+import app.openbill.ui.res.misc_money_title_quotation
+import app.openbill.ui.res.misc_money_title_proforma
+import app.openbill.ui.res.misc_money_title_delivery_challan
+import app.openbill.ui.res.misc_money_title_stock_adjustment
+import app.openbill.ui.res.misc_money_title_stock_transfer
+import app.openbill.ui.res.misc_money_title_sales_order
+import app.openbill.ui.res.misc_money_title_purchase_order
 
 /** One party's position: signed balance (positive = they owe us) and its ageing. */
 data class PartyPosition(val party: Party, val ageing: AgeingBuckets) {
@@ -101,16 +118,22 @@ fun rememberMoneyOverview(container: AppContainer, firmId: String): State<MoneyO
     ) { parties, movements, accounts, balances -> MoneyOverview.of(parties, movements, accounts, balances, container.today()) }
 }.collectAsState(initial = null)
 
-fun moneyTitle(type: VoucherType): String = when (type) {
-    VoucherType.PAYMENT_IN -> "Payment in"
-    VoucherType.PAYMENT_OUT -> "Payment out"
-    VoucherType.EXPENSE -> "Expense"
-    VoucherType.CONTRA -> "Transfer"
-    VoucherType.SALE -> "Invoice"
-    VoucherType.PURCHASE -> "Purchase bill"
-    VoucherType.CREDIT_NOTE -> "Credit note"
-    VoucherType.DEBIT_NOTE -> "Debit note"
-    else -> type.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+fun moneyTitle(type: VoucherType): StringResource = when (type) {
+    VoucherType.PAYMENT_IN -> Res.string.misc_money_title_payment_in
+    VoucherType.PAYMENT_OUT -> Res.string.misc_money_title_payment_out
+    VoucherType.EXPENSE -> Res.string.misc_money_title_expense
+    VoucherType.CONTRA -> Res.string.misc_money_title_transfer
+    VoucherType.SALE -> Res.string.misc_money_title_invoice
+    VoucherType.PURCHASE -> Res.string.misc_money_title_purchase_bill
+    VoucherType.CREDIT_NOTE -> Res.string.misc_money_title_credit_note
+    VoucherType.DEBIT_NOTE -> Res.string.misc_money_title_debit_note
+    VoucherType.QUOTATION -> Res.string.misc_money_title_quotation
+    VoucherType.PROFORMA -> Res.string.misc_money_title_proforma
+    VoucherType.DELIVERY_CHALLAN -> Res.string.misc_money_title_delivery_challan
+    VoucherType.STOCK_ADJUSTMENT -> Res.string.misc_money_title_stock_adjustment
+    VoucherType.STOCK_TRANSFER -> Res.string.misc_money_title_stock_transfer
+    VoucherType.SALES_ORDER -> Res.string.misc_money_title_sales_order
+    VoucherType.PURCHASE_ORDER -> Res.string.misc_money_title_purchase_order
 }
 
 object Reminders {

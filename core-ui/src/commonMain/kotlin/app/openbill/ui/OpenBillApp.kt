@@ -154,6 +154,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.getPluralString
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.app_recurring_invoices_made
+import app.openbill.ui.res.app_link_not_for_firm
+import app.openbill.ui.res.app_openbill
+import app.openbill.ui.res.app_new_invoice
+import app.openbill.ui.res.app_new_invoice_shortcut
+import app.openbill.ui.res.app_new_party
+import app.openbill.ui.res.app_new_item
+import app.openbill.ui.res.app_payment_in
+import app.openbill.ui.res.app_record_payment_received
 
 /** Platform back handling hook (Android system back; no-op on desktop). */
 typealias BackHandlerSlot = @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit
@@ -268,7 +282,7 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
             val made = if (!Access.can(Permission.CREATE_VOUCHERS)) 0 else runCatching { app.openbill.ui.recurring.generateRecurring(container, session) }.getOrDefault(0)
             if (made > 0) {
                 val text = if (made == 1) "1 recurring invoice made" else "$made recurring invoices made"
-                messages.show(text)
+                messages.show(getPluralString(Res.plurals.app_recurring_invoices_made, made, made))
                 container.inbox.addEvent(firm.id, app.openbill.ui.notify.InboxCategory.RECURRING, container.now(), text, "Made by your schedules; drafts wait for you to post them", Route.Recurring)
             }
             delay(60 * 60 * 1000L)
@@ -297,7 +311,7 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
             }
         }.getOrNull()
         // Already showing it (a pairing link sent while the sync screen is open): two entries would share one saved-state key and crash.
-        if (target != null) { if (nav.current != target) nav.push(target) } else messages.show("That link is not for anything in ${firm.name}")
+        if (target != null) { if (nav.current != target) nav.push(target) } else messages.show(getString(Res.string.app_link_not_for_firm, firm.name))
         }
     }
     val route = nav.current
@@ -416,7 +430,7 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
                                     selected = selectedTab == tab,
                                     onClick = { nav.selectTab(tab) },
                                     icon = { Icon(if (selectedTab == tab) tab.selectedIcon else tab.icon, contentDescription = null) },
-                                    label = { Text(tab.label) },
+                                    label = { Text(stringResource(tab.labelRes)) },
                                 )
                             }
                         }
@@ -443,7 +457,7 @@ private fun AppNavigationRail(selectedTab: Tab?, onSelect: (Tab) -> Unit, create
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
                     rememberVectorPainter(BrandLogo.Mark),
-                    contentDescription = "OpenBill",
+                    contentDescription = stringResource(Res.string.app_openbill),
                     modifier = Modifier.padding(top = Spacing.sm).size(32.dp),
                 )
                 // Always reserve the FAB's slot so the item group does not shift between tabs.
@@ -451,14 +465,14 @@ private fun AppNavigationRail(selectedTab: Tab?, onSelect: (Tab) -> Unit, create
                 if (createAction != null) {
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
-                        tooltip = { PlainTooltip { Text(createAction.tooltip) } },
+                        tooltip = { PlainTooltip { Text(stringResource(createAction.tooltipRes)) } },
                         state = rememberTooltipState(),
                     ) {
                         FloatingActionButton(
                             onClick = createAction.onClick,
                             elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = createAction.label)
+                            Icon(Icons.Filled.Add, contentDescription = stringResource(createAction.labelRes))
                         }
                     }
                 } else {
@@ -474,7 +488,7 @@ private fun AppNavigationRail(selectedTab: Tab?, onSelect: (Tab) -> Unit, create
                 selected = selected,
                 onClick = { onSelect(tab) },
                 icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                label = { Text(tab.label) },
+                label = { Text(stringResource(tab.labelRes)) },
                 modifier = Modifier.padding(vertical = Spacing.xs),
             )
         }
@@ -483,17 +497,17 @@ private fun AppNavigationRail(selectedTab: Tab?, onSelect: (Tab) -> Unit, create
 }
 
 /** The primary create action of a home tab, shown in the rail header. */
-private class CreateAction(val label: String, val tooltip: String, val onClick: () -> Unit)
+private class CreateAction(val labelRes: StringResource, val tooltipRes: StringResource, val onClick: () -> Unit)
 
 private fun Tab.createAction(nav: Navigator): CreateAction? {
-    val (label, tooltip, target) = when (this) {
-        Tab.INVOICES -> Triple("New invoice", "New invoice (Ctrl+N)", Route.InvoiceEditor(null))
-        Tab.PARTIES -> Triple("New party", "New party", Route.PartyEdit(null))
-        Tab.ITEMS -> Triple("New item", "New item", Route.ItemEdit(null))
-        Tab.MONEY -> Triple("Payment in", "Record payment received", Route.MoneyEditor(VoucherType.PAYMENT_IN))
+    val (labelRes, tooltipRes, target) = when (this) {
+        Tab.INVOICES -> Triple(Res.string.app_new_invoice, Res.string.app_new_invoice_shortcut, Route.InvoiceEditor(null))
+        Tab.PARTIES -> Triple(Res.string.app_new_party, Res.string.app_new_party, Route.PartyEdit(null))
+        Tab.ITEMS -> Triple(Res.string.app_new_item, Res.string.app_new_item, Route.ItemEdit(null))
+        Tab.MONEY -> Triple(Res.string.app_payment_in, Res.string.app_record_payment_received, Route.MoneyEditor(VoucherType.PAYMENT_IN))
         Tab.MORE -> return null
     }
-    return CreateAction(label, tooltip) { nav.push(target) }.takeIf { target.permission?.let(Access::can) != false }
+    return CreateAction(labelRes, tooltipRes) { nav.push(target) }.takeIf { target.permission?.let(Access::can) != false }
 }
 
 private val Tab.selectedIcon: ImageVector

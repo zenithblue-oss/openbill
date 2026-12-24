@@ -37,7 +37,19 @@ import app.openbill.ui.pdf.ImageKind
 import app.openbill.ui.pdf.LogoImage
 import app.openbill.ui.pdf.decodeImageBitmap
 import app.openbill.ui.theme.Spacing
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.img_choose_image
+import app.openbill.ui.res.img_could_not_use_image
+import app.openbill.ui.res.img_no
+import app.openbill.ui.res.img_remove
+import app.openbill.ui.res.img_removed
+import app.openbill.ui.res.img_replace
+import app.openbill.ui.res.img_saved
+import app.openbill.ui.res.img_take_photo
+import app.openbill.ui.res.img_unsupported_file
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** Same look as [FirmImagePicker] for first-run setup: the image is held in memory until the firm exists. */
 @Composable
@@ -59,7 +71,7 @@ fun PendingFirmImagePicker(
         scope.launch {
             runCatching { source() }
                 .onSuccess { if (it != null) onChange(it) }
-                .onFailure { messages?.show("Could not use that image: ${it.message ?: "unsupported file"}") }
+                .onFailure { messages?.show(getString(Res.string.img_could_not_use_image, it.message ?: getString(Res.string.img_unsupported_file))) }
             busy = false
         }
     }
@@ -73,18 +85,18 @@ fun PendingFirmImagePicker(
             if (bitmap != null) {
                 Image(bitmap, contentDescription = title, contentScale = ContentScale.Fit, modifier = Modifier.padding(6.dp))
             } else {
-                Text("No ${title.lowercase()}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF5B6569), textAlign = TextAlign.Center)
+                Text(stringResource(Res.string.img_no, title.lowercase()), style = MaterialTheme.typography.labelSmall, color = Color(0xFF5B6569), textAlign = TextAlign.Center)
             }
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedButton(onClick = { use { container.platform.pickImage(maxEdgePx) } }, enabled = !busy) { Text(if (image == null) "Choose image" else "Replace") }
+                OutlinedButton(onClick = { use { container.platform.pickImage(maxEdgePx) } }, enabled = !busy) { Text(stringResource(if (image == null) Res.string.img_choose_image else Res.string.img_replace)) }
                 if (camera && container.platform.supportsCamera) {
-                    OutlinedButton(onClick = { use { container.platform.captureImage(maxEdgePx) } }, enabled = !busy) { Text("Take photo") }
+                    OutlinedButton(onClick = { use { container.platform.captureImage(maxEdgePx) } }, enabled = !busy) { Text(stringResource(Res.string.img_take_photo)) }
                 }
-                if (image != null) TextButton(onClick = { onChange(null) }, enabled = !busy) { Text("Remove") }
+                if (image != null) TextButton(onClick = { onChange(null) }, enabled = !busy) { Text(stringResource(Res.string.img_remove)) }
             }
         }
     }
@@ -119,9 +131,9 @@ fun FirmImagePicker(container: AppContainer, firmId: String, kind: ImageKind, ti
             }.onSuccess { changed ->
                 if (changed) {
                     container.invoiceStyles.imageVersion.value++
-                    messages?.show(if (remove) "$title removed" else "$title saved")
+                    messages?.show(if (remove) getString(Res.string.img_removed, title) else getString(Res.string.img_saved, title))
                 }
-            }.onFailure { messages?.show("Could not use that image: ${it.message ?: "unsupported file"}") }
+            }.onFailure { messages?.show(getString(Res.string.img_could_not_use_image, it.message ?: getString(Res.string.img_unsupported_file))) }
             busy = false
         }
     }
@@ -135,15 +147,15 @@ fun FirmImagePicker(container: AppContainer, firmId: String, kind: ImageKind, ti
             if (b != null) {
                 Image(b, contentDescription = title, contentScale = ContentScale.Fit, modifier = Modifier.padding(6.dp))
             } else {
-                Text("No ${title.lowercase()}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF5B6569), textAlign = TextAlign.Center)
+                Text(stringResource(Res.string.img_no, title.lowercase()), style = MaterialTheme.typography.labelSmall, color = Color(0xFF5B6569), textAlign = TextAlign.Center)
             }
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedButton(onClick = { change(false) }, enabled = !busy) { Text(if (bitmap == null) "Choose image" else "Replace") }
-                if (bitmap != null) TextButton(onClick = { change(true) }, enabled = !busy) { Text("Remove") }
+                OutlinedButton(onClick = { change(false) }, enabled = !busy) { Text(stringResource(if (bitmap == null) Res.string.img_choose_image else Res.string.img_replace)) }
+                if (bitmap != null) TextButton(onClick = { change(true) }, enabled = !busy) { Text(stringResource(Res.string.img_remove)) }
             }
         }
     }

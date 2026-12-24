@@ -42,6 +42,7 @@ import app.openbill.core.domain.model.AllocationRequest
 import app.openbill.core.domain.model.OutstandingInvoice
 import app.openbill.core.domain.model.PartyType
 import app.openbill.core.domain.model.PaymentMethod
+import app.openbill.ui.labelRes
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.model.isPayment
 import app.openbill.core.domain.usecase.MoneyVoucherInput
@@ -142,6 +143,17 @@ import app.openbill.ui.res.med_the_invoice
 import app.openbill.ui.res.med_to_account
 import app.openbill.ui.res.med_total
 import app.openbill.ui.res.med_unnumbered
+import org.jetbrains.compose.resources.StringResource
+import app.openbill.ui.res.misc_ref_upi
+import app.openbill.ui.res.misc_ref_card
+import app.openbill.ui.res.misc_ref_cheque
+import app.openbill.ui.res.misc_ref_bank
+import app.openbill.ui.res.misc_ref_cash
+import app.openbill.ui.res.misc_ref_missing_upi
+import app.openbill.ui.res.misc_ref_missing_card
+import app.openbill.ui.res.misc_ref_missing_cheque
+import app.openbill.ui.res.misc_ref_missing_bank
+import app.openbill.ui.res.misc_ref_missing_cash
 
 /**
  * Records a payment in/out (with allocation to open invoices or bills; the rest stays on
@@ -235,6 +247,7 @@ fun MoneyEditorScreen(
     val errEnterAmountAboveZeroEachMode = stringResource(Res.string.med_err_enter_amount_above_zero_each_mode)
     val errChooseAccountEachMode = stringResource(Res.string.med_err_choose_account_each_mode)
     val errCouldNotRecord = stringResource(Res.string.med_could_not_record)
+    val refMissingMessages = PaymentMethod.entries.associateWith { m -> stringResource(refMissing(m)) }
 
     fun submit() {
         val fx = fxTarget.takeIf { fxSettle && type.isPayment() }
@@ -248,7 +261,7 @@ fun MoneyEditorScreen(
         if (type.isPayment() && party == null) { error = errChooseParty; return }
         if (type == VoucherType.EXPENSE && categoryId == null) { error = errChooseCategory; return }
         if (type == VoucherType.CONTRA && (toAccountId == null || toAccountId == acc.id)) { error = errChooseDifferentDestAccount; return }
-        if (method.needsReference(refRequired) && refNo.isBlank()) { error = refMissing(method); return }
+        if (method.needsReference(refRequired) && refNo.isBlank()) { error = refMissingMessages[method]; return }
         val tax = Parse.money(gst) ?: run { error = errEnterValidGst; return }
         val requests = alloc.mapNotNull { (id, s) -> Parse.money(s)?.takeIf { it > Money.ZERO }?.let { AllocationRequest(id, it) } }
         if (alloc.values.any { Parse.money(it) == null }) { error = errCheckAllocatedAmounts; return }
@@ -256,7 +269,7 @@ fun MoneyEditorScreen(
         val amounts = if (discountOnly) listOf(Money.ZERO) else tenders.map { t -> Parse.money(t.amount)?.takeIf { it > Money.ZERO } ?: run { error = errEnterAmountAboveZeroEachMode; return } }
         tenders.forEach { t ->
             if (t.accountId == null) { error = errChooseAccountEachMode; return }
-            if (t.method.needsReference(refRequired) && t.ref.isBlank()) { error = refMissing(t.method); return }
+            if (t.method.needsReference(refRequired) && t.ref.isBlank()) { error = refMissingMessages[t.method]; return }
         }
         val split = try {
             if (fx != null) {
@@ -357,7 +370,7 @@ fun MoneyEditorScreen(
                 SectionHeader(stringResource(Res.string.med_mode))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PaymentMethod.entries.forEach { m ->
-                        SelectableChip(m.name.lowercase().replaceFirstChar { it.uppercase() }.replace("Upi", "UPI"), method == m, { method = m })
+                        SelectableChip(stringResource(m.labelRes()), method == m, { method = m })
                     }
                 }
                 if (method != PaymentMethod.CASH) FormField(refLabel(method) + if (method.needsReference(refRequired)) " *" else " " + stringResource(Res.string.med_optional), refNo, { refNo = it; error = null })
@@ -368,7 +381,7 @@ fun MoneyEditorScreen(
                         PickerField(stringResource(Res.string.med_account_required), moneyAccounts.firstOrNull { it.id == t.accountId }?.name.orEmpty(), { pick = "tender:$i" })
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             PaymentMethod.entries.forEach { m ->
-                                SelectableChip(m.name.lowercase().replaceFirstChar { it.uppercase() }.replace("Upi", "UPI"), t.method == m, { extra[i] = t.copy(method = m, accountId = (if (m == PaymentMethod.CASH) moneyAccounts.firstOrNull { it.type == AccountType.CASH } else moneyAccounts.firstOrNull { it.type == AccountType.BANK })?.id ?: t.accountId) })
+                                SelectableChip(stringResource(m.labelRes()), t.method == m, { extra[i] = t.copy(method = m, accountId = (if (m == PaymentMethod.CASH) moneyAccounts.firstOrNull { it.type == AccountType.CASH } else moneyAccounts.firstOrNull { it.type == AccountType.BANK })?.id ?: t.accountId) })
                             }
                         }
                         if (t.method != PaymentMethod.CASH) FormField(refLabel(t.method) + if (t.method.needsReference(refRequired)) " *" else " " + stringResource(Res.string.med_optional), t.ref, { v -> extra[i] = t.copy(ref = v); error = null })

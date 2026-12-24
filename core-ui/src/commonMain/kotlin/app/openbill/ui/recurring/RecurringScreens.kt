@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import app.openbill.ui.labelRes
+import app.openbill.ui.unitRes
 import app.openbill.core.domain.model.RecurrenceFrequency
 import app.openbill.core.domain.model.RecurringSchedule
 import app.openbill.core.domain.model.Voucher
@@ -53,7 +55,23 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.UiText
 import app.openbill.ui.res.Res
+import app.openbill.ui.res.val_rec_name_required
+import app.openbill.ui.res.val_rec_every_range
+import app.openbill.ui.res.val_rec_start_date_required
+import app.openbill.ui.res.val_rec_end_date_range
+import app.openbill.ui.res.val_rec_count_range
+import app.openbill.ui.res.val_rec_every_days
+import app.openbill.ui.res.val_rec_every_weeks
+import app.openbill.ui.res.val_rec_every_months
+import app.openbill.ui.res.val_rec_every_years
+import app.openbill.ui.res.val_rec_desc_invoice_one
+import app.openbill.ui.res.val_rec_desc_invoice_many
+import app.openbill.ui.res.val_rec_desc_from
+import app.openbill.ui.res.val_rec_desc_from_until
+import app.openbill.ui.res.val_rec_desc_from_count
+import app.openbill.ui.res.val_rec_desc_from_until_count
 import app.openbill.ui.res.rec_action_copy_latest
 import app.openbill.ui.res.rec_action_copy_original
 import app.openbill.ui.res.rec_action_delete
@@ -116,11 +134,26 @@ suspend fun generateRecurring(container: AppContainer, session: Session): Int =
         .invoke(session.firm.id, container.today(), container.now(), container::newId) { session.financialYearFor(it)?.id }
 
 /** "Monthly from 1 Jan 2026 until 31 Dec 2026", "Every 2 weeks from ..., 6 invoices". */
-fun RecurringSchedule.describe(): String = buildString {
-    append(if (interval == 1) frequency.label else "Every $interval ${frequency.unit}s")
-    append(" from ").append(Fmt.date(startDate))
-    endDate?.let { append(" until ").append(Fmt.date(it)) }
-    maxCount?.let { append(", ").append(if (it == 1) "1 invoice" else "$it invoices") }
+fun RecurringSchedule.describe(): UiText {
+    val freqText = if (interval == 1) {
+        UiText(frequency.labelRes())
+    } else {
+        when (frequency) {
+            RecurrenceFrequency.DAILY -> UiText(Res.string.val_rec_every_days, interval)
+            RecurrenceFrequency.WEEKLY -> UiText(Res.string.val_rec_every_weeks, interval)
+            RecurrenceFrequency.MONTHLY -> UiText(Res.string.val_rec_every_months, interval)
+            RecurrenceFrequency.YEARLY -> UiText(Res.string.val_rec_every_years, interval)
+        }
+    }
+    val countText = maxCount?.let {
+        if (it == 1) UiText(Res.string.val_rec_desc_invoice_one) else UiText(Res.string.val_rec_desc_invoice_many, it)
+    }
+    return when {
+        endDate != null && countText != null -> UiText(Res.string.val_rec_desc_from_until_count, freqText, Fmt.date(startDate), Fmt.date(endDate!!), countText)
+        endDate != null -> UiText(Res.string.val_rec_desc_from_until, freqText, Fmt.date(startDate), Fmt.date(endDate!!))
+        countText != null -> UiText(Res.string.val_rec_desc_from_count, freqText, Fmt.date(startDate), countText)
+        else -> UiText(Res.string.val_rec_desc_from, freqText, Fmt.date(startDate))
+    }
 }
 
 internal enum class EndKind(val labelRes: StringResource) {
@@ -140,12 +173,12 @@ internal data class ScheduleForm(
     val autoPost: Boolean = false,
     val copyLatest: Boolean = false,
 ) {
-    fun validate(endKind: EndKind): Map<String, String> = buildMap {
-        if (name.isBlank()) put("name", "Give the schedule a name")
-        if (every.toIntOrNull()?.takeIf { it in 1..999 } == null) put("every", "1 to 999")
-        if (start == null) put("start", "Choose the first invoice date")
-        if (endKind == EndKind.ON_DATE && (end == null || (start != null && end < start))) put("end", "Choose an end date on or after the start")
-        if (endKind == EndKind.AFTER && count.toIntOrNull()?.takeIf { it in 1..9_999 } == null) put("count", "1 to 9999 invoices")
+    fun validate(endKind: EndKind): Map<String, UiText> = buildMap {
+        if (name.isBlank()) put("name", UiText(Res.string.val_rec_name_required))
+        if (every.toIntOrNull()?.takeIf { it in 1..999 } == null) put("every", UiText(Res.string.val_rec_every_range))
+        if (start == null) put("start", UiText(Res.string.val_rec_start_date_required))
+        if (endKind == EndKind.ON_DATE && (end == null || (start != null && end < start))) put("end", UiText(Res.string.val_rec_end_date_range))
+        if (endKind == EndKind.AFTER && count.toIntOrNull()?.takeIf { it in 1..9_999 } == null) put("count", UiText(Res.string.val_rec_count_range))
     }
 }
 
@@ -163,7 +196,7 @@ fun RecurringScheduleDialog(
     val defaultNameSuffix = stringResource(Res.string.rec_monthly_invoice)
     var form by remember { mutableStateOf(ScheduleForm(name = listOfNotNull(partyName, defaultNameSuffix).joinToString(" "), start = container.today())) }
     var endKind by remember { mutableStateOf(EndKind.NEVER) }
-    var errors by remember { mutableStateOf(emptyMap<String, String>()) }
+    var errors by remember { mutableStateOf(emptyMap<String, UiText>()) }
     var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     val defaultSaveFailure = stringResource(Res.string.rec_could_not_save_schedule)
@@ -173,23 +206,23 @@ fun RecurringScheduleDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(stringResource(Res.string.rec_dialog_description, template.number ?: stringResource(Res.string.rec_this_draft)), style = MaterialTheme.typography.bodyMedium)
-                FormField(stringResource(Res.string.rec_name), form.name, { form = form.copy(name = it.take(60)) }, error = errors["name"])
+                FormField(stringResource(Res.string.rec_name), form.name, { form = form.copy(name = it.take(60)) }, error = errors["name"]?.text())
                 Text(stringResource(Res.string.rec_repeats), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    RecurrenceFrequency.entries.forEach { f -> SelectableChip(f.label, form.frequency == f, { form = form.copy(frequency = f) }) }
+                    RecurrenceFrequency.entries.forEach { f -> SelectableChip(stringResource(f.labelRes()), form.frequency == f, { form = form.copy(frequency = f) }) }
                 }
                 FormField(
                     stringResource(Res.string.rec_every), form.every, { form = form.copy(every = it.filter(Char::isDigit).take(3)) },
-                    error = errors["every"], keyboardType = KeyboardType.Number, suffix = stringResource(Res.string.rec_frequency_unit_s, form.frequency.unit),
+                    error = errors["every"]?.text(), keyboardType = KeyboardType.Number, suffix = stringResource(Res.string.rec_frequency_unit_s, stringResource(form.frequency.unitRes())),
                 )
-                DateField(stringResource(Res.string.rec_first_invoice_date), form.start, { form = form.copy(start = it) }, error = errors["start"])
+                DateField(stringResource(Res.string.rec_first_invoice_date), form.start, { form = form.copy(start = it) }, error = errors["start"]?.text())
                 Text(stringResource(Res.string.rec_ends), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     EndKind.entries.forEach { k -> SelectableChip(stringResource(k.labelRes), endKind == k, { endKind = k }) }
                 }
                 when (endKind) {
-                    EndKind.ON_DATE -> DateField(stringResource(Res.string.rec_last_invoice_date), form.end, { form = form.copy(end = it) }, error = errors["end"])
-                    EndKind.AFTER -> FormField(stringResource(Res.string.rec_number_of_invoices), form.count, { form = form.copy(count = it.filter(Char::isDigit).take(4)) }, error = errors["count"], keyboardType = KeyboardType.Number)
+                    EndKind.ON_DATE -> DateField(stringResource(Res.string.rec_last_invoice_date), form.end, { form = form.copy(end = it) }, error = errors["end"]?.text())
+                    EndKind.AFTER -> FormField(stringResource(Res.string.rec_number_of_invoices), form.count, { form = form.copy(count = it.filter(Char::isDigit).take(4)) }, error = errors["count"]?.text(), keyboardType = KeyboardType.Number)
                     EndKind.NEVER -> {}
                 }
                 ListItem(
@@ -282,7 +315,7 @@ fun RecurringListScreen(container: AppContainer, session: Session, onBack: () ->
                         headlineContent = { Text(s.name) },
                         supportingContent = {
                             Column {
-                                Text(s.describe())
+                                Text(s.describe().text())
                                 Text(stringResource(Res.string.rec_status_line, status, s.generatedCount, if (s.autoPost) stringResource(Res.string.rec_status_posted) else stringResource(Res.string.rec_status_drafts)))
                                 Text(stringResource(if (s.copyLatest) Res.string.rec_copies_latest else Res.string.rec_copies_original))
                                 s.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }

@@ -48,8 +48,45 @@ import app.openbill.ui.components.SectionHeader
 import app.openbill.ui.components.StatusChip
 import app.openbill.ui.components.pageGutter
 import app.openbill.ui.format.Fmt
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.mdt_advance_allocated
+import app.openbill.ui.res.mdt_amount
+import app.openbill.ui.res.mdt_bills
+import app.openbill.ui.res.mdt_cancel_body
+import app.openbill.ui.res.mdt_cancel_confirm
+import app.openbill.ui.res.mdt_cancel_dismiss
+import app.openbill.ui.res.mdt_cancel_doc
+import app.openbill.ui.res.mdt_cancel_reason_label
+import app.openbill.ui.res.mdt_cancel_title
+import app.openbill.ui.res.mdt_cancelled
+import app.openbill.ui.res.mdt_cheque_no
+import app.openbill.ui.res.mdt_could_not_allocate
+import app.openbill.ui.res.mdt_date
+import app.openbill.ui.res.mdt_discount
+import app.openbill.ui.res.mdt_draft
+import app.openbill.ui.res.mdt_err_reason_required
+import app.openbill.ui.res.mdt_exchange_gain
+import app.openbill.ui.res.mdt_exchange_loss
+import app.openbill.ui.res.mdt_expense_value
+import app.openbill.ui.res.mdt_from
+import app.openbill.ui.res.mdt_input_gst_itc
+import app.openbill.ui.res.mdt_invoice
+import app.openbill.ui.res.mdt_invoices
+import app.openbill.ui.res.mdt_mode
+import app.openbill.ui.res.mdt_none
+import app.openbill.ui.res.mdt_on_account_advance
+import app.openbill.ui.res.mdt_paid
+import app.openbill.ui.res.mdt_paid_from
+import app.openbill.ui.res.mdt_received
+import app.openbill.ui.res.mdt_received_into
+import app.openbill.ui.res.mdt_reference
+import app.openbill.ui.res.mdt_settle_open_fifo
+import app.openbill.ui.res.mdt_settled
+import app.openbill.ui.res.mdt_settled_docs
+import app.openbill.ui.res.mdt_settlement_discount
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /** A posted payment, expense or transfer: details, allocations, allocate the advance, cancel. */
 @Composable
@@ -80,7 +117,7 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
     }
 
     Scaffold(
-        topBar = { AppTopBar(v?.let { (it.number ?: "Draft") + " · " + moneyTitle(it.type) } ?: "", onBack = onBack) },
+        topBar = { AppTopBar(v?.let { (it.number ?: stringResource(Res.string.mdt_draft)) + " · " + moneyTitle(it.type) } ?: "", onBack = onBack) },
         snackbarHost = { AppSnackbarHost() },
     ) { padding ->
         if (v == null) {
@@ -101,44 +138,46 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
                         StatusChip(v.status)
                         val exchange = accountNames[v.ledgerAccountId].equals(app.openbill.core.domain.model.EXCHANGE_GAIN_LOSS, ignoreCase = true)
                         if (v.discount != Money.ZERO) {
-                            AmountRow(if (v.type == VoucherType.PAYMENT_IN) "Received" else "Paid", v.total - v.discount)
+                            AmountRow(stringResource(if (v.type == VoucherType.PAYMENT_IN) Res.string.mdt_received else Res.string.mdt_paid), v.total - v.discount)
                             if (exchange) {
                                 val gain = app.openbill.core.domain.usecase.MoneyVouchers.isExchangeGain(v.type, v.discount)
-                                AmountRow(if (gain) "Exchange gain" else "Exchange loss", if (v.discount < Money.ZERO) -v.discount else v.discount)
+                                AmountRow(stringResource(if (gain) Res.string.mdt_exchange_gain else Res.string.mdt_exchange_loss), if (v.discount < Money.ZERO) -v.discount else v.discount)
                             } else {
-                                AmountRow("Settlement discount (${accountNames[v.ledgerAccountId] ?: "discount"})", v.discount)
+                                AmountRow(stringResource(Res.string.mdt_settlement_discount, accountNames[v.ledgerAccountId] ?: stringResource(Res.string.mdt_discount)), v.discount)
                             }
-                            AmountRow("Settled", v.total, emphasize = true)
+                            AmountRow(stringResource(Res.string.mdt_settled), v.total, emphasize = true)
                         } else {
-                            AmountRow("Amount", v.total, emphasize = true)
+                            AmountRow(stringResource(Res.string.mdt_amount), v.total, emphasize = true)
                         }
                         if (v.type == VoucherType.EXPENSE && v.tax > Money.ZERO) {
-                            AmountRow("Expense value", v.taxable)
-                            AmountRow("Input GST (ITC)", v.tax)
+                            AmountRow(stringResource(Res.string.mdt_expense_value), v.taxable)
+                            AmountRow(stringResource(Res.string.mdt_input_gst_itc), v.tax)
                         }
-                        AmountRow("Date", Fmt.dateLong(v.date))
+                        AmountRow(stringResource(Res.string.mdt_date), Fmt.dateLong(v.date))
                         details?.let { d ->
                             AmountRow(
-                                if (v.type == VoucherType.PAYMENT_IN) "Received into" else if (v.type == VoucherType.CONTRA) "From" else "Paid from",
+                                stringResource(if (v.type == VoucherType.PAYMENT_IN) Res.string.mdt_received_into else if (v.type == VoucherType.CONTRA) Res.string.mdt_from else Res.string.mdt_paid_from),
                                 accountNames[d.accountId] ?: "",
                             )
-                            AmountRow("Mode", d.method.name.lowercase().replaceFirstChar { it.uppercase() }.replace("Upi", "UPI"))
-                            d.instrumentNumber?.let { AmountRow(if (d.method == PaymentMethod.CHEQUE) "Cheque no." else "Reference", it) }
+                            AmountRow(stringResource(Res.string.mdt_mode), d.method.name.lowercase().replaceFirstChar { it.uppercase() }.replace("Upi", "UPI"))
+                            d.instrumentNumber?.let { AmountRow(stringResource(if (d.method == PaymentMethod.CHEQUE) Res.string.mdt_cheque_no else Res.string.mdt_reference), it) }
                         }
                         v.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     }
                 }
                 if (v.type.isPayment()) {
-                    SectionHeader("Settled ${if (v.type == VoucherType.PAYMENT_IN) "invoices" else "bills"}")
-                    if (allocations.isEmpty()) Text("None", style = MaterialTheme.typography.bodyMedium)
-                    allocations.forEach { a -> AmountRow(names[a.invoiceVoucherId] ?: "Invoice", a.amount) }
-                    AmountRow("On account (advance)", advance)
+                    SectionHeader(stringResource(Res.string.mdt_settled_docs, stringResource(if (v.type == VoucherType.PAYMENT_IN) Res.string.mdt_invoices else Res.string.mdt_bills)))
+                    if (allocations.isEmpty()) Text(stringResource(Res.string.mdt_none), style = MaterialTheme.typography.bodyMedium)
+                    allocations.forEach { a -> AmountRow(names[a.invoiceVoucherId] ?: stringResource(Res.string.mdt_invoice), a.amount) }
+                    AmountRow(stringResource(Res.string.mdt_on_account_advance), advance)
                     if (v.status == VoucherStatus.POSTED && advance > Money.ZERO && open.isNotEmpty()) {
-                        PrimaryButton("Settle open ${if (v.type == VoucherType.PAYMENT_IN) "invoices" else "bills"} (oldest first)", {
+                        val msgAdvanceAllocated = stringResource(Res.string.mdt_advance_allocated)
+                        val errCouldNotAllocate = stringResource(Res.string.mdt_could_not_allocate)
+                        PrimaryButton(stringResource(Res.string.mdt_settle_open_fifo, stringResource(if (v.type == VoucherType.PAYMENT_IN) Res.string.mdt_invoices else Res.string.mdt_bills)), {
                             scope.launch {
                                 runCatching { AllocatePayment(repos.payments)(v.id, MoneyVouchers.fifo(open, advance), container.now()) }
-                                    .onSuccess { messages?.show("Advance allocated") }
-                                    .onFailure { messages?.show(it.message ?: "Could not allocate") }
+                                    .onSuccess { messages?.show(msgAdvanceAllocated) }
+                                    .onFailure { messages?.show(it.message ?: errCouldNotAllocate) }
                             }
                         }, Modifier.fillMaxWidth())
                     }
@@ -148,7 +187,7 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
                         onClick = { cancelOpen = true },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Cancel ${moneyTitle(v.type).lowercase()}") }
+                    ) { Text(stringResource(Res.string.mdt_cancel_doc, moneyTitle(v.type).lowercase())) }
                 }
                 Spacer(Modifier.height(Spacing.xl))
             }
@@ -158,26 +197,28 @@ fun MoneyDetailScreen(container: AppContainer, session: Session, voucherId: Stri
     if (cancelOpen) {
         var reason by remember { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
+        val errReasonRequired = stringResource(Res.string.mdt_err_reason_required)
+        val msgCancelled = stringResource(Res.string.mdt_cancelled)
         AlertDialog(
             onDismissRequest = { cancelOpen = false },
-            title = { Text("Cancel this entry?") },
+            title = { Text(stringResource(Res.string.mdt_cancel_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("It keeps its number; its ledger entries are reversed and its allocations stop counting.")
-                    FormField("Reason *", reason, { reason = it; error = null }, error = error)
+                    Text(stringResource(Res.string.mdt_cancel_body))
+                    FormField(stringResource(Res.string.mdt_cancel_reason_label), reason, { reason = it; error = null }, error = error)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (reason.isBlank()) { error = "A reason is required"; return@TextButton }
+                    if (reason.isBlank()) { error = errReasonRequired; return@TextButton }
                     scope.launch {
                         runCatching { container.cancelVoucher(voucherId, reason.trim(), container.now()) }
-                            .onSuccess { cancelOpen = false; messages?.show("Cancelled") }
+                            .onSuccess { cancelOpen = false; messages?.show(msgCancelled) }
                             .onFailure { error = it.message }
                     }
-                }) { Text("Cancel entry", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.mdt_cancel_confirm), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { cancelOpen = false }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { cancelOpen = false }) { Text(stringResource(Res.string.mdt_cancel_dismiss)) } },
         )
     }
 }

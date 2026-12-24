@@ -79,6 +79,18 @@ import app.openbill.ui.theme.Spacing
 import app.openbill.ui.theme.motionTween
 import app.openbill.ui.theme.platformPrefersKeyboard
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.sheet_nothing_to_choose_yet
+import app.openbill.ui.res.sheet_search
+import app.openbill.ui.res.sheet_clear_search
+import app.openbill.ui.res.sheet_nothing_matches
+import app.openbill.ui.res.sheet_selected
+import app.openbill.ui.res.sheet_choose_a_date
+import app.openbill.ui.res.sheet_clear_label
+import app.openbill.ui.res.sheet_ok
+import app.openbill.ui.res.sheet_cancel
+import app.openbill.ui.res.sheet_close
 
 /**
  * Searchable single-choice picker in a modal bottom sheet. [header] sits above the options
@@ -96,7 +108,7 @@ fun <T> PickerSheet(
     selected: (T) -> Boolean = { false },
     key: ((T) -> Any)? = null,
     searchable: Boolean = options.size > 8,
-    emptyText: String = "Nothing to choose yet.",
+    emptyText: String = stringResource(Res.string.sheet_nothing_to_choose_yet),
     header: (@Composable () -> Unit)? = null,
     /** Optional per-row leading content, such as an item photo. */
     leading: (@Composable (T) -> Unit)? = null,
@@ -123,10 +135,10 @@ fun <T> PickerSheet(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search") },
+                    placeholder = { Text(stringResource(Res.string.sheet_search)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = if (query.isNotEmpty()) {
-                        { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") } }
+                        { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.sheet_clear_search)) } }
                     } else {
                         null
                     },
@@ -152,7 +164,7 @@ fun <T> PickerSheet(
             if (header != null) HorizontalDivider()
             if (filtered.isEmpty()) {
                 Text(
-                    if (options.isEmpty()) emptyText else "Nothing matches \"$q\".",
+                    if (options.isEmpty()) emptyText else stringResource(Res.string.sheet_nothing_matches, q),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.lg),
@@ -166,7 +178,7 @@ fun <T> PickerSheet(
                         headlineContent = { Text(label(option), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         supportingContent = supporting(option)?.let { s -> { Text(s, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                         trailingContent = if (isSelected) {
-                            { Icon(Icons.Filled.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                            { Icon(Icons.Filled.Check, contentDescription = stringResource(Res.string.sheet_selected), tint = MaterialTheme.colorScheme.primary) }
                         } else {
                             null
                         },
@@ -199,13 +211,13 @@ fun DateField(
         onClick = { open = true },
         modifier = m,
         error = error,
-        placeholder = "Choose a date",
+        placeholder = stringResource(Res.string.sheet_choose_a_date),
         trailingIcon = Icons.Filled.DateRange,
     )
     if (onClear != null && date != null) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             field(Modifier.weight(1f))
-            IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = "Clear $label") }
+            IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.sheet_clear_label, label)) }
         }
     } else {
         field(modifier)
@@ -221,9 +233,9 @@ fun DateField(
                         open = false
                     },
                     enabled = state.selectedDateMillis != null,
-                ) { Text("OK") }
+                ) { Text(stringResource(Res.string.sheet_ok)) }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(Res.string.sheet_cancel)) } },
         ) {
             // The calendar needs ~570dp; on short windows (phone landscape, large font) the dialog
             // squeezed it so the grid overlapped its own buttons. Scrolling keeps it at full size.
@@ -283,7 +295,7 @@ fun FullScreenEditor(
                 topBar = {
                     TopAppBar(
                         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") } },
+                        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.sheet_close)) } },
                         actions = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
                     )
                 },

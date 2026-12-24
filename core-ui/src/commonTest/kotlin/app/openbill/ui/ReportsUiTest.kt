@@ -4,6 +4,9 @@ import app.openbill.core.domain.report.ColumnKind
 import app.openbill.core.domain.report.ReportColumn
 import app.openbill.core.domain.report.ReportTable
 import app.openbill.ui.components.countLabel
+import app.openbill.ui.UiText
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.misc_progress_count
 import app.openbill.ui.nav.Route
 import app.openbill.ui.pdf.DrawOp
 import app.openbill.ui.reports.ReportPdf
@@ -28,7 +31,10 @@ class ReportsUiTest {
 
     @Test
     fun progressCountsUseIndianGrouping() {
-        assertEquals("43% · 17,00,000 of 38,95,400", app.openbill.core.model.Progress("x", 1_700_000, 3_895_400).countLabel())
+        assertEquals(
+            UiText(Res.string.misc_progress_count, 43, "17,00,000", "38,95,400"),
+            app.openbill.core.model.Progress("x", 1_700_000, 3_895_400).countLabel(),
+        )
     }
 
     @Test

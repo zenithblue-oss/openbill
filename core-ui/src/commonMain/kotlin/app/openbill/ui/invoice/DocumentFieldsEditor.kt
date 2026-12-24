@@ -1,5 +1,6 @@
 package app.openbill.ui.invoice
 
+import app.openbill.ui.labelRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.stringResource
 import app.openbill.ui.res.Res
+import app.openbill.ui.res.misc_gstr1_due_warning
+import app.openbill.ui.UiText
 import app.openbill.ui.res.docf_add
 import app.openbill.ui.res.docf_add_a_field
 import app.openbill.ui.res.docf_add_your_own_field
@@ -118,12 +121,11 @@ object FilingPeriod {
     fun gstr1DueDate(date: LocalDate): LocalDate = LocalDate(date.year, date.month, 1).plus(DatePeriod(months = 1, days = 10))
 
     /** A warning when an outward document dated [date] falls in a period whose GSTR-1 is already due, else null. */
-    fun warning(type: VoucherType, date: LocalDate, today: LocalDate): String? {
+    fun warning(type: VoucherType, date: LocalDate, today: LocalDate): UiText? {
         if (type != VoucherType.SALE && type != VoucherType.CREDIT_NOTE) return null
         val due = gstr1DueDate(date)
         if (today <= due) return null
-        return "This document is dated ${Fmt.date(date)}. GSTR-1 for that month was due on ${Fmt.date(due)}; " +
-            "if it is already filed, report this change in your next return."
+        return UiText(Res.string.misc_gstr1_due_warning, Fmt.date(date), Fmt.date(due))
     }
 }
 
@@ -175,7 +177,7 @@ fun DocumentFieldsSection(
     if (DocFieldRules.supportsExport(type)) {
         PickerField(
             stringResource(Res.string.docf_export_or_sez_supply),
-            form.exportType?.label ?: stringResource(Res.string.docf_export_regular_supply),
+            form.exportType?.let { stringResource(it.labelRes()) } ?: stringResource(Res.string.docf_export_regular_supply),
             { pickExport = true },
             error = errors["export"],
             supporting = form.exportType?.let { if (it.withTax) stringResource(Res.string.docf_export_igst_charged) else stringResource(Res.string.docf_export_zero_rated) },
@@ -269,6 +271,7 @@ fun DocumentFieldsSection(
 
     if (pickExport) {
         val exportDefaultLabel = stringResource(Res.string.docf_export_regular_supply)
+        val exportLabels = ExportType.entries.associateWith { stringResource(it.labelRes()) }
         val exportSupporting = ExportType.entries.associateWith {
             if (it.sez) stringResource(Res.string.docf_gstr1_b2b, it.code)
             else stringResource(Res.string.docf_gstr1_exports, it.code)
@@ -276,7 +279,7 @@ fun DocumentFieldsSection(
         PickerSheet(
             title = stringResource(Res.string.docf_export_or_sez_supply),
             options = listOf<ExportType?>(null) + ExportType.entries,
-            label = { it?.label ?: exportDefaultLabel },
+            label = { it?.let { exportLabels[it] } ?: exportDefaultLabel },
             supporting = { it?.let { exportSupporting[it] } },
             selected = { it == form.exportType },
             key = { it?.code ?: "none" },

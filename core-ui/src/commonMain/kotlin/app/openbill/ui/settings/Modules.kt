@@ -13,12 +13,22 @@ import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.mod_pos_title
+import app.openbill.ui.res.mod_pos_description
+import app.openbill.ui.res.mod_documents_title
+import app.openbill.ui.res.mod_documents_description
+import app.openbill.ui.res.mod_recurring_title
+import app.openbill.ui.res.mod_recurring_description
+import app.openbill.ui.res.mod_hidden_description
 
 /** Optional parts of the app a business can hide when it does not use them. */
-enum class Module(val title: String, val description: String) {
-    POS("POS billing", "Counter screen with scan, split payment and held bills"),
-    DOCUMENTS("Quotations, challans and orders", "Quotations, proforma invoices, delivery challans, sales and purchase orders"),
-    RECURRING("Recurring invoices", "Invoices made on a schedule"),
+enum class Module(val titleRes: StringResource, val descriptionRes: StringResource) {
+    POS(Res.string.mod_pos_title, Res.string.mod_pos_description),
+    DOCUMENTS(Res.string.mod_documents_title, Res.string.mod_documents_description),
+    RECURRING(Res.string.mod_recurring_title, Res.string.mod_recurring_description),
 }
 
 /**
@@ -51,8 +61,8 @@ fun ModuleSwitches(modules: ModulesController, firmId: String, colors: ListItemC
     Module.entries.forEach { m ->
         val on = m !in off
         ListItem(
-            headlineContent = { Text(m.title) },
-            supportingContent = { Text(if (on) m.description else "Hidden. Existing records stay and keep working.") },
+            headlineContent = { Text(stringResource(m.titleRes)) },
+            supportingContent = { Text(if (on) stringResource(m.descriptionRes) else stringResource(Res.string.mod_hidden_description)) },
             trailingContent = { Switch(checked = on, onCheckedChange = null) },
             colors = colors,
             modifier = Modifier.toggleable(value = on, role = Role.Switch) { modules.setEnabled(firmId, m, it) },

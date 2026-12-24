@@ -45,6 +45,22 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.biz_business_details
+import app.openbill.ui.res.biz_business_logo
+import app.openbill.ui.res.biz_business_logo_hint
+import app.openbill.ui.res.biz_changing_state_hint
+import app.openbill.ui.res.biz_could_not_save
+import app.openbill.ui.res.biz_details_saved
+import app.openbill.ui.res.biz_discard_message
+import app.openbill.ui.res.biz_intro
+import app.openbill.ui.res.biz_save_details
+import app.openbill.ui.res.biz_saving
+import app.openbill.ui.res.biz_signature
+import app.openbill.ui.res.biz_signature_hint
+import app.openbill.ui.res.biz_state_locked
 
 /** Edits the existing business with the same form and rules as first-run setup. */
 class BusinessEditModel(
@@ -113,7 +129,7 @@ class BusinessEditModel(
                 baseline = _state.value?.copy(saving = false)
                 onSaved()
             }.onFailure { e ->
-                _state.update { it?.copy(saving = false, failure = e.message ?: "Could not save") }
+                _state.update { it?.copy(saving = false, failure = e.message ?: getString(Res.string.biz_could_not_save)) }
             }
         }
     }
@@ -138,14 +154,15 @@ fun BusinessEditScreen(
     val dirty = form != null && !form.saving && FirmSetupRules.hasChanges(model.baseline, form)
     val requestClose = { if (dirty) confirmDiscard = true else onDone() }
     backHandler(dirty) { confirmDiscard = true }
+    val savedMessage = stringResource(Res.string.biz_details_saved)
     val save = {
         model.save {
-            messages?.show("Business details saved")
+            messages?.show(savedMessage)
             onDone()
         }
     }
 
-    Scaffold(topBar = { AppTopBar("Business details", onBack = requestClose) }) { padding ->
+    Scaffold(topBar = { AppTopBar(stringResource(Res.string.biz_business_details), onBack = requestClose) }) { padding ->
         if (form == null) {
             LoadingState(Modifier.padding(padding))
             return@Scaffold
@@ -153,29 +170,29 @@ fun BusinessEditScreen(
         CenteredContent(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             FormColumn(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = pageGutter)) {
                 Text(
-                    "These details are printed on every new invoice and PDF.",
+                    stringResource(Res.string.biz_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FirmImagePicker(container, session.firm.id, ImageKind.LOGO, "Business logo", "PNG or JPG, shown on invoice PDFs. Saved right away.")
-                FirmImagePicker(container, session.firm.id, ImageKind.SIGNATURE, "Signature", "A scan of the authorised signature, ideally on white.")
+                FirmImagePicker(container, session.firm.id, ImageKind.LOGO, stringResource(Res.string.biz_business_logo), stringResource(Res.string.biz_business_logo_hint))
+                FirmImagePicker(container, session.firm.id, ImageKind.SIGNATURE, stringResource(Res.string.biz_signature), stringResource(Res.string.biz_signature_hint))
                 BusinessFields(
                     form,
                     model::edit,
                     onPickState = { pickState = true },
                     onPickYear = null,
-                    stateLockedReason = if (model.stateLocked) "Locked: posted invoices already use this state" else null,
+                    stateLockedReason = if (model.stateLocked) stringResource(Res.string.biz_state_locked) else null,
                 )
                 if (form.stateCode != null && form.stateCode != model.originalStateCode) {
                     Text(
-                        "Changing the state changes how GST is split (CGST + SGST or IGST) on invoices you create from now on.",
+                        stringResource(Res.string.biz_changing_state_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary,
                     )
                 }
                 form.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(Spacing.sm))
-                PrimaryButton("Save details", { save() }, Modifier.fillMaxWidth(), busy = form.saving, busyText = "Saving…")
+                PrimaryButton(stringResource(Res.string.biz_save_details), { save() }, Modifier.fillMaxWidth(), busy = form.saving, busyText = stringResource(Res.string.biz_saving))
                 Spacer(Modifier.height(Spacing.xl))
             }
         }
@@ -185,11 +202,11 @@ fun BusinessEditScreen(
     }
     if (confirmDiscard) {
         DiscardChangesDialog(
-            message = "Your changes to the business details have not been saved.",
+            message = stringResource(Res.string.biz_discard_message),
             onDiscard = { confirmDiscard = false; onDone() },
             onKeepEditing = { confirmDiscard = false },
             onSave = { confirmDiscard = false; save() },
-            saveLabel = "Save details",
+            saveLabel = stringResource(Res.string.biz_save_details),
         )
     }
 }

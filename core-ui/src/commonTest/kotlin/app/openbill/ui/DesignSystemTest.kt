@@ -33,6 +33,9 @@ import app.openbill.ui.settings.InMemorySettingsStore
 import app.openbill.ui.settings.SettingsStore
 import app.openbill.ui.settings.ThemeMode
 import app.openbill.ui.setup.FirmSetupRules
+import app.openbill.ui.UiText
+import app.openbill.ui.res.Res
+import app.openbill.ui.res.val_required
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -185,7 +188,7 @@ class DesignSystemTest {
     @Test
     fun partyFormChangesIgnoreTransientFields() {
         val base = PartyForm(loaded = true, name = "Lotus Stores")
-        assertFalse(PartyRules.hasChanges(base, base.copy(errors = mapOf("x" to "y"), rejectedSaves = 3, failure = "f")))
+        assertFalse(PartyRules.hasChanges(base, base.copy(errors = mapOf("x" to UiText(Res.string.val_required)), rejectedSaves = 3, failure = "f")))
         assertFalse(PartyRules.hasChanges(base, base.copy(stateFromGstin = true)))
         assertTrue(PartyRules.hasChanges(base, base.copy(phone = "9876543210")))
         assertFalse(PartyRules.hasChanges(null, base.copy(name = "Other")), "nothing loaded yet")
@@ -194,7 +197,7 @@ class DesignSystemTest {
     @Test
     fun itemFormChangesIgnoreTransientFields() {
         val base = ItemForm(loaded = true, name = "Rice", unitId = "u1")
-        assertFalse(ItemRules.hasChanges(base, base.copy(saving = true, errors = mapOf("name" to "x"))))
+        assertFalse(ItemRules.hasChanges(base, base.copy(saving = true, errors = mapOf("name" to UiText(Res.string.val_required)))))
         assertTrue(ItemRules.hasChanges(base, base.copy(gstRate = Rate.ofPercent(5))))
     }
 
@@ -208,7 +211,7 @@ class DesignSystemTest {
         val form = FirmSetupRules.formFor(firm, FirmSettings(firmId = "f", invoicePrefix = "MYS"))
         assertEquals("MYS", form.invoicePrefix)
         assertTrue(form.stateFromGstin)
-        assertFalse(FirmSetupRules.hasChanges(form, form.copy(errors = mapOf("name" to "x"))))
+        assertFalse(FirmSetupRules.hasChanges(form, form.copy(errors = mapOf("name" to UiText(Res.string.val_required)))))
         val edited = form.copy(name = "New Name", pincode = "570001")
         assertTrue(FirmSetupRules.hasChanges(form, edited))
         val later = Instant.fromEpochMilliseconds(1_800_000_000_000)

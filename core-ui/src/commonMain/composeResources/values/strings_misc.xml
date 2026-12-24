@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="misc_changes">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+
+    <string name="misc_progress_count">%1$d% · %2$s of %3$s</string>
+
+    <string name="misc_gstr1_due_warning">This document is dated %1$s. GSTR-1 for that month was due on %2$s; if it is already filed, report this change in your next return.</string>
+
+    <string name="misc_pos_stock_out_with_qty">Out of stock (%1$s)</string>
+    <string name="misc_pos_stock_out">Out of stock</string>
+    <string name="misc_pos_stock_low">Low stock: %1$s</string>
+    <string name="misc_pos_stock_in">In stock: %1$s</string>
+
+    <string name="misc_movement">Movement</string>
+    <string name="misc_movement_sale">Sale</string>
+    <string name="misc_movement_purchase">Purchase</string>
+    <string name="misc_movement_sales_return">Sales return</string>
+    <string name="misc_movement_purchase_return">Purchase return</string>
+    <string name="misc_movement_adjustment">Adjustment</string>
+    <string name="misc_movement_transfer">Transfer</string>
+
+    <string name="misc_money_title_payment_in">Payment in</string>
+    <string name="misc_money_title_payment_out">Payment out</string>
+    <string name="misc_money_title_expense">Expense</string>
+    <string name="misc_money_title_transfer">Transfer</string>
+    <string name="misc_money_title_invoice">Invoice</string>
+    <string name="misc_money_title_purchase_bill">Purchase bill</string>
+    <string name="misc_money_title_credit_note">Credit note</string>
+    <string name="misc_money_title_debit_note">Debit note</string>
+    <string name="misc_money_title_quotation">Quotation</string>
+    <string name="misc_money_title_proforma">Proforma</string>
+    <string name="misc_money_title_delivery_challan">Delivery challan</string>
+    <string name="misc_money_title_stock_adjustment">Stock adjustment</string>
+    <string name="misc_money_title_stock_transfer">Stock transfer</string>
+    <string name="misc_money_title_sales_order">Sales order</string>
+    <string name="misc_money_title_purchase_order">Purchase order</string>
+
+    <string name="misc_ref_upi">UPI reference / UTR</string>
+    <string name="misc_ref_card">Card approval code</string>
+    <string name="misc_ref_cheque">Cheque number</string>
+    <string name="misc_ref_bank">Bank reference</string>
+    <string name="misc_ref_cash">Reference</string>
+    <string name="misc_ref_missing_upi">Enter the UPI reference / UTR</string>
+    <string name="misc_ref_missing_card">Enter the card approval code</string>
+    <string name="misc_ref_missing_cheque">Enter the cheque number</string>
+    <string name="misc_ref_missing_bank">Enter the bank reference</string>
+    <string name="misc_ref_missing_cash">Enter the reference</string>
+
+    <string name="misc_counterparty_expense">Expense</string>
+    <string name="misc_counterparty_transfer_to">Transfer to %1$s</string>
+    <string name="misc_counterparty_account">account</string>
+    <string name="misc_counterparty_no_party">No party</string>
+</resources>
