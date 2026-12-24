@@ -162,6 +162,27 @@ class DocumentFieldsTest {
         assertTrue(rcm.nil.isEmpty())
     }
 
+    @Test
+    fun gstr1LeavesOutTaxedRowsWithoutValue() {
+        val nothing = b2bSale.lines[0].copy(
+            id = "z", lineNumber = 2, discount = b2bSale.lines[0].taxable, taxRate = Rate.ofPercent(5), taxable = Money.ZERO, tax = Money.ZERO, total = Money.ZERO,
+        )
+        val free = b2bSale.copy(id = "Z0", number = "INV-0002", lines = listOf(nothing), taxable = Money.ZERO, tax = Money.ZERO, total = Money.ZERO)
+        val g = Gstr1.build(data(b2bSale.copy(lines = b2bSale.lines + nothing), free))
+        assertEquals(listOf("INV-0001" to listOf(Rate.ofPercent(18))), g.b2b.map { doc -> doc.voucher.number to doc.items.map { it.first } })
+        assertEquals(2, g.docs.single().total)
+    }
+
+    @Test
+    fun freightReturnedAloneTakesTheHsnCodeOfItsInvoice() {
+        val freight = VoucherCharge(id = "c", name = "Freight", amount = Money.parse("100.00"), taxRate = Rate.ofPercent(18), taxAmount = Money.parse("18.00"), total = Money.parse("118.00"))
+        val note = b2bSale.copy(
+            id = "CN", type = VoucherType.CREDIT_NOTE, number = "CN-0009", referenceVoucherId = b2bSale.id, lines = emptyList(), charges = listOf(freight),
+            taxable = Money.parse("100.00"), tax = Money.parse("18.00"), total = Money.parse("118.00"),
+        )
+        assertEquals(listOf("7318" to Money.parse("900.00")), Gstr1.build(data(b2bSale, note)).hsn.map { it.code to it.amounts.taxable })
+    }
+
     private fun tally(v: Voucher, parties: List<Party> = f.parties): String {
         val journal = LedgerJournalDerivation({ "J" }).derivePosted(v, f.ledger, null, f.at).map { AccountTransaction(it, v.type, v.number, v.partyId) }
         return TallyXml.export(

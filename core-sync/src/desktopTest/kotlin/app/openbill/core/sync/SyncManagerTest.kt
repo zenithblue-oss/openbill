@@ -602,7 +602,8 @@ class SyncManagerTest {
         a.manager.revoke(b.db.syncDao().state()!!.deviceId)
         b.sale("s-bg2")
         waited = 0
-        while (waited < 300 && b.manager.status.value.phase != SyncStatus.Phase.ATTENTION) {
+        // The number follows the phase in a second status update, so wait for both.
+        while (waited < 300 && (b.manager.status.value.phase != SyncStatus.Phase.ATTENTION || b.manager.status.value.pending == 0L)) {
             delay(100)
             waited++
         }

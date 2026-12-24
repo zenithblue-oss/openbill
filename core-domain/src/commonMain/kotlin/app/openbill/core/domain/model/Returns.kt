@@ -82,6 +82,30 @@ object Returns {
         return terms(invoice, returns, source.id)?.keeps(line.quantity, foreign ?: line.discount) == true
     }
 
+    /**
+     * True when [voucher] credits nothing but what [invoice] billed: the same customer and reverse charge, its lines at
+     * [keepsPrice], and charges at the invoice's charge rates up to the value and tax that [returns] left.
+     * Quantities are checked by [requireWithin].
+     */
+    fun keepsInvoice(invoice: Voucher, returns: List<Voucher>, voucher: Voucher): Boolean {
+        fun rates(v: Voucher) = v.charges.flatMap { c -> c.portions.map { it.taxRate }.ifEmpty { listOf(c.taxRate) } }
+        // Freight can also have been credited with a custom line.
+        fun custom(v: Voucher) = v.lines.filter { l -> invoice.lines.none { it.id == l.sourceLineId || sameGoods(it, l) } }
+        val earlier = posted(returns)
+        // Freight returned in parts is rounded in each of them: one paisa per returned charge.
+        val slack = (earlier + voucher).sumOf { it.charges.size }
+        fun fits(ofCharge: (VoucherCharge) -> Money, ofLine: (VoucherLine) -> Money): Boolean {
+            val used = earlier.sumOf { v -> v.charges.sumOf { ofCharge(it).paise } + custom(v).sumOf { ofLine(it).paise } }
+            return used + voucher.charges.sumOf { ofCharge(it).paise } <= invoice.charges.sumOf { ofCharge(it).paise } + slack
+        }
+        return (invoice.partyId == null || voucher.partyId == invoice.partyId) &&
+            voucher.reverseCharge == invoice.reverseCharge &&
+            voucher.exchangeRate == invoice.exchangeRate &&
+            voucher.lines.all { keepsPrice(invoice, returns, it) } &&
+            rates(invoice).containsAll(rates(voucher)) &&
+            (voucher.charges.isEmpty() || (fits({ it.taxableValue }, { it.taxable }) && fits({ it.taxAmount }, { it.tax })))
+    }
+
     /** Refuses to cancel [invoice] under its posted [returns]: they would keep their stock and credit with nothing to take back. */
     fun requireNoneFor(invoice: Voucher, returns: List<Voucher>) {
         val standing = posted(returns)

@@ -22,7 +22,8 @@ class PostVoucher(private val vouchers: VoucherRepository) {
         require(voucher.deletedAt == null) { "Deleted vouchers cannot be posted" }
         require(voucher.status == VoucherStatus.DRAFT) { "Only drafts can be posted" }
         require(voucher.number == null) { "Voucher already has a number" }
-        require(voucher.lines.isNotEmpty() || voucher.type.usesPaymentAccount()) {
+        // Freight can be returned alone, after the goods.
+        require(voucher.lines.isNotEmpty() || voucher.type.usesPaymentAccount() || (voucher.isReturn() && voucher.charges.isNotEmpty())) {
             "Voucher must have at least one line"
         }
         require(voucher.placeOfSupplyStateCode.length == 2) {

@@ -10,6 +10,7 @@ import app.openbill.core.domain.model.ExportType
 import app.openbill.core.domain.model.OpeningBalanceType
 import app.openbill.core.domain.model.PermissionDeniedException
 import app.openbill.core.domain.model.Role
+import app.openbill.core.domain.model.VoucherCharge
 import app.openbill.core.domain.model.VoucherLine
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.report.ReportKind
@@ -17,6 +18,7 @@ import app.openbill.core.domain.report.ReportPeriod
 import app.openbill.core.domain.report.Reports
 import app.openbill.core.domain.report.loadReportData
 import app.openbill.core.domain.repository.Repositories
+import app.openbill.core.domain.usecase.PostVoucher
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rate
@@ -186,6 +188,48 @@ class RoomAccessTest {
         assertFailsWith<PermissionDeniedException>("a sale keeps to the list") { repos.vouchers.saveDraft(note("s-1").copy(type = VoucherType.SALE)) }
         repos.vouchers.saveDraft(note("r-1"))
         repos.vouchers.post("r-1", POSTED_AT)
+    }
+
+    @Test
+    fun cashierReturnsOnlyWhatTheInvoiceBilled(): Unit = runBlocking {
+        val manager = AppUser("u-m", "Asha", Role.MANAGER, pinHash = "1:00:00", createdAt = CREATED_AT)
+        repos.users.saveUser(manager)
+        // A custom line, 2 x 100.00, and freight of 5.00, both at 18 %.
+        repos.vouchers.saveDraft(testVoucher(id = "inv", lines = listOf(testLine(id = "inv-l")), charges = listOf(testCharge("inv-c"))))
+        repos.vouchers.post("inv", POSTED_AT)
+        fun part(id: String) = testLine(id = "$id-l", quantity = Quantity.of(1)).copy(sourceLineId = "inv-l")
+        fun freight(id: String, paise: Long) =
+            testCharge("$id-c").copy(amount = Money.of(paise), taxAmount = Money.of(paise * 18 / 100), total = Money.of(paise * 118 / 100))
+        fun note(id: String, lines: List<VoucherLine> = listOf(part(id)), charges: List<VoucherCharge> = emptyList()) =
+            testVoucher(id = id, type = VoucherType.CREDIT_NOTE, lines = lines, charges = charges).copy(
+                referenceVoucherId = "inv", subtotal = Money.of(1_000), taxable = Money.of(1_000), tax = Money.of(180), total = Money.of(1_180),
+            )
+        fun withCustomLine(id: String) = note(id, listOf(part(id), testLine(id = "$id-x", lineNumber = 2).copy(description = "Goodwill")))
+        repos.vouchers.saveDraft(withCustomLine("m-1"))
+
+        Access.current = cashier
+        mapOf(
+            "a custom line" to withCustomLine("x"),
+            "a changed price of a custom line" to note("x", listOf(part("x").copy(rate = Money.of(10_100)))),
+            "more freight than billed" to note("x", charges = listOf(freight("x", 600))),
+            "freight at another GST rate" to note("x", charges = listOf(freight("x", 100).copy(taxRate = Rate.ofPercent(28)))),
+            "no invoice" to note("x").copy(referenceVoucherId = null),
+            "another customer" to note("x").copy(partyId = "party-2"),
+            "reverse charge changed" to note("x").copy(reverseCharge = true),
+        ).forEach { (what, voucher) -> assertFailsWith<PermissionDeniedException>(what) { repos.vouchers.saveDraft(voucher) } }
+        val refusal = assertFailsWith<PermissionDeniedException>("a manager's draft") { repos.vouchers.post("m-1", POSTED_AT) }
+        assertTrue("A manager or the owner must" in refusal.message.orEmpty(), refusal.message)
+
+        repos.vouchers.saveDraft(note("r-1", charges = listOf(freight("r-1", 300))))
+        repos.vouchers.post("r-1", POSTED_AT)
+        assertFailsWith<PermissionDeniedException>("more freight than is left") {
+            repos.vouchers.saveDraft(note("r-2", emptyList(), listOf(freight("r-2", 300))))
+        }
+        repos.vouchers.saveDraft(note("r-2", emptyList(), listOf(freight("r-2", 200))))
+        PostVoucher(repos.vouchers)("r-2", POSTED_AT)
+
+        Access.current = manager
+        repos.vouchers.post("m-1", POSTED_AT)
     }
 
     @Test

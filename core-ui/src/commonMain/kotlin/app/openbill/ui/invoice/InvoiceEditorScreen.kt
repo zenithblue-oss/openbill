@@ -424,19 +424,17 @@ fun InvoiceEditorScreen(
                     if (notice == null) state.errors["lines"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     state.calcError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     // On a return, a line that is not the invoice's own needs price rights; the repository refuses it otherwise.
-                    val canAddItem = state.type != VoucherType.CREDIT_NOTE || state.referenceVoucherId == null ||
+                    val canAddItem = state.type != VoucherType.CREDIT_NOTE ||
                         app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        if (canAddItem) {
+                    if (canAddItem) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             FilledTonalButton(onClick = { pickItem = true }) {
                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                                 Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                                 Text(stringResource(Res.string.ied_add_item))
                             }
+                            OutlinedButton(onClick = { lineForm = LineForm() }) { Text(stringResource(Res.string.ied_custom_line)) }
                         }
-                        OutlinedButton(onClick = { lineForm = LineForm() }) { Text(stringResource(Res.string.ied_custom_line)) }
-                    }
-                    if (canAddItem) {
                         // Barcode entry: HID scanners type the code and press Enter here; on Android the
                         // camera button scans with ZXing.
                         val lookup: (String) -> Unit = { code ->
@@ -465,7 +463,7 @@ fun InvoiceEditorScreen(
                         }
                     }
 
-                    ChargesSection(state, onAdd = { chargeForm = ChargeForm() }, onEdit = { chargeForm = ChargeRules.fromDraft(it) })
+                    ChargesSection(state, onAdd = { chargeForm = model.newCharge() }, onEdit = { chargeForm = ChargeRules.fromDraft(it) })
 
                     DocumentFieldsSection(state.type, state.fields, state.errors, model::setFields, model::setCustomLabels)
 
@@ -967,9 +965,9 @@ internal fun LineEditor(
             current.rateHint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             val alt = current.altUnit
             val factor = current.altFactor
-            if (alt != null && factor != null) {
+            if (alt != null && factor != null && !current.altUsed) {
                 val converted = LineRules.fromAltUnits(current.quantity, factor)
-                TextButton(enabled = converted != null, onClick = { converted?.let { edit = LineRules.withQuantity(edit, it) } }) {
+                TextButton(enabled = converted != null, onClick = { edit = LineRules.useAltUnits(edit) }) {
                     Text(stringResource(Res.string.ied_alt_unit_conversion, current.quantity.ifBlank { "0" }, alt, converted ?: "?", current.unit.orEmpty()))
                 }
             }

@@ -63,8 +63,11 @@ data class AppUser(
     }
 }
 
-class PermissionDeniedException(val permission: Permission, role: Role) :
-    IllegalStateException("A ${role.label.lowercase()} cannot ${permission.verb}")
+class PermissionDeniedException(
+    val permission: Permission,
+    role: Role,
+    message: String = "A ${role.label.lowercase()} cannot ${permission.verb}",
+) : IllegalStateException(message)
 
 /**
  * Who is using the app right now, checked by repositories and use cases before writes.

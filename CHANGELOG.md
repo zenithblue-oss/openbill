@@ -34,6 +34,8 @@ Stock and reports:
 - GSTR-1: SEZ codes, one number range per prefix, and an HSN code for charges without one. Removed
   parties and items stay in reports. Tally: parties with the same name get separate ledgers.
 - GST reports: domestic sales at 0 % are now in GSTR-1 table 8 and GSTR-3B 3.1(c), not with taxable sales.
+  Lines discounted to zero no longer make empty GSTR-1 rows.
+- The alternate unit button on an invoice line converts the quantity only once.
 - CSV: parties export opening balance and credit days, and importing them again skips saved ones.
   GSTINs are checked fully, inch marks (") no longer join rows, and opening stock 0 is accepted.
 
@@ -48,6 +50,9 @@ Roles and lock:
 
 - Cashiers no longer see purchase documents or cost prices, and cannot change free quantity, GST rate
   or opening balances. Read-only users cannot add or remove attachments.
+- On a sales return a cashier can only take back lines and charges of the invoice, at its prices and
+  for the same customer. A custom line, another charge or a return without an invoice needs a manager
+  or the owner. Freight left after all goods came back can be returned alone, for sales and purchases.
 - The app lock keeps open forms, blocks or allows screenshots as soon as you switch it, and stops the
   scanner's camera. More forms ask "Discard changes?". The activity log names each document.
 

@@ -1,12 +1,16 @@
 package app.openbill.ui
 
 import app.openbill.core.domain.model.ReturnTerms
+import app.openbill.core.domain.model.Voucher
+import app.openbill.core.domain.model.VoucherCharge
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rate
 import app.openbill.core.model.RoundingMode
 import app.openbill.core.tax.TaxMode
 import app.openbill.core.tax.ChargeTaxBasis
+import app.openbill.ui.invoice.ChargeForm
+import app.openbill.ui.invoice.ChargeRules
 import app.openbill.ui.invoice.DocFieldsForm
 import app.openbill.ui.invoice.DraftCharge
 import app.openbill.ui.invoice.DraftLine
@@ -35,10 +39,29 @@ class InvoiceLogicTest {
     )
 
     @Test
+    fun aNewChargeOnAReturnStartsAsTheInvoicesOwn() {
+        val at = kotlin.time.Instant.fromEpochMilliseconds(0)
+        val freight = VoucherCharge("c1", "Freight", Money.of(5_000), taxRate = Rate.ofPercent(12), taxMode = TaxMode.INCLUSIVE)
+        val packing = VoucherCharge("c2", "Packing", Money.of(1_000), sortOrder = 1, taxBasis = ChargeTaxBasis.NON_TAXABLE, treatment = app.openbill.core.tax.TaxTreatment.NON_GST)
+        val invoice = Voucher(
+            id = "i", firmId = "f", financialYearId = "fy", type = app.openbill.core.domain.model.VoucherType.SALE, date = kotlinx.datetime.LocalDate(2026, 5, 1),
+            placeOfSupplyStateCode = "27", charges = listOf(freight, packing), createdAt = at, updatedAt = at,
+        )
+        val state = InvoiceEditorState(placeOfSupply = "27", dateText = "2026-05-01", lines = listOf(line("1", "100", 5)))
+        assertEquals(ChargeForm(name = "Freight", basis = ChargeTaxBasis.EXPLICIT_RATE, gstRate = Rate.ofPercent(12), inclusive = true), ChargeRules.forReturn(invoice, state))
+        val withFreight = state.copy(charges = listOf(DraftCharge("k", "Freight", Money.of(5_000))))
+        assertEquals("Packing" to ChargeTaxBasis.NON_TAXABLE, ChargeRules.forReturn(invoice, withFreight).let { it.name to it.basis })
+    }
+
+    @Test
     fun alternateUnitQuantityConvertsToThePrimaryUnit() {
         assertEquals("24", LineRules.fromAltUnits("2", Quantity.of(12)))
         assertEquals("6", LineRules.fromAltUnits("0.5", Quantity.of(12)))
         assertNull(LineRules.fromAltUnits("two", Quantity.of(12)))
+        val boxes = LineRules.useAltUnits(LineForm(quantity = "2", altUnit = "BOX", altFactor = Quantity.of(12)))
+        assertEquals("24", boxes.quantity)
+        assertEquals("24", LineRules.useAltUnits(boxes).quantity, "a second tap")
+        assertEquals("36", LineRules.useAltUnits(LineRules.withQuantity(boxes, "3")).quantity, "another quantity typed")
     }
 
     @Test

@@ -142,6 +142,7 @@ class RoomVoucherRepository(
         require(voucher.status == VoucherStatus.DRAFT) { "Only drafts can be saved here" }
         require(voucher.number == null) { "Draft voucher must not have a number" }
         transactions.write("voucher.saveDraft") {
+            requireInvoicedReturn(voucher)
             requireListPrices(voucher)
             requireNoWriteOff(voucher)
             val existing = vouchers.findById(voucher.id)
@@ -189,7 +190,7 @@ class RoomVoucherRepository(
      * The exchange rate itself is a price too: a cashier keeps the currency and rate already on
      * this draft or on the document it was made from (an order or quotation), and sets no other.
      * Free quantity, tax-inclusive rates and a GST rate other than the item's follow the same rule.
-     * A return from an invoice keeps the price and discount of the invoice line it takes back instead.
+     * A return from an invoice keeps the price and discount of the invoice line it takes back instead, see [requireInvoicedReturn].
      */
     private suspend fun requireListPrices(voucher: Voucher) {
         if (Access.can(Permission.MANAGE_MASTERS) || voucher.type !in SALES_SIDE) return
@@ -228,10 +229,7 @@ class RoomVoucherRepository(
                 sources.filter { it.export?.type?.withTax != false }.flatMap { it.lines }.any { it.itemId == item.id && it.taxRate == line.taxRate }
             if (!termsKept || !taxKept) throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
             // A return keeps the invoice's own price and discount, whatever the list says now.
-            if (isReturn && source.isNotEmpty()) {
-                if (source.none { Returns.keepsPrice(it, siblings, line) }) throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
-                continue
-            }
+            if (isReturn) continue
             // The party's own special rate for the item counts as a list price too.
             val partyPrice = voucher.partyId?.let { database.partyDao().findPrice(it, item.id)?.price }
             val prices = listOfNotNull(item.salePrice, item.wholesalePrice, partyPrice).filter { it != 0L }
@@ -246,6 +244,21 @@ class RoomVoucherRepository(
             if (!listed || line.discount.paise != 0L) {
                 throw PermissionDeniedException(Permission.MANAGE_MASTERS, Access.role)
             }
+        }
+    }
+
+    /**
+     * Without [Permission.MANAGE_MASTERS] a sales return credits only what its invoice billed: no custom line or charge
+     * of its own, and no return without an invoice. Asked again on posting, as the draft can be a manager's.
+     */
+    private suspend fun requireInvoicedReturn(voucher: Voucher) {
+        if (Access.can(Permission.MANAGE_MASTERS) || voucher.type != VoucherType.CREDIT_NOTE) return
+        val invoice = voucher.referenceVoucherId?.let { findVoucher(it) }?.takeIf { it.type == VoucherType.SALE && it.status != VoucherStatus.DRAFT }
+        if (invoice == null || !Returns.keepsInvoice(invoice, withDetails(vouchers.byReference(invoice.id)).filter { it.id != voucher.id }, voucher)) {
+            throw PermissionDeniedException(
+                Permission.MANAGE_MASTERS, Access.role,
+                "A sales return by a ${Access.role.label.lowercase()} can only take back what the invoice billed: for the same customer, at its prices and GST rates, and no more charges than are left. A manager or the owner must save and post this one",
+            )
         }
     }
 
@@ -297,6 +310,7 @@ class RoomVoucherRepository(
             require(order?.shortClosedAt == null) { "Order ${order?.number.orEmpty()} was closed; what it still had pending is no longer billed from it".replace("  ", " ") }
         }
         requireWithinInvoice(voucher)
+        requireInvoicedReturn(voucher)
         val firmSettings = settingsFor(entity.firmId)
         val type = decodeEnum<VoucherType>(entity.type, "voucher type")
         // Business setting: a sale that takes the customer past its credit limit is refused (the editor warns otherwise).

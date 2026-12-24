@@ -3,6 +3,7 @@ package app.openbill.core.domain.usecase
 import app.openbill.core.domain.fake.InMemoryVoucherRepository
 import app.openbill.core.domain.model.Returns
 import app.openbill.core.domain.model.Voucher
+import app.openbill.core.domain.model.VoucherCharge
 import app.openbill.core.domain.model.VoucherLine
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
@@ -10,6 +11,7 @@ import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rate
 import app.openbill.core.model.RoundingMode
+import app.openbill.core.tax.ChargeTaxBasis
 import app.openbill.core.tax.TaxMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -206,6 +208,54 @@ class ReturnsTest {
         // A note without an invoice is a document like any other.
         val loose = post(voucher("loose", VoucherType.CREDIT_NOTE, line("loose-l", "bolt", 1, 100)))
         post(loose.duplicateAsDraft("loose-2", loose.date, "fy", { "loose-2-$it" }, at))
+    }
+
+    private fun freight(id: String, taxable: Long, percent: Int, tax: Long = taxable * percent / 100, sortOrder: Int = 0) = VoucherCharge(
+        id = id, name = "Freight $percent", amount = Money.of(taxable), taxRate = Rate.ofPercent(percent), taxAmount = Money.of(tax),
+        total = Money.of(taxable + tax), sortOrder = sortOrder, taxBasis = ChargeTaxBasis.EXPLICIT_RATE,
+    )
+
+    @Test
+    fun aReturnOfOnlyAChargePostsAndAnEmptyOneDoesNot(): Unit = runBlocking {
+        for ((sale, note) in listOf(VoucherType.SALE to VoucherType.CREDIT_NOTE, VoucherType.PURCHASE to VoucherType.DEBIT_NOTE)) {
+            post(voucher("inv-$sale", sale, line("l-$sale", "bolt", 10, 10_000)).copy(charges = listOf(freight("c-$sale", 10_000, 18)), total = Money.of(111_800)))
+            post(voucher("goods-$sale", note, line("g-$sale", "bolt", 10, 10_000, "l-$sale"), ref = "inv-$sale"))
+
+            repo.saveDraft(voucher("empty-$sale", note, ref = "inv-$sale"))
+            val refused = assertFailsWith<IllegalArgumentException> { PostVoucher(repo)("empty-$sale", at) }
+            assertTrue("at least one line" in refused.message.orEmpty(), refused.message)
+
+            repo.saveDraft(voucher("freight-$sale", note, ref = "inv-$sale").copy(charges = listOf(freight("f-$sale", 10_000, 18)), total = Money.of(11_800)))
+            assertEquals(VoucherStatus.POSTED, PostVoucher(repo)("freight-$sale", at).status)
+        }
+    }
+
+    @Test
+    fun aReturnKeepsTheCustomerReverseChargeAndChargesOfItsInvoice() {
+        val inv = voucher("inv", VoucherType.SALE, line("l", "bolt", 10, 10_000))
+            .copy(reverseCharge = true, charges = listOf(freight("c1", 10_000, 18), freight("c2", 100_000, 5, sortOrder = 1)))
+        fun note(vararg charges: VoucherCharge) =
+            voucher("r", VoucherType.CREDIT_NOTE, line("r-l", "bolt", 1, 10_000, "l"), ref = "inv").copy(reverseCharge = true, charges = charges.toList())
+        fun posted(v: Voucher) = v.copy(id = "old", status = VoucherStatus.POSTED, number = "CN-1", postedAt = at)
+
+        assertTrue(Returns.keepsInvoice(inv, emptyList(), note()))
+        assertFalse(Returns.keepsInvoice(inv, emptyList(), note().copy(partyId = "other")), "another customer")
+        assertFalse(Returns.keepsInvoice(inv, emptyList(), note().copy(partyId = null)), "no customer")
+        assertTrue(Returns.keepsInvoice(inv.copy(partyId = null), emptyList(), note()), "a counter sale has none")
+        assertFalse(Returns.keepsInvoice(inv, emptyList(), note().copy(reverseCharge = false)), "GST the customer never paid us")
+
+        // Billed: 100.00 + 18.00 and 1,000.00 + 50.00, so 1,100.00 + 68.00.
+        assertTrue(Returns.keepsInvoice(inv, emptyList(), note(freight("a", 10_000, 18), freight("b", 100_000, 5, sortOrder = 1))))
+        assertFalse(Returns.keepsInvoice(inv, emptyList(), note(freight("a", 110_000, 18))), "198.00 GST")
+        val first = posted(note(freight("a", 10_000, 18)))
+        assertTrue(Returns.keepsInvoice(inv, listOf(first), note(freight("b", 100_000, 5))))
+        assertFalse(Returns.keepsInvoice(inv, listOf(first), note(freight("b", 30_000, 18))), "54.00 GST, 50.00 left")
+
+        // 50.00 with 18 % is 42.37 + 7.63; each half is 21.19 + 3.81.
+        val fifty = inv.copy(charges = listOf(freight("c", 4_237, 18, tax = 763)))
+        val half = freight("h", 2_119, 18, tax = 381)
+        assertTrue(Returns.keepsInvoice(fifty, listOf(posted(note(half))), note(half)))
+        assertFalse(Returns.keepsInvoice(fifty, listOf(posted(note(half))), note(freight("h", 2_121, 18, tax = 381))), "more than rounding")
     }
 
     @Test

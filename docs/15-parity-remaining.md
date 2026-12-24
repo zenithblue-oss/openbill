@@ -231,7 +231,8 @@ under the right heading, and remove a bullet when it is fixed.
 ### Documents, stock and returns
 
 - **Batch, expiry and serial numbers are not printed** on PDFs and receipts.
-- **A credit or debit note made from an invoice leaves out freight and other charges.** They must be added by hand as a custom line. The app says so only when all goods are back and an amount is still not credited.
+- **A credit or debit note made from an invoice leaves out freight and other charges.** They must be added by hand under "Additional charges", up to what the invoice still has. The app says so only when all goods are back and an amount is still not credited.
+- **Freight billed with "GST as items" on goods with different GST rates cannot be returned alone with the prefilled values.** The form starts with the highest rate, and the return is refused. Workaround: enter one charge per GST rate, for example ₹50 at 5 % and ₹50 at 18 % instead of ₹100.
 - **The last of several returns can credit too little.** On an invoice with many lines, the paisa differences of the returns can add up to 0.50 or more. The last return can then end up to about one rupee below the invoice total, never above it.
 - **An order closes when all billed quantity is invoiced, even if free units are still open.** Free units that the user took off the last invoice are no longer offered, and there is no hint.
 - **Serial numbers keep their old status** when a document is cancelled after serial tracking was turned off for the item.
@@ -245,7 +246,6 @@ under the right heading, and remove a bullet when it is fixed.
 - **Foreign prices have two decimals.** 2 x 100.00 at a rate of 85.50 becomes 200.07. For very cheap items (below about ₹1) the value can change clearly, and a price below about half a cent becomes 0.00. When setting, changing or clearing the currency moves a line's rupee value by more than 1%, the app names the line with both values before saving. Still open: a very cheap item added after the currency was set can start at 0.00, and small charges that round to 0 are not named.
 - **Correcting only the exchange rate keeps the foreign prices.** If the first rate was mistyped, the prices converted with it stay wrong and must be corrected in each line.
 
-- **The alternate unit button can multiply twice.** After "1 BOX = 10 PCS (use this)" it offers "10 BOX = 100 PCS", so a second tap multiplies the quantity again.
 - **A daily or weekly recurring schedule is named "... monthly invoice"** by default.
 
 ### GST reports
@@ -256,7 +256,7 @@ under the right heading, and remove a bullet when it is fixed.
 - **Blocked input tax credit is shown only in GSTR-3B 4(D)(2).** The review expected it in 4(A) and reversed in 4(B)(1); net credit is the same. *Not checked against the current form: ask a CA.*
 - **Sales under reverse charge are shown in GSTR-3B 3.1(c).** The [FAQ on the GST portal](https://tutorial.gst.gov.in/userguide/returns/GSTR3B.htm) lists GSTR-1 table 4B under 3.1(a). *No official answer was found on whether only the taxable value counts there or also the tax: decide with an accountant.* The likely change is the taxable value in 3.1(a) without tax.
 - **GSTR-1 table 8 can become negative** in a month that has only a credit note for an earlier 0 % sale. *Not confirmed: whether the portal or the offline tool accepts it.*
-- **An invoice whose taxed line is discounted to zero stays in the invoice tables of the GSTR-1 JSON** with a taxable value of 0. Suggested fix: leave out rows with only zero amounts in `Gstr1.kt`.
+- **Freight returned alone can have no HSN code in GSTR-1 table 12** if its invoice is from an earlier period; the portal rejects a blank code. In the same period it takes the code of the invoice's main item.
 - **The field names of the `nil` section (table 8) come from an unofficial source.** Try a file in the official offline tool before the first upload.
 - **Sales at 0 % through an e-commerce operator are in table 8,** which has no field for the operator. Tables 14 and 15 are still missing.
 
@@ -294,15 +294,15 @@ under the right heading, and remove a bullet when it is fixed.
 ### Permissions, app lock and activity log
 
 - **Purchases are hidden from cashiers in the app, not in the CLI.** No CLI command checks the permission to view purchases.
-- **A cashier can add a custom line at any price to a sales return,** as on a sale. The invoice total limits the amount, but no goods have to come back. *Decision for the owner: keep or restrict.*
 - **A cashier can remove a file from a posted sales invoice,** because attaching and removing use the same right.
+- **A cashier can record a payment out or an expense of any amount to any party.** It is visible in the ledger, but there is no limit. *Decision for the owner: keep or restrict.*
 - **The audit log as CSV has only internal ids and UTC times.** The list in the app shows the document and the local time.
 - **On the Lenovo TB336FU, screenshots stayed black after the app lock was turned off** until the app was left and opened again. Not seen on the OnePlus Pad 2.
 - **The diagnostics text contains full internal file paths** of a failed restore. It contains no names or amounts.
 
 ### Project
 
-- **The automatic tests on GitHub probably leave out part of the tests.** `ci.yml` runs `./gradlew test`. In the multiplatform modules this runs the Android unit tests, which include `commonTest` but not `desktopTest`. `core-database`, `core-data` and `core-sync` have only `desktopTest`, and `core-ui` has a part of its tests there. Suggested change: `./gradlew --console=plain test desktopTest`. *Read from the build files; no CI run was checked, and the change was not tried.*
+- **The automatic tests on GitHub leave out part of the tests.** `ci.yml` runs `./gradlew test`. In the multiplatform modules this runs the Android unit tests, which include `commonTest` but not `desktopTest`. `core-database`, `core-data` and `core-sync` have only `desktopTest`, and `core-ui` has a part of its tests there. Suggested change: `./gradlew --console=plain test desktopTest`. Confirmed in the CI log of commit 6583c26: it has no `desktopTest` task, and `core-database`, `core-data` and `core-sync` report `NO-SOURCE` (205 tests). *The suggested command is not yet tested on GitHub.*
 
 ## Not tested on a device yet
 

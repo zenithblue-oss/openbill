@@ -63,6 +63,8 @@ data class LineForm(
     /** The item's alternate unit and primary units per one of it, for entering a quantity in it. */
     val altUnit: String? = null,
     val altFactor: Quantity? = null,
+    /** [quantity] was just converted from [altUnit], so it is not one to convert again. */
+    val altUsed: Boolean = false,
     /** Bonus units given or received free, on top of [quantity]. */
     val freeQuantity: String = "",
     val itcEligible: Boolean = true,
@@ -148,13 +150,19 @@ object LineRules {
         return Quantity.ofScaledUnits(app.openbill.core.model.Rounding.multiplyDivide(q.scaledUnits, factor.scaledUnits, 10_000L, app.openbill.core.model.RoundingMode.HALF_UP)).format()
     }
 
+    /** Reads the quantity in the alternate unit, once: a second call changes nothing until another quantity is typed. */
+    fun useAltUnits(form: LineForm): LineForm {
+        val converted = form.altFactor?.takeIf { !form.altUsed }?.let { fromAltUnits(form.quantity, it) } ?: return form
+        return withQuantity(form, converted).copy(altUsed = true)
+    }
+
     /** Gives the form of a return line the [terms] of its invoice line. */
     fun asReturn(form: LineForm, line: DraftLine, terms: ReturnTerms?): LineForm =
         form.copy(returnTerms = terms, autoDiscount = form.discount.takeIf { terms?.keeps(line.quantity, line.discount) == true })
 
     /** Changes the quantity; on a return the invoice's discount goes down with it. */
     fun withQuantity(form: LineForm, text: String): LineForm {
-        val next = form.copy(quantity = text)
+        val next = form.copy(quantity = text, altUsed = false)
         val terms = form.returnTerms?.takeIf { form.discount == form.autoDiscount } ?: return next
         val discount = terms.discountFor(Parse.quantity(text) ?: return next).let { if (it.paise == 0L) "" else it.format() }
         return next.copy(discount = discount, autoDiscount = discount)
@@ -447,7 +455,7 @@ class InvoiceEditorModel(
                         return
                     }
                     linesNotice = "All items on ${found.number} have been returned, but ${left.formatInr()} is not credited yet. " +
-                        "To credit it (freight or another charge), add a custom line with its amount and GST rate."
+                        "To credit it (freight or another charge), add it under Additional charges with its GST rate."
                     emptyList()
                 }
             }
@@ -607,6 +615,8 @@ class InvoiceEditorModel(
 
     fun removeLine(key: String) = mutate { s -> s.copy(lines = s.lines.filterNot { it.key == key }) }
 
+    fun newCharge(): ChargeForm = returned?.let { (invoice, _) -> ChargeRules.forReturn(invoice, _state.value) } ?: ChargeForm()
+
     fun upsertCharge(charge: DraftCharge) = mutate { s ->
         val idx = s.charges.indexOfFirst { it.key == charge.key }
         s.copy(charges = if (idx >= 0) s.charges.toMutableList().also { it[idx] = charge } else s.charges + charge)
@@ -627,7 +637,8 @@ class InvoiceEditorModel(
             if (date == null) put("date", "Use YYYY-MM-DD, e.g. ${container.today()}")
             else if (session.financialYearFor(date) == null) put("date", "No financial year covers this date")
             if (post && s.party == null) put("party", "Choose a party")
-            if (post && s.lines.isEmpty()) put("lines", "Add at least one item")
+            // After all goods came back, the freight can still be credited alone.
+            if (post && s.lines.isEmpty() && (returned == null || s.charges.isEmpty())) put("lines", "Add at least one item")
             if (s.summary == null) put("lines", s.calcError ?: "Totals could not be computed")
             // A return of free units, or of a few paise, can come to zero.
             else if (post && (s.summary.grandTotal < Money.ZERO || (s.summary.grandTotal == Money.ZERO && returned == null))) put("lines", "Invoice total must be above zero")

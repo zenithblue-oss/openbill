@@ -35,9 +35,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import app.openbill.core.domain.model.Voucher
 import app.openbill.core.model.Money
 import app.openbill.core.model.Rate
 import app.openbill.core.tax.ChargeTaxBasis
+import app.openbill.core.tax.TaxMode
 import app.openbill.ui.components.AnimatedMoney
 import app.openbill.ui.components.FormColumn
 import app.openbill.ui.components.FormField
@@ -92,6 +94,20 @@ object ChargeRules {
     val suggestions = listOf("Freight", "Packing", "Insurance", "Other")
 
     fun fromDraft(c: DraftCharge) = ChargeForm(c.key, c.name, c.amount.format(), c.basis, c.gstRate, c.inclusive)
+
+    /** A new charge on a return starts as the next one of [invoice] that [state] lacks, so that it keeps the GST rate. */
+    fun forReturn(invoice: Voucher, state: InvoiceEditorState): ChargeForm {
+        // Without items there is no GST rate to follow.
+        val alone = state.lines.isEmpty()
+        val own = invoice.charges.sortedBy { it.sortOrder }.firstOrNull { c -> state.charges.none { it.name == c.name } }
+            ?: return ChargeForm(basis = if (alone) ChargeTaxBasis.EXPLICIT_RATE else ChargeTaxBasis.PRINCIPAL_SUPPLY)
+        val basis = when {
+            own.taxBasis == ChargeTaxBasis.NON_TAXABLE -> ChargeTaxBasis.NON_TAXABLE
+            own.portions.isNotEmpty() && !alone -> ChargeTaxBasis.PRINCIPAL_SUPPLY
+            else -> ChargeTaxBasis.EXPLICIT_RATE
+        }
+        return ChargeForm(name = own.name, basis = basis, gstRate = own.taxRate, inclusive = own.taxMode == TaxMode.INCLUSIVE)
+    }
 
     fun basisLabel(b: ChargeTaxBasis): UiText = when (b) {
         ChargeTaxBasis.NON_TAXABLE -> UiText(Res.string.val_charge_basis_non_taxable)

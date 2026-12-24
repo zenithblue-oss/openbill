@@ -242,7 +242,7 @@ class Gstr1(
             valueless.mapTo(skipped) { "${it.number}: credit note without any value (free units only); not reported" }
             for (v in outward) {
                 val rows = v.taxRows(state, data.rounding)
-                val gstRows = rows.filter { it.treatment in GST_TREATMENTS }
+                val gstRows = rows.filter { it.treatment in GST_TREATMENTS && it.amounts != TaxAmounts() }
                 val items = gstRows.groupBy { it.rate }.toList().sortedBy { it.first }.map { (rate, list) -> rate to TaxAmounts.sum(list.map { it.amounts }) }
                 val ctin = registeredGstin(v, data)
                 val intra = v.isIntraState(state)
@@ -250,7 +250,7 @@ class Gstr1(
                 rows.filter { it.treatment !in GST_TREATMENTS && it.amounts.taxable != Money.ZERO }
                     .mapTo(nil) { Nil(ctin != null, intra, it.treatment, it.amounts.negateIf(v.type == VoucherType.CREDIT_NOTE).taxable) }
                 when {
-                    items.isEmpty() -> Unit // only table 8 rows
+                    items.isEmpty() -> Unit // only table 8 rows, or nothing of value
                     v.type == VoucherType.SALE && export != null && !export.sez -> exp += Doc(v, null, items)
                     v.type == VoucherType.SALE && export != null && ctin == null -> skipped += "${v.number}: SEZ supply needs the recipient's GSTIN; not exported"
                     v.type == VoucherType.SALE && ctin != null -> b2b += Doc(v, ctin, items)
@@ -275,11 +275,14 @@ class Gstr1(
             data class Key(val b2b: Boolean, val code: String, val uqc: String, val rate: Rate)
             val acc = LinkedHashMap<Key, Pair<Quantity, TaxAmounts>>()
             val desc = HashMap<Key, String>()
+            fun principalOf(rows: List<TaxRow>) = rows.filter { it.quantity.scaledUnits != 0L && it.treatment != TaxTreatment.NON_GST }.maxByOrNull { it.amounts.taxable }
             for (v in outward) {
                 val b2b = registeredGstin(v, data) != null
                 val sign = v.type == VoucherType.CREDIT_NOTE
                 val rows = v.taxRows(data.firm.stateCode, data.rounding)
-                val principal = rows.filter { it.quantity.scaledUnits != 0L && it.treatment != TaxTreatment.NON_GST }.maxByOrNull { it.amounts.taxable }
+                // Freight returned alone goes under the principal line of its invoice, if that is in the period too.
+                val principal = principalOf(rows)
+                    ?: data.vouchers.firstOrNull { it.id == v.referenceVoucherId }?.let { principalOf(it.taxRows(data.firm.stateCode, data.rounding)) }
                 for (r in rows) {
                     if (r.treatment == TaxTreatment.NON_GST) continue
                     // A charge (quantity 0) without its own code is reported under the principal line's; the portal rejects a blank HSN.
