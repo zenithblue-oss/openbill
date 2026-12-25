@@ -21,6 +21,8 @@ The "Get started" card on the dashboard ticks these off as you go; hide it when 
 - A posted invoice is never edited silently. Cancel it with a reason, or make a sales return
   (credit note) for goods that come back. An invoice with a posted return can only be cancelled
   after that return is cancelled.
+- If you edit a party, invoices you print again show the new name, address, GSTIN and phone. Keep
+  the PDF you sent if you need the old details.
 - A return offers only what is left on the invoice and cannot credit more than the invoice total.
   If all goods are back but freight or another charge is not credited yet, make one more return
   and add a "Custom line" with that amount and its GST rate.

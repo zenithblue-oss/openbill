@@ -245,8 +245,8 @@ under the right heading, and remove a bullet when it is fixed.
 - **Very large amounts in the tax table of a 58 mm receipt** are complete, but the smallest digits are only about 1.1 mm high. They are clear in the PDF; not tried on a real printer.
 - **Foreign prices have two decimals.** 2 x 100.00 at a rate of 85.50 becomes 200.07. For very cheap items (below about ₹1) the value can change clearly, and a price below about half a cent becomes 0.00. When setting, changing or clearing the currency moves a line's rupee value by more than 1%, the app names the line with both values before saving. Still open: a very cheap item added after the currency was set can start at 0.00, and small charges that round to 0 are not named.
 - **Correcting only the exchange rate keeps the foreign prices.** If the first rate was mistyped, the prices converted with it stay wrong and must be corrected in each line.
-
 - **A daily or weekly recurring schedule is named "... monthly invoice"** by default.
+- **Reprints of posted invoices show the party's current details.** A document stores only the party's id, not a copy of the name, address, GSTIN and phone. After a party is edited, a reprint of an earlier invoice shows the new details. Seen on the OnePlus tablet on 2026-12-25; version 1.1.0 does the same.
 
 ### GST reports
 
@@ -259,6 +259,8 @@ under the right heading, and remove a bullet when it is fixed.
 - **Freight returned alone can have no HSN code in GSTR-1 table 12** if its invoice is from an earlier period; the portal rejects a blank code. In the same period it takes the code of the invoice's main item.
 - **The field names of the `nil` section (table 8) come from an unofficial source.** Try a file in the official offline tool before the first upload.
 - **Sales at 0 % through an e-commerce operator are in table 8,** which has no field for the operator. Tables 14 and 15 are still missing.
+- **GSTR-1 uses the party's current GSTIN, also for earlier months.** After a GSTIN is changed, added or removed, a new export of an earlier month shows the new one, and invoices can move between the B2B and B2C tables (`Gstr1.kt`).
+- **Pieces are reported with the unit code NOS** (`Gstr1.uqcOf`). NOS is a valid code. *Not confirmed: the GST unit list may also have its own code PCS.*
 
 ### Payments and balances
 

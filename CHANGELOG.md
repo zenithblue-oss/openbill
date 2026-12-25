@@ -3,66 +3,72 @@
 All notable changes to OpenBill. Versions follow the git tags; release notes live in
 [docs/releases](docs/releases).
 
-## Unreleased
+## 1.1.1 - 2026-12-25
 
-Synced devices: update all of them together, because version 1.1.0 does not know the new sync rules.
+Please check after the update:
 
-Invoices and returns:
+- Foreign-currency invoices made with an earlier version. An item entered before the currency was
+  chosen kept its number, so ₹1,000 became USD 1,000. The update does not change these invoices.
+- GST returns with sales at 0 % made with an earlier version. These sales were counted with the
+  taxable sales. They are now in GSTR-1 table 8 and GSTR-3B 3.1(c).
+- Stock value and profit. They can change, also for past periods, because the average cost is no
+  longer rounded and is right after negative stock. A blank opening cost now means the purchase
+  price, not zero.
+- Synced devices: update all of them together, and the server too. Version 1.1.0 does not know the
+  new sync rules.
 
-- Please check foreign-currency invoices you have already made. An item entered before the currency
-  was chosen kept its number, so ₹1,000 became USD 1,000. Entered lines and charges are now
-  converted at the exchange rate, with a notice when rounding to 0.01 changes a line by more than 1%.
-  Invoices made earlier are not changed.
-- A return takes back no more than is left on the invoice or bill, in quantity and amount, and its
-  discount follows the quantity. Part returns add up to the invoice total, in rare cases to about one
-  rupee less. A custom line credits leftover freight. Returns posted earlier stay as they are.
+Staff users:
+
+- Cashiers can take back only what is on the invoice, at its prices and for the same customer. A
+  custom line, another charge or a return without an invoice needs a manager or the owner.
+- Only the owner and managers can record payments out and expenses. Cashiers still take payments in.
+- Cashiers no longer see purchase documents or cost prices in the app, and cannot change free
+  quantity, GST rate or opening balances. Read-only users cannot add or remove attachments.
+
+Server and sync (optional):
+
+- Only one synced device creates recurring invoices. Choose it in More > Sync server.
+- A large import, a new financial year or the same name on two devices no longer stops sync. The
+  server still refuses a single import over 10 MB by default.
+
+Improvements:
+
+- Returns: no more than what is left on the invoice or bill, in quantity and amount. The discount
+  follows the quantity, and part returns add up to the invoice total, in rare cases to about one
+  rupee less. Freight left after all goods came back can be returned alone.
 - Returns can no longer be duplicated or made for a cancelled invoice. Cancel a posted return before
-  its invoice. A cancellation is booked on the local date, and that day must not be locked.
-- The balance due on an invoice or bill takes off its returns, also in the UPI QR, reminders and the
-  invoices offered for a payment.
-- A payment for an invoice that was cancelled later can be used for another invoice.
-- Billing an order in parts keeps the free units that are still open.
-- A changed invoice prefix applies at once, not from next year; ended years keep theirs.
-- POS bills held on an earlier day get the date of the sale.
-
-Stock and reports:
-
-- Stock value no longer rounds the average cost and is right after negative stock, so stock value and
-  profit can change, also for past periods. A blank opening cost means the purchase price, not zero.
+  its invoice.
+- Foreign currency on export invoices: prices already entered are converted at the exchange rate. A
+  notice appears when rounding changes a line by more than 1%.
+- The balance due takes off returns, also in the UPI QR, reminders and payments. A payment for an
+  invoice that was cancelled later can be used for another invoice.
 - A purchase can correct a batch's expiry date. An item with stock entries keeps its unit, and batch
   or serial tracking cannot be turned on while some of its stock has no batch or serial number.
-- GSTR-1: SEZ codes, one number range per prefix, and an HSN code for charges without one. Removed
-  parties and items stay in reports. Tally: parties with the same name get separate ledgers.
-- GST reports: domestic sales at 0 % are now in GSTR-1 table 8 and GSTR-3B 3.1(c), not with taxable sales.
-  Lines discounted to zero no longer make empty GSTR-1 rows.
+- Parties export to CSV with opening balance and credit days. Importing them again skips saved ones.
+- More forms ask "Discard changes?", and the activity log names each document.
+
+Fixes:
+
+- Amounts in PDF tables are no longer cut off. Sharing as an image includes every page. Credit and
+  debit notes print the original invoice number.
+- GSTR-1: correct SEZ codes, one number range per prefix, an HSN code for charges without one, and
+  no empty rows for lines discounted to zero. Removed parties and items stay in reports.
+- Tally: parties with the same name get separate ledgers.
+- A cancellation is booked on the local date, and that day must not be locked.
+- Billing an order in parts keeps the free units that are still open.
+- A changed invoice prefix applies at once, not from next year. Ended years keep theirs.
+- POS bills held on an earlier day get the date of the sale.
 - The alternate unit button on an invoice line converts the quantity only once.
-- CSV: parties export opening balance and credit days, and importing them again skips saved ones.
-  GSTINs are checked fully, inch marks (") no longer join rows, and opening stock 0 is accepted.
-
-Sync and backup:
-
-- Only one synced device creates recurring invoices; choose it in More > Sync server.
-- Large imports, a new financial year or the same name on two devices no longer stop sync.
-- A restore that was cut short is repaired at the next start. A failed restore is reported on Android,
-  and a damaged backup file is refused with a plain message.
-
-Roles and lock:
-
-- Cashiers no longer see purchase documents or cost prices, and cannot change free quantity, GST rate
-  or opening balances. Read-only users cannot add or remove attachments.
-- On a sales return a cashier can only take back lines and charges of the invoice, at its prices and
-  for the same customer. A custom line, another charge or a return without an invoice needs a manager
-  or the owner. Freight left after all goods came back can be returned alone, for sales and purchases.
-- Only the owner and managers can record payments out and expenses. Cashiers still take payments in.
-- The app lock keeps open forms, blocks or allows screenshots as soon as you switch it, and stops the
-  scanner's camera. More forms ask "Discard changes?". The activity log names each document.
-
-Printing, export and other:
-
-- Amounts in PDF tables are no longer cut off. The UPI QR asks only for what is due. Sharing as an
-  image includes every page. Notes print the original invoice number.
+- CSV import: GSTINs are checked fully, inch marks (") no longer join rows, and opening stock 0 is
+  accepted.
+- A restore that was cut short is repaired at the next start. A failed restore is reported on
+  Android, and a damaged backup file is refused with a plain message.
+- The app lock keeps open forms, stops the scanner's camera, and blocks or allows screenshots as
+  soon as you switch it.
 - Saving while another save runs no longer hangs, and zooming a long receipt no longer crashes.
-- More screens take their texts from translation files; the app itself is still in English.
+
+Docs:
+
 - Privacy policy updated (effective 2026-12-23): it now names the unencrypted daily backups in the
   app's own storage, item photos and the desktop update check. Only its text changed.
 

@@ -13,7 +13,7 @@ and Linux from one Kotlin codebase.
 
 ## Download
 
-Latest: [v1.1.0](https://github.com/zenithblue-oss/openbill/releases/latest) (all
+Latest: [v1.1.1](https://github.com/zenithblue-oss/openbill/releases/latest) (all
 files are listed with `SHA256SUMS`).
 
 | Platform | File | Notes |
@@ -33,30 +33,33 @@ Once accepted, a badge will appear here: `https://f-droid.org/packages/com.zenit
 
 ## Screenshots
 
+Version 1.1.1 with sample data. Android on a tablet:
+
 <table>
   <tr>
-    <td><img src="docs/screenshots/android/invoice-list-light.webp" width="190" alt="Invoice list (light)"></td>
-    <td><img src="docs/screenshots/android/invoice-editor-dark.webp" width="190" alt="Invoice editor with totals (dark)"></td>
-    <td><img src="docs/screenshots/android/invoice-detail-dark.webp" width="190" alt="Invoice detail with IGST (dark)"></td>
-    <td><img src="docs/screenshots/android/pdf-viewer-modern-dark.webp" width="190" alt="PDF viewer, Modern template"></td>
+    <td><img src="docs/screenshots/v1.1.1-android-invoices.webp" width="250" alt="Android tablet: home screen with sales, dues, stock and invoice list"></td>
+    <td><img src="docs/screenshots/v1.1.1-android-pos.webp" width="250" alt="Android tablet: point of sale cart with five items"></td>
+    <td><img src="docs/screenshots/v1.1.1-android-invoice.webp" width="250" alt="Android tablet: PDF preview of a tax invoice"></td>
   </tr>
   <tr>
-    <td align="center">Invoice list</td><td align="center">Editor and totals</td><td align="center">Invoice detail</td><td align="center">PDF viewer</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/android/template-gallery-dark.webp" width="190" alt="Template gallery"></td>
-    <td><img src="docs/screenshots/android/more-appearance-dark.webp" width="190" alt="Appearance settings (dark)"></td>
-    <td><img src="docs/screenshots/android/more-appearance-light.webp" width="190" alt="Appearance settings (light)"></td>
-    <td><img src="docs/screenshots/pdf/gst-detailed.png" width="190" alt="GST Detailed invoice PDF"></td>
-  </tr>
-  <tr>
-    <td align="center">Template gallery</td><td align="center">Appearance (dark)</td><td align="center">Appearance (light)</td><td align="center">GST Detailed PDF</td>
+    <td align="center">Home</td><td align="center">Point of sale</td><td align="center">Invoice PDF preview</td>
   </tr>
 </table>
 
-More rendered PDFs: [Simple](docs/screenshots/pdf/simple.png), [Modern](docs/screenshots/pdf/modern.png).
+Desktop:
 
-<!-- TODO: desktop screenshots (Windows/Linux) pending; add to docs/screenshots/desktop/ and a table row here. -->
+<table>
+  <tr>
+    <td><img src="docs/screenshots/v1.1.1-desktop-invoices.webp" width="250" alt="Desktop: invoice list"></td>
+    <td><img src="docs/screenshots/v1.1.1-desktop-return.webp" width="250" alt="Desktop: sales return linked to an invoice"></td>
+    <td><img src="docs/screenshots/v1.1.1-desktop-gstr3b.webp" width="250" alt="Desktop: GSTR-3B summary"></td>
+  </tr>
+  <tr>
+    <td align="center">Invoice list</td><td align="center">Sales return</td><td align="center">GSTR-3B summary</td>
+  </tr>
+</table>
+
+Rendered PDFs: [GST Detailed](docs/screenshots/pdf/gst-detailed.png), [Simple](docs/screenshots/pdf/simple.png), [Modern](docs/screenshots/pdf/modern.png).
 
 ## Features available now
 

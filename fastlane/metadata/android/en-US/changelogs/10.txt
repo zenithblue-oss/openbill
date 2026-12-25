@@ -1,0 +1,4 @@
+Fixed: returns, balances due, stock value, GST reports with 0% sales, foreign prices, cut-off PDF amounts.
+Cashiers: returns only of what is on the invoice; no payments out or expenses.
+Check older foreign-currency invoices and GST returns with 0% sales. Update synced devices together.
+Privacy policy updated (effective 2026-12-23): it names the unencrypted daily backups in the app's storage, item photos and the desktop update check. Only its text changed.
