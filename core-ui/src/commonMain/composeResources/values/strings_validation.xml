@@ -30,6 +30,8 @@
     <string name="val_item_quantity_positive">Enter a quantity above zero</string>
     <string name="val_item_opening_batch_serial">Batch and serial items get stock from a purchase, not an opening quantity</string>
     <string name="val_item_barcode_chars">Use letters, digits and symbols only</string>
+    <string name="val_item_sku_used">Already used by %1$s</string>
+    <string name="val_unit_exists">This unit exists</string>
     <string name="val_item_batch_and_serial">Use batches or serial numbers, not both</string>
     <string name="val_item_alt_unit_diff">Choose a different unit</string>
     <string name="val_item_alt_factor">Enter how many units it holds</string>

@@ -1,9 +1,11 @@
 package app.openbill.ui
 
 import app.openbill.ui.nav.Route
+import app.openbill.ui.notify.ErrorCode
 import app.openbill.ui.notify.InboxCategory
 import app.openbill.ui.notify.InboxController
 import app.openbill.ui.settings.InMemorySettingsStore
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -98,8 +100,33 @@ class InboxTest {
         assertNull(inbox.lastBackup)
         inbox.lastBackup = at
         assertEquals(at, inbox.lastBackup)
-        repeat(40) { inbox.recordError(at, "e$it") }
-        assertEquals(30, inbox.errors().size)
-        assertEquals("e39", inbox.errors().first().second)
+    }
+
+    @Test
+    fun diagnosticsKeepTimePlaceCodeAndClassButNoMessagePathOrName() {
+        val at = Instant.parse("2026-12-25T17:00:00Z")
+        val store = InMemorySettingsStore()
+        // As versions up to 1.1.1 wrote it.
+        store.putString("diag.errors", "1\u001FRestore failed: /home/ravi/openbill.db")
+        val inbox = InboxController(store)
+        assertTrue(inbox.errors().isEmpty())
+
+        val e = IllegalStateException("INV-7 of Ravi Traders, 1,180.00: /home/ravi/INV-7.pdf", IllegalArgumentException("C:\\Users\\ravi\\INV-7.pdf"))
+        inbox.recordError(at, ErrorCode.PRINT_PDF, e)
+        inbox.recordError(at, ErrorCode.RESTORE, e, InboxCategory.BACKUP)
+        inbox.recordError(at, ErrorCode.EXPORT_PDF, CancellationException("stopped"))
+        assertEquals(
+            listOf(
+                "2026-12-25T17:00:00Z  Restore  RESTORE/BACKUP  IllegalStateException < IllegalArgumentException",
+                "2026-12-25T17:00:00Z  Printing  PRINT_PDF  IllegalStateException < IllegalArgumentException",
+            ),
+            inbox.errors().map { it.text },
+        )
+        val stored = store.getString("diag.errors").orEmpty()
+        assertTrue(listOf("ravi", "INV-7", "1,180", ".pdf", ".db").none { stored.contains(it, ignoreCase = true) }, stored)
+
+        repeat(60) { inbox.recordError(at, if (it == 59) ErrorCode.SYNC_RUN else ErrorCode.IMPORT_CSV, e) }
+        assertEquals(50, inbox.errors().size)
+        assertEquals(ErrorCode.SYNC_RUN, inbox.errors().first().code)
     }
 }

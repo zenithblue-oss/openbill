@@ -41,6 +41,8 @@
     <string name="lbl_payment_cheque">Cheque</string>
 
     <!-- PeriodPreset -->
+    <string name="lbl_period_today">Today</string>
+    <string name="lbl_period_this_week">This week</string>
     <string name="lbl_period_this_month">This month</string>
     <string name="lbl_period_last_month">Last month</string>
     <string name="lbl_period_this_quarter">This quarter</string>

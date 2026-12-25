@@ -4,10 +4,12 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.openbill.core.database.DatabaseTransactionRunner
 import app.openbill.core.database.OpenBillDatabase
+import app.openbill.core.model.Money
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
@@ -83,6 +85,62 @@ class RoomCatalogRepositoryTest {
         assertTrue(repository.observeCategories("firm-1").first().isEmpty())
         val category = assertNotNull(repository.findCategory("category-1"))
         assertEquals(ARCHIVED_AT, category.deletedAt)
+    }
+
+    @Test
+    fun categoryUnitAndGodownChangesAreLoggedOnce(): Unit = runBlocking {
+        db.firmDao().insert(testFirm().toEntity(null))
+        suspend fun log(type: String, id: String) = db.auditDao().observeForEntity("firm-1", type, id).first().map { it.action }.sorted()
+        val category = testCategory()
+        val unit = testUnit()
+        val godown = testGodown()
+        repository.saveCategory(category)
+        repository.saveCategory(category.copy(updatedAt = POSTED_AT)) // nothing changed
+        repository.saveCategory(category.copy(name = "Renamed"))
+        repository.archiveCategory(category.id, ARCHIVED_AT)
+        repository.archiveCategory(category.id, ARCHIVED_AT)
+        assertEquals(listOf("category.created", "category.deleted", "category.updated"), log("category", category.id))
+
+        repository.saveUnit(unit)
+        repository.saveUnit(unit.copy(updatedAt = POSTED_AT))
+        repository.saveUnit(unit.copy(name = "Renamed"))
+        assertEquals(listOf("unit.created", "unit.updated"), log("unit", unit.id))
+        repository.createSystemUnit(unit.copy(id = "unit-system", name = "Built in"))
+        assertEquals("Built in", repository.findUnit("unit-system")?.name)
+        assertTrue(log("unit", "unit-system").isEmpty(), "built-in units are not a user's change")
+
+        repository.saveGodown(godown)
+        repository.saveGodown(godown.copy(updatedAt = POSTED_AT))
+        repository.saveGodown(godown.copy(name = "Renamed"))
+        assertEquals(listOf("godown.created", "godown.updated"), log("godown", godown.id))
+    }
+
+    @Test
+    fun removedItemsComeBackUnlessTheirCodesAreTaken(): Unit = runBlocking {
+        db.firmDao().insert(testFirm().toEntity(null))
+        repository.saveUnit(testUnit())
+        repository.saveCategory(testCategory())
+        val item = testItem().copy(sku = "WID-001", barcode = "890100", mrp = Money.parse("120"), wholesalePrice = Money.parse("90"))
+        repository.saveItem(item)
+        repository.archiveItem(item.id, ARCHIVED_AT)
+        assertEquals(listOf(item.id), repository.observeDeletedItems("firm-1").first().map { it.id })
+
+        // Another item got the SKU, then the barcode, in the meantime.
+        val other = item.copy(id = "item-2", name = "Other", sku = "wid-001", barcode = null)
+        repository.saveItem(other)
+        assertEquals("item-2", repository.findSkuOwner("firm-1", "WID-001", item.id)?.id)
+        assertEquals(null, repository.findSkuOwner("firm-1", "WID-001", "item-2"))
+        assertTrue(assertFailsWith<IllegalArgumentException> { repository.restoreItem(item.id, POSTED_AT) }.message!!.contains("Other"))
+        repository.saveItem(other.copy(sku = null, barcode = "890100"))
+        assertFailsWith<IllegalArgumentException> { repository.restoreItem(item.id, POSTED_AT) }
+        assertEquals(ARCHIVED_AT, repository.findItem(item.id)?.deletedAt)
+
+        // The same name alone is no obstacle.
+        repository.saveItem(other.copy(name = item.name, sku = null, barcode = null))
+        repository.restoreItem(item.id, POSTED_AT)
+        assertEquals(item.copy(updatedAt = POSTED_AT), repository.findItem(item.id))
+        assertTrue(repository.observeDeletedItems("firm-1").first().isEmpty())
+        assertFailsWith<IllegalArgumentException>("not in the bin any more") { repository.restoreItem(item.id, POSTED_AT) }
     }
 
     @Test

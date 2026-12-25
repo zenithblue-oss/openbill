@@ -14,6 +14,7 @@ import app.openbill.core.domain.report.Reports
 import app.openbill.core.domain.report.TallyXml
 import app.openbill.core.model.Progress
 import app.openbill.core.domain.report.loadReportData
+import app.openbill.core.domain.report.RegisterFilter
 import app.openbill.core.domain.report.registerPager
 import app.openbill.core.domain.report.registerTotals
 import app.openbill.core.domain.report.writeRegisterCsv
@@ -84,6 +85,23 @@ class RoomPagingTest {
         assertEquals(VoucherTally(2, Money.of(47_600L)), stats[VoucherStatus.POSTED])
         assertEquals(1, stats[VoucherStatus.DRAFT]?.count)
         assertEquals(1, v.observeVoucherStats("firm-1", sale, LocalDate(2026, 5, 13), LocalDate(2026, 5, 31)).first()[VoucherStatus.POSTED]?.count)
+
+        // The list's type chips: invoices only or credit notes only.
+        repos.vouchers.saveDraft(testVoucher(id = "c1", type = VoucherType.CREDIT_NOTE, date = LocalDate(2026, 5, 15), lines = listOf(testLine(id = "c1-l", itemId = "item-1")), charges = emptyList()))
+        assertEquals(listOf("c1"), v.observeVoucherPage("firm-1", setOf(VoucherType.CREDIT_NOTE), null, "", 10).first().map { it.id })
+        assertEquals(4, v.observeVoucherPage("firm-1", sale + VoucherType.CREDIT_NOTE, null, "", 10).first().size)
+    }
+
+    @Test
+    fun previewedInvoiceNumberIsTheOneTheNextInvoiceGets(): Unit = runBlocking {
+        val date = LocalDate(2026, 5, 20)
+        val settings = repos.firms.findSettings("firm-1")!!
+        val same = repos.firms.nextInvoiceNumber("firm-1", settings.invoicePrefix, date)!!
+        assertTrue(same.endsWith("0003"), same) // s1 and s3 are posted
+        assertEquals("BILL-0003", repos.firms.nextInvoiceNumber("firm-1", "BILL", date), "a new prefix goes on from the last number")
+        assertEquals("BILL-0001", repos.firms.nextInvoiceNumber("firm-1", "BILL", LocalDate(2030, 5, 20)), "a year without invoices starts again")
+        assertEquals(same, repos.firms.nextInvoiceNumber("firm-1", settings.invoicePrefix, date), "looking takes no number")
+        assertEquals(same, repos.vouchers.post("s2", POSTED_AT).number)
     }
 
     @Test
@@ -170,6 +188,24 @@ class RoomPagingTest {
     }
 
     @Test
+    fun filteredRegisterMatchesInEveryPath(): Unit = runBlocking {
+        val period = ReportPeriod.month("2026-05")
+        val data = repos.loadReportData("firm-1", period)
+        listOf(
+            RegisterFilter(partyId = "party-1") to 2, RegisterFilter(partyId = "party-2") to 0,
+            RegisterFilter(status = VoucherStatus.DRAFT) to 1, RegisterFilter(type = VoucherType.CREDIT_NOTE) to 0,
+        ).forEach { (filter, count) ->
+            val full = Reports.register(data, sales = true, filter)
+            assertEquals(count, full.rows.size, "$filter")
+            val pager = repos.registerPager("firm-1", period, sales = true, filter)
+            assertEquals(full.rows, pager.next(), "$filter")
+            assertTrue(pager.exhausted)
+            assertEquals(full.totals, repos.registerTotals("firm-1", period, sales = true, filter), "$filter")
+            assertEquals(full.toCsv(), buildString { repos.writeRegisterCsv("firm-1", period, true, this, filter = filter) }, "$filter")
+        }
+    }
+
+    @Test
     fun progressIsMonotonicAndReachesTheTotal(): Unit = runBlocking {
         val period = ReportPeriod.month("2026-05")
         fun check(events: List<Progress>) {
@@ -181,7 +217,7 @@ class RoomPagingTest {
             }
         }
         check(buildList { buildString { repos.writeTallyXml("firm-1", period, this) { add(it) } } })
-        check(buildList { buildString { repos.writeRegisterCsv("firm-1", period, true, this) { add(it) } } })
+        check(buildList { buildString { repos.writeRegisterCsv("firm-1", period, true, this, onProgress = { add(it) }) } })
         check(buildList { repos.loadReportData("firm-1", period, ReportKind.STOCK_SUMMARY) { add(it) } })
         check(buildList { repos.loadReportData("firm-1", period, ReportKind.DAY_BOOK) { add(it) } })
     }

@@ -105,6 +105,7 @@ class RoomLedgerRepository(
             } else {
                 accounts.updateAccount(entity)
             }
+            database.auditSave(account.firmId, "account", account.id, existing == null, existing?.toDomain()?.copy(updatedAt = account.updatedAt) == account)
         }
     }
 
@@ -237,8 +238,10 @@ class RoomLedgerRepository(
     override suspend fun setCleared(entryId: String, clearedOn: LocalDate?) {
         app.openbill.core.domain.model.Access.require(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
         transactions.write("journal.setCleared") {
-            val changed = accounts.setCleared(entryId, clearedOn?.toString())
-            require(changed == 1) { "Unknown journal entry: $entryId" }
+            val entry = requireNotNull(accounts.findEntry(entryId)) { "Unknown journal entry: $entryId" }
+            if (entry.clearedOn == clearedOn?.toString()) return@write
+            accounts.setCleared(entryId, clearedOn?.toString())
+            database.audit(entry.firmId, "bank_entry", entryId, if (clearedOn == null) "bank_entry.uncleared" else "bank_entry.cleared", voucherId = entry.voucherId)
         }
     }
 

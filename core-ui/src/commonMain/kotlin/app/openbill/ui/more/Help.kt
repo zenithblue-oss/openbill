@@ -66,8 +66,8 @@ private fun reflow(body: String): String = buildString {
 }.replace(Regex("\n{3,}"), "\n\n").trim()
 
 /**
- * Plain-text diagnostics: app and device versions, device-local switches and recent error
- * messages. No business data (names, amounts, parties, items) is read; the user sees it all first.
+ * Plain-text diagnostics: app and device versions, device-local switches and recent errors
+ * (time, place, code and exception class, no messages). No business data (names, amounts, parties, items) is read; the user sees it all first.
  */
 internal fun diagnosticsText(container: AppContainer): String {
     val p = container.platform
@@ -91,7 +91,7 @@ internal fun diagnosticsText(container: AppContainer): String {
         val errors = inbox.errors()
         appendLine("Recent errors (${errors.size})")
         if (errors.isEmpty()) appendLine("none")
-        errors.forEach { (at, message) -> appendLine("$at  $message") }
+        errors.forEach { appendLine(it.text) }
     }.trimEnd()
 }
 

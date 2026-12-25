@@ -114,6 +114,20 @@ class RoomCatalogRepository(
         }
     }
 
+    override fun observeDeletedItems(firmId: String): Flow<List<Item>> =
+        items.observeDeleted(firmId).map { values -> values.map { it.toDomain() } }
+
+    override suspend fun restoreItem(id: String, at: Instant) {
+        Access.require(Permission.CANCEL_DELETE)
+        transactions.write("item.restore") {
+            val item = items.findById(id)?.toDomain()
+            require(item?.deletedAt != null) { "Item is not in the recycle bin" }
+            requireCodesFree(item)
+            items.restore(id, at.toEpochMillis())
+            database.audit(item.firmId, "item", id, "item.restored", at = at)
+        }
+    }
+
     override suspend fun searchItems(firmId: String, query: String): List<Item> {
         val needle = query.trim()
         if (needle.isEmpty()) return emptyList()
@@ -139,17 +153,20 @@ class RoomCatalogRepository(
             } else {
                 catalog.updateCategory(entity)
             }
+            database.auditSave(category.firmId, "category", category.id, existing == null, existing?.toDomain()?.copy(updatedAt = category.updatedAt) == category)
         }
     }
 
     override suspend fun archiveCategory(id: String, at: Instant) {
         Access.require(Permission.CANCEL_DELETE)
         transactions.write("category.archive") {
-            catalog.softDeleteCategory(
+            val firmId = catalog.findCategoryById(id)?.firmId
+            val removed = catalog.softDeleteCategory(
                 id = id,
                 deletedAt = at.toEpochMillis(),
                 updatedAt = at.toEpochMillis(),
             )
+            if (firmId != null && removed > 0) database.audit(firmId, "category", id, "category.deleted", at = at)
         }
     }
 
@@ -159,7 +176,12 @@ class RoomCatalogRepository(
     override suspend fun findUnit(id: String): UnitOfMeasure? =
         catalog.findUnitById(id)?.toDomain()
 
+    override suspend fun createSystemUnit(unit: UnitOfMeasure) {
+        transactions.write("unit.createSystem") { catalog.insertUnit(unit.toEntity(null)) }
+    }
+
     override suspend fun saveUnit(unit: UnitOfMeasure) {
+        Access.require(Permission.MANAGE_MASTERS)
         transactions.write("unit.save") {
             val existing = catalog.findUnitById(unit.id)
             val entity = unit.toEntity(existing)
@@ -168,6 +190,7 @@ class RoomCatalogRepository(
             } else {
                 catalog.updateUnit(entity)
             }
+            database.auditSave(unit.firmId, "unit", unit.id, existing == null, existing?.toDomain()?.copy(updatedAt = unit.updatedAt) == unit)
         }
     }
 
@@ -187,6 +210,7 @@ class RoomCatalogRepository(
             } else {
                 catalog.updateGodown(entity)
             }
+            database.auditSave(godown.firmId, "godown", godown.id, existing == null, existing?.toDomain()?.copy(updatedAt = godown.updatedAt) == godown)
         }
     }
 }

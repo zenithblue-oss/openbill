@@ -7,6 +7,7 @@
     <string name="ied_doc_issued">%1$s issued</string>
     <string name="ied_doc_posted">%1$s posted</string>
     <string name="ied_draft_saved">Draft saved</string>
+    <string name="ied_bill_restored">Your unsaved bill was restored</string>
     <string name="ied_new_doc">New %1$s</string>
     <string name="ied_edit_draft">Edit draft</string>
     <string name="ied_added_party">Added %1$s</string>

@@ -48,6 +48,8 @@ import app.openbill.core.domain.usecase.MoneyVoucherInput
 import app.openbill.core.domain.usecase.MoneyVouchers
 import app.openbill.core.model.Money
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
 import app.openbill.ui.components.AlertDialog
@@ -332,7 +334,7 @@ fun MoneyEditorScreen(
                     ),
                     container.now(),
                 )
-            } } }.onSuccess {
+            } } }.recorded(container, ErrorCode.POST_DOCUMENT).onSuccess {
                 messages?.show(getString(Res.string.med_recorded, getString(moneyTitle(type))))
                 onDone(id)
             }.onFailure { e ->

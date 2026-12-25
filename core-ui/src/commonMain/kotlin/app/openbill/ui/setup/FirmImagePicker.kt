@@ -62,7 +62,11 @@ fun PendingFirmImagePicker(
     maxEdgePx: Int = 600,
     /** Offers "Take photo" where the platform has a camera (item photos). */
     camera: Boolean = false,
+    /** Asks for a crop after choosing (logo and signature). */
+    crop: Boolean = false,
 ) {
+    val cropper = remember { ImageCropper() }
+    ImageCropDialog(cropper, title)
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
     var busy by remember { mutableStateOf(false) }
@@ -92,7 +96,7 @@ fun PendingFirmImagePicker(
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedButton(onClick = { use { container.platform.pickImage(maxEdgePx) } }, enabled = !busy) { Text(stringResource(if (image == null) Res.string.img_choose_image else Res.string.img_replace)) }
+                OutlinedButton(onClick = { use { if (crop) cropper.pick(container) else container.platform.pickImage(maxEdgePx) } }, enabled = !busy) { Text(stringResource(if (image == null) Res.string.img_choose_image else Res.string.img_replace)) }
                 if (camera && container.platform.supportsCamera) {
                     OutlinedButton(onClick = { use { container.platform.captureImage(maxEdgePx) } }, enabled = !busy) { Text(stringResource(Res.string.img_take_photo)) }
                 }
@@ -103,11 +107,13 @@ fun PendingFirmImagePicker(
 }
 
 /**
- * Business logo or signature: preview with choose/replace and remove. The image is stored
+ * Business logo or signature: preview with choose/replace (with a crop step) and remove. The image is stored
  * right away in app-private storage (not the database) and used by every invoice template.
  */
 @Composable
 fun FirmImagePicker(container: AppContainer, firmId: String, kind: ImageKind, title: String, hint: String) {
+    val cropper = remember { ImageCropper() }
+    ImageCropDialog(cropper, title)
     val scope = rememberCoroutineScope()
     val messages = LocalAppMessages.current
     val version by container.invoiceStyles.imageVersion.collectAsState()
@@ -124,7 +130,7 @@ fun FirmImagePicker(container: AppContainer, firmId: String, kind: ImageKind, ti
                     container.platform.saveFirmImage(firmId, kind, null)
                     true
                 } else {
-                    val picked = container.platform.pickImage(600)
+                    val picked = cropper.pick(container)
                     if (picked != null) container.platform.saveFirmImage(firmId, kind, picked)
                     picked != null
                 }

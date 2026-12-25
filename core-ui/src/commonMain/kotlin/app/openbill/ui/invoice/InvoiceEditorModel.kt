@@ -17,6 +17,8 @@ import app.openbill.core.model.Quantity
 import app.openbill.core.model.Rate
 import app.openbill.core.tax.TaxMode
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.Session
 import app.openbill.ui.UiText
 import app.openbill.ui.format.Fmt
@@ -35,6 +37,7 @@ import app.openbill.ui.res.val_line_serials_count
 import app.openbill.ui.res.val_line_serial_repeated
 import app.openbill.ui.res.val_line_discount_format
 import app.openbill.ui.res.val_line_discount_max
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -399,6 +402,7 @@ class InvoiceEditorModel(
     private val newType: VoucherType = VoucherType.SALE,
     /** A posted purchase bill or sale to prefill a return (debit/credit note) from, or a document to convert. */
     private val returnOf: String? = null,
+    private val pos: Boolean = false,
 ) {
     private val firm = session.firm
     private val labels get() = CustomFieldLabels.load(container.platform.settingsStore, firm.id)
@@ -419,9 +423,44 @@ class InvoiceEditorModel(
     /** Returns only: the invoice or bill, and the returns already made from it. */
     private var returned: Pair<Voucher, List<Voucher>>? = null
 
+    /** Read once: the bill stays with the user who opened it, also after the app lock signs them out. */
+    private val snapshotKey = BillSnapshot.key(pos, firm.id, Access.actorId, voucherId, newType, returnOf)
+    /** Done once the document is loaded; true if the bill of an ended process was laid over it. */
+    internal val restored = CompletableDeferred<Boolean>()
+
     init {
-        if (voucherId != null) scope.launch { load(voucherId) }
-        else if (returnOf != null) scope.launch { load(returnOf, asReturn = true) }
+        val snapshot = UnsavedBill.take(snapshotKey)
+        val source = voucherId ?: returnOf
+        if (source == null && snapshot == null) {
+            restored.complete(false)
+        } else {
+            _state.update { it.copy(loaded = false) }
+            scope.launch {
+                if (source != null) load(source, asReturn = voucherId == null)
+                val done = snapshot != null && runCatching { restore(snapshot) }.getOrDefault(false)
+                _state.update { it.copy(loaded = true) }
+                restored.complete(done)
+            }
+        }
+    }
+
+    /** The unsaved bill as text for [UnsavedBill], or null when there is nothing to lose. */
+    internal fun snapshot(): String? = _state.value
+        // A bill being saved is left out: the save may still finish, and restoring it would make it twice.
+        .takeIf { it.loaded && it.dirty && !it.saving && (!pos || it.lines.isNotEmpty()) }
+        ?.let { BillSnapshot(existing?.id, it.party?.id, zeroRatedCustom, it).encode(snapshotKey) }
+
+    private suspend fun restore(snapshot: BillSnapshot): Boolean {
+        // The document cannot be edited any more (posted meanwhile, nothing left to return): the reason stays on screen.
+        if (_state.value.failure != null) return false
+        val repos = container.repositories
+        val saved = if (voucherId != null || snapshot.savedId == null) existing
+        else repos.vouchers.findVoucher(snapshot.savedId)?.takeIf { it.status == VoucherStatus.DRAFT && it.deletedAt == null } ?: return false
+        val party = snapshot.partyId?.let { repos.parties.findParty(it) }
+        existing = saved
+        zeroRatedCustom = snapshot.zeroRatedCustom
+        _state.update { snapshot.state.copy(voucherId = saved?.id, party = party, errors = it.errors, dirty = true).recalculated() }
+        return true
     }
 
     private suspend fun load(id: String, asReturn: Boolean = false) {
@@ -735,7 +774,7 @@ class InvoiceEditorModel(
                 onDone(id, false)
                 return@launch
             }
-            runCatching { poster(id) }
+            runCatching { poster(id) }.recorded(container, ErrorCode.POST_DOCUMENT)
                 .onSuccess { onDone(id, true) }
                 .onFailure { e ->
                     // Another return may have been posted since this one was opened.

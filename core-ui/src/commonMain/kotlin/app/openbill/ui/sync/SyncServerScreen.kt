@@ -60,6 +60,8 @@ import app.openbill.core.sync.ServerDevice
 import app.openbill.core.sync.SyncManager
 import app.openbill.core.sync.SyncStatus
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.barcode.BarcodeScanButton
 import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
@@ -283,6 +285,7 @@ fun ConnectForm(container: AppContainer, sync: SyncManager, onJoined: (String) -
                 // A used-up code cannot be confirmed: say so; the next Connect asks the same question with a new code.
                 if (e.codeSpent) error = e.message else confirmReplace = true
             } catch (e: Exception) {
+                container.inbox.recordError(container.now(), ErrorCode.SYNC_CONNECT, e)
                 error = e.message ?: errCouldNotConnect
             } finally {
                 busy = false
@@ -464,7 +467,7 @@ private fun ConnectedSection(container: AppContainer, sync: SyncManager, status:
                     onClick = {
                         downloading = true
                         scope.launch {
-                            runCatching { sync.downloadServerBackup().let { backupService.saveFile(it.fileName, it.bytes) } }
+                            runCatching { sync.downloadServerBackup().let { backupService.saveFile(it.fileName, it.bytes) } }.recorded(container, ErrorCode.SYNC_BACKUP)
                                 .onSuccess { saved -> saved?.let { messages?.show(it) } }
                                 .onFailure { messages?.show(it.message ?: errCouldNotDownloadBackup) }
                             downloading = false

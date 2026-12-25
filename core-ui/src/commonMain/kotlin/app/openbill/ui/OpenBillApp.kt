@@ -285,6 +285,8 @@ private fun FirmShell(container: AppContainer, firm: Firm, backHandler: BackHand
     // The active business's switch decides whether a manager holds SETTINGS (never owner controls).
     Access.loadManagersChangeSettings(p.first.managersChangeSettings)
     val nav = rememberSaveable(saver = Navigator.Saver) { Navigator() }
+    // A bill left by an ended process belongs to the editor it was open in; without that screen it is dropped.
+    LaunchedEffect(nav) { if (nav.current !is Route.InvoiceEditor && nav.current !is Route.Pos) app.openbill.ui.invoice.UnsavedBill.drop() }
     val stateHolder = rememberSaveableStateHolder()
     nav.onRemoved = { removed -> if (removed != nav.current) stateHolder.removeState(removed.key) }
     val scope = rememberCoroutineScope()

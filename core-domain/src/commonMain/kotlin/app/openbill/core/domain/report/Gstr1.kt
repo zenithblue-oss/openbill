@@ -310,6 +310,12 @@ class Gstr1(
                 }
         }
 
+        /** GSTN's own unit quantity codes, for custom units whose symbol is one of them. */
+        private val GSTN_UNITS = setOf(
+            "BAG", "BAL", "BDL", "BKL", "BOU", "BOX", "BTL", "BUN", "CAN", "CBM", "CCM", "CMS", "CTN", "DOZ", "DRM", "GMS", "GRS", "GYD", "KGS", "KLR",
+            "KME", "MLT", "MTR", "MTS", "NOS", "PAC", "PCS", "PRS", "QTL", "ROL", "SET", "SQF", "SQM", "SQY", "TBS", "TGM", "THD", "TON", "TUB", "UGS", "UNT", "YDS",
+        )
+
         /** GSTN unit quantity code for a unit symbol; OTH when unknown. */
         fun uqcOf(symbol: String?): String = when (symbol?.trim()?.lowercase()?.trimEnd('.')) {
             "pcs", "pc", "nos", "no", "piece", "pieces", "unit", "units" -> "NOS"
@@ -329,7 +335,7 @@ class Gstr1(
             "sqm", "sq m" -> "SQM"
             "sqft", "sq ft" -> "SQF"
             null, "" -> "OTH"
-            else -> "OTH"
+            else -> symbol.orEmpty().trim().uppercase().trimEnd('.').takeIf { it in GSTN_UNITS } ?: "OTH"
         }
 
         /** HSN-wise outward summary (Table 12) as a report. */

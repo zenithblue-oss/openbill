@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import app.openbill.ui.PlatformServices
 import app.openbill.ui.invoice.InvoiceDocument
+import app.openbill.ui.notify.ExportNotice
 import app.openbill.ui.pdf.FontMetrics
 import app.openbill.ui.pdf.ImageKind
 import app.openbill.ui.pdf.InvoiceLayout
@@ -12,11 +13,13 @@ import app.openbill.ui.pdf.PdfAction
 import app.openbill.ui.pdf.PdfBoxPainter
 import app.openbill.ui.pdf.PdfFonts
 import app.openbill.ui.settings.KEY_SILENT_PRINT
+import app.openbill.ui.settings.KEY_SILENT_PRINTER
 import java.awt.Desktop
 import java.awt.EventQueue
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.RenderingHints
+import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
 import java.awt.print.PrinterJob
 import java.io.ByteArrayOutputStream
@@ -30,6 +33,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.apache.pdfbox.printing.PDFPageable
+import org.jetbrains.skia.Codec
+import org.jetbrains.skia.Data
 
 internal class DesktopPlatformServices(private val dataDir: File) : PlatformServices {
     /**
@@ -95,7 +100,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
                     )
                     revealInFolder(target)
                 }
-                "Saved ${target.name}"
+                "Saved ${target.name}".also { notifyOs(it, target) }
             }
         }
         PdfAction.IMAGE -> {
@@ -109,7 +114,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
                     files.forEachIndexed { i, file -> ImageIO.write(PdfBoxPainter.preview(layout, i, 1240), "png", file) }
                     revealInFolder(target)
                 }
-                "Saved ${files.joinToString { it.name }}"
+                "Saved ${files.joinToString { it.name }}".also { notifyOs(it, target) }
             }
         }
         PdfAction.PRINT -> withContext(Dispatchers.IO) {
@@ -145,11 +150,13 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
     override val supportsBulkPdf: Boolean get() = true
     override val supportsSilentPrint: Boolean get() = true
 
+    override suspend fun printers(): List<String> = withContext(Dispatchers.IO) { PrintServiceLookup.lookupPrintServices(null, null).map { it.name } }
+
     override val supportsThermalPrint: Boolean get() = true
 
     // Windows lists print services only: COM-port receipt printers are installed as Windows printers.
     override suspend fun thermalPrinters(): List<String> = withContext(Dispatchers.IO) {
-        val services = PrintServiceLookup.lookupPrintServices(null, null).map { it.name }
+        val services = printers()
         if (System.getProperty("os.name").startsWith("Windows")) return@withContext services
         services +
             File("/dev").listFiles { f -> Regex("ttyUSB\\d+|ttyACM\\d+|rfcomm\\d+").matches(f.name) }.orEmpty().map { it.path }.sorted() +
@@ -172,10 +179,15 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
         "Sent to $printer"
     }
 
-    /** The default printer when silent print is on; null means show the print dialog. */
+    /** The chosen or default printer when silent print is on; null means show the print dialog. */
     private fun silentPrinter(): PrintService? =
         if (settingsStore.getString(KEY_SILENT_PRINT) != "true") null
-        else PrintServiceLookup.lookupDefaultPrintService() ?: error("no default printer is set")
+        else choosePrinter(
+            settingsStore.getString(KEY_SILENT_PRINTER).orEmpty(),
+            { PrintServiceLookup.lookupPrintServices(null, null).toList() },
+            { it.name },
+            { PrintServiceLookup.lookupDefaultPrintService() },
+        )
 
     override suspend fun bulkPdf(pdfs: List<Pair<String, suspend () -> InvoiceLayout>>, print: Boolean, onProgress: (Int) -> Unit): String? {
         // One dialog up front (folder or printer); then a sequential loop with per-invoice failures.
@@ -204,23 +216,38 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else failed += stem }
             onProgress(i + 1)
         }
-        if (dir != null) File(dir, "${pdfs.firstOrNull()?.first}.pdf").takeIf { it.isFile }?.let(::revealInFolder)
+        val saved = dir?.let { File(it, "${pdfs.firstOrNull()?.first}.pdf") }?.takeIf { it.isFile }
+        saved?.let(::revealInFolder)
         val done = pdfs.size - failed.size
         val head = if (print) "Sent $done to the printer" else "Saved $done PDFs to ${dir!!.name}"
         val msg = if (failed.isEmpty()) head else "$head; failed: ${failed.joinToString()}"
-        notifyOs(msg) // the caller's snackbar shows msg too, covering desktops without a tray
+        notifyOs(msg, saved) // the caller's snackbar shows msg too, covering desktops without a tray
         return msg
     }
 
     private var trayIcon: java.awt.TrayIcon? = null
 
-    /** OS notification through the system tray, when the desktop has one. */
-    private fun notifyOs(text: String) = runCatching {
+    /** The file of the newest notification; clicking the notification shows it in its folder. */
+    @Volatile
+    private var notifiedFile: File? = null
+
+    /** [notifyOs] for a backup, unless the "Backups" notifications are off. */
+    fun notifyBackup(text: String, file: File) {
+        if (ExportNotice.backupsOn(settingsStore)) notifyOs(text, file)
+    }
+
+    /** OS notification through the system tray, when the desktop has one. Clicking it shows [file] in its folder. */
+    private fun notifyOs(text: String, file: File?) = runCatching {
         if (!java.awt.SystemTray.isSupported()) return@runCatching
+        notifiedFile = file
         val icon = trayIcon ?: java.awt.TrayIcon(
             Frame.getFrames().firstNotNullOfOrNull { it.iconImage } ?: BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB),
             "OpenBill",
-        ).apply { isImageAutoSize = true; java.awt.SystemTray.getSystemTray().add(this) }.also { trayIcon = it }
+        ).apply {
+            isImageAutoSize = true
+            addActionListener { notifiedFile?.let { revealInFolder(it) } }
+            java.awt.SystemTray.getSystemTray().add(this)
+        }.also { trayIcon = it }
         icon.displayMessage("OpenBill", text, java.awt.TrayIcon.MessageType.INFO)
     }
 
@@ -249,7 +276,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
             java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             revealInFolder(target)
         }
-        return "Saved ${target.name}"
+        return "Saved ${target.name}".also { notifyOs(it, target) }
     }
 
     override suspend fun saveStream(fileName: String, write: suspend (sink: (ByteArray) -> Unit) -> Unit): String? {
@@ -265,7 +292,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
             }
             revealInFolder(target)
         }
-        return "Saved ${target.name}"
+        return "Saved ${target.name}".also { notifyOs(it, target) }
     }
 
     /**
@@ -279,6 +306,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
         val dir = File(docs, "OpenBill exports").apply { mkdirs() }
         val written = files.map { (name, bytes) -> File(dir, name).apply { writeBytes(bytes) } }
         revealInFolder(written.first())
+        notifyOs("Saved ${written.joinToString { it.name }}", written.first())
         if (!email) return@withContext "Saved ${written.size} file(s) to ${dir.absolutePath}"
         fun enc(s: String) = java.net.URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
         val body = "Please find attached:\n" + written.joinToString("\n") { it.name } + "\n"
@@ -324,10 +352,7 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
 
     override suspend fun pickImage(maxEdgePx: Int): LogoImage? {
         val file = withContext(Dispatchers.IO) { chooseOpenFile("Choose an image (PNG or JPG)", "png", "jpg", "jpeg") } ?: return null
-        return withContext(Dispatchers.IO) {
-            val src = ImageIO.read(file) ?: error("not a PNG or JPEG image")
-            downscaleToPng(src, maxEdgePx)
-        }
+        return withContext(Dispatchers.IO) { readImage(file, maxEdgePx) }
     }
 
     private fun imageFile(firmId: String, kind: ImageKind): File {
@@ -432,7 +457,50 @@ internal class DesktopPlatformServices(private val dataDir: File) : PlatformServ
     }
 
     companion object {
+        /** The printer named [chosen], or [default] when that is blank. A missing one is an error: the print must not come out elsewhere. */
+        fun <P : Any> choosePrinter(chosen: String, all: () -> List<P>, name: (P) -> String, default: () -> P?): P =
+            if (chosen.isEmpty()) default() ?: error("no default printer is set")
+            else all().firstOrNull { name(it) == chosen } ?: error("the printer $chosen is not available; choose another one in More")
+
         /** Scales so the long edge is at most [maxEdge] px (never up) and encodes PNG, keeping transparency. */
+        /** [file] upright and at most [maxEdge] long. A much larger picture is read in steps of several pixels, never as a whole. */
+        fun readImage(file: File, maxEdge: Int): LogoImage {
+            // Java's reader ignores the turn that phones store beside the pixels (EXIF, 1 to 8).
+            val turn = runCatching { Codec.makeFromData(Data.makeFromBytes(file.readBytes())).use { it.encodedOrigin.ordinal } }.getOrDefault(1)
+            val src = (ImageIO.createImageInputStream(file) ?: error("the file cannot be read")).use { stream ->
+                val reader = ImageIO.getImageReaders(stream).asSequence().firstOrNull() ?: error("not a PNG or JPEG image")
+                try {
+                    reader.setInput(stream, true, true)
+                    // Up to three times the wanted size is kept, for a smooth scale-down of thin signature lines.
+                    val step = (maxOf(reader.getWidth(0), reader.getHeight(0)) + maxEdge * 3 - 1) / (maxEdge * 3)
+                    reader.read(0, reader.defaultReadParam.apply { setSourceSubsampling(step, step, 0, 0) })
+                } finally {
+                    reader.dispose()
+                }
+            }
+            return downscaleToPng(upright(src, turn), maxEdge)
+        }
+
+        private fun upright(src: BufferedImage, turn: Int): BufferedImage {
+            val w = src.width.toDouble()
+            val h = src.height.toDouble()
+            val transform = when (turn) {
+                2 -> AffineTransform(-1.0, 0.0, 0.0, 1.0, w, 0.0)
+                3 -> AffineTransform(-1.0, 0.0, 0.0, -1.0, w, h)
+                4 -> AffineTransform(1.0, 0.0, 0.0, -1.0, 0.0, h)
+                5 -> AffineTransform(0.0, 1.0, 1.0, 0.0, 0.0, 0.0)
+                6 -> AffineTransform(0.0, 1.0, -1.0, 0.0, h, 0.0)
+                7 -> AffineTransform(0.0, -1.0, -1.0, 0.0, h, w)
+                8 -> AffineTransform(0.0, -1.0, 1.0, 0.0, 0.0, w)
+                else -> return src
+            }
+            val out = if (turn >= 5) BufferedImage(src.height, src.width, BufferedImage.TYPE_INT_ARGB) else BufferedImage(src.width, src.height, BufferedImage.TYPE_INT_ARGB)
+            val g = out.createGraphics()
+            g.drawImage(src, transform, null)
+            g.dispose()
+            return out
+        }
+
         fun downscaleToPng(src: BufferedImage, maxEdge: Int): LogoImage {
             val scale = minOf(1.0, maxEdge.toDouble() / maxOf(src.width, src.height))
             val w = maxOf(1, (src.width * scale).toInt())

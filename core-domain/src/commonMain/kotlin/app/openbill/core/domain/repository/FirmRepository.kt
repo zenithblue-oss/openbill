@@ -4,6 +4,7 @@ import app.openbill.core.domain.model.FinancialYear
 import app.openbill.core.domain.model.Firm
 import app.openbill.core.domain.model.FirmSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** The action would take this device out of step with its sync server: disconnect first. */
@@ -34,6 +35,12 @@ interface FirmRepository {
     suspend fun findSettings(firmId: String): FirmSettings?
 
     suspend fun saveSettings(settings: FirmSettings)
+
+    /**
+     * The number the next sales invoice dated [date] gets once [invoicePrefix] is saved; takes no number.
+     * Null where the counters are not known.
+     */
+    suspend fun nextInvoiceNumber(firmId: String, invoicePrefix: String, date: LocalDate): String? = null
 
     fun observeFinancialYears(firmId: String): Flow<List<FinancialYear>>
 

@@ -61,6 +61,8 @@ import app.openbill.core.domain.model.orderTarget
 import app.openbill.core.model.Quantity
 import app.openbill.ui.recurring.RecurringScheduleDialog
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.core.domain.usecase.duplicateAsDraft
 import app.openbill.ui.Session
 import app.openbill.ui.components.AlertDialog
@@ -298,7 +300,7 @@ fun InvoiceDetailScreen(
     fun share(v: Voucher) {
         busy = true
         scope.launch {
-            runCatching { InvoicePdf.share(container, session.firm.id, buildInvoiceDocument(container, session, v)) }
+            runCatching { InvoicePdf.share(container, session.firm.id, buildInvoiceDocument(container, session, v)) }.recorded(container, ErrorCode.EXPORT_PDF)
                 .onSuccess { msg -> msg?.let { messages?.show(it) } }
                 .onFailure { messages?.show(getString(Res.string.invd_could_not_create_pdf, it.message.orEmpty())) }
             busy = false

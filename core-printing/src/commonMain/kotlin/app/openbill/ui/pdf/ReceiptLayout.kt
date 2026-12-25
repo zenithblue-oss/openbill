@@ -13,7 +13,7 @@ class ReceiptLayout(
     private val narrow get() = paper == Paper.THERMAL_58
 
     /** 80 mm rolls print about 72 mm wide, 58 mm rolls about 48 mm. */
-    override val margin: Float get() = if (narrow) 14f else 11f
+    override val margin: Float get() = sideMargin(paper)
     override val k: Float get() = if (narrow) 0.84f else 1f
     override val bottom: Float get() = Float.MAX_VALUE
 
@@ -153,5 +153,9 @@ class ReceiptLayout(
         center("Thank you. Please visit again.", bold)
         y += margin
         return listOf(PdfPage(pen.ops.toList(), pageW, y))
+    }
+
+    companion object {
+        fun sideMargin(paper: Paper): Float = if (paper == Paper.THERMAL_58) 14f else 11f
     }
 }

@@ -10,6 +10,11 @@
     <string name="img_remove">Remove</string>
     <string name="img_removed">%1$s removed</string>
     <string name="img_saved">%1$s saved</string>
+    <string name="img_crop_title">Crop the picture</string>
+    <string name="img_crop_hint">Drag the frame to move it, or its sides and corners to resize it.</string>
+    <string name="img_crop">Crop</string>
+    <string name="img_crop_whole">Use whole image</string>
+    <string name="img_crop_cancel">Cancel</string>
 
     <!-- SetupScreen.kt -->
     <string name="setup_choose_state">Choose state</string>
@@ -26,7 +31,7 @@
     <string name="setup_phone">Phone</string>
     <string name="setup_invoicing">Invoicing</string>
     <string name="setup_invoice_number_prefix">Invoice number prefix</string>
-    <string name="setup_invoices_numbered_like">Invoices will be numbered like %1$s-0001</string>
+    <string name="setup_next_invoice_number">Next invoice number: %1$s</string>
     <string name="setup_invoices_numbered_on">New invoice numbers start with %1$s- and go on from the last number</string>
     <string name="setup_financial_year">Financial year</string>
     <string name="setup_financial_year_with_months">%1$s (April to March)</string>

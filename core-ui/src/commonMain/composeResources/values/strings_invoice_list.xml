@@ -77,7 +77,12 @@
     <string name="invl_not_numbered">Not numbered</string>
     <string name="invl_bill_number">Bill %1$s</string>
     <string name="invl_open_invoice">Open invoice</string>
+    <string name="invl_sales_today">Sales today</string>
+    <string name="invl_sales_this_week">Sales this week</string>
     <string name="invl_sales_this_month">Sales this month</string>
+    <string name="invl_sales_range">Sales from %1$s to %2$s</string>
+    <string name="invl_filter_gst_invoices">GST invoices</string>
+    <string name="invl_filter_credit_notes">Credit notes</string>
     <plurals name="invl_posted_invoices_count">
         <item quantity="one">%1$d invoice posted</item>
         <item quantity="other">%1$d invoices posted</item>

@@ -34,6 +34,20 @@ object InvoicePdf {
 
     suspend fun share(container: AppContainer, firmId: String, doc: InvoiceDocument, style: InvoiceStyle = container.invoiceStyles.style(firmId).value): String? =
         container.platform.invoicePdfAction(doc, layout(container, firmId, doc, style), PdfAction.SHARE)
+
+    /** The receipt as graphics for a thermal printer, one cut per copy; a page template falls back to the 80 mm receipt. */
+    suspend fun thermalImage(container: AppContainer, firmId: String, doc: InvoiceDocument, style: InvoiceStyle): ByteArray {
+        val roll = if (style.template.paper.thermal) style else style.copy(template = InvoiceTemplate.RECEIPT_80_TAX)
+        val paper = roll.template.paper
+        val layout = layout(container, firmId, doc, roll)
+        return withContext(Dispatchers.Default) {
+            layout.pages.indices.map { i ->
+                val page = checkNotNull(container.platform.renderPagePreview(layout, i, EscPos.pagePixels(paper)))
+                val pixels = IntArray(page.width * page.height).also { page.readPixels(it) }
+                EscPos.raster(pixels, page.width, page.height, paper)
+            }.reduce(ByteArray::plus)
+        }
+    }
 }
 
 /** This document asking for [duePaise] by UPI; no link, so no QR either, when nothing is due or no UPI ID is set. */

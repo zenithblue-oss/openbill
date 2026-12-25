@@ -32,6 +32,12 @@ interface PartyRepository {
 
     suspend fun archiveParty(id: String, at: Instant)
 
+    /** Removed parties for the recycle bin, last removed first. */
+    fun observeDeletedParties(firmId: String): Flow<List<Party>>
+
+    /** Brings a removed party back with its addresses, balance and special rates. */
+    suspend fun restoreParty(id: String, at: Instant)
+
     suspend fun searchParties(firmId: String, query: String): List<Party>
 
     /** Distinct party groups in use, by name. */

@@ -69,7 +69,7 @@ class InvoiceLayoutTest {
         val doc = SampleInvoice.document().copy(lines = emptyList(), itemCount = 0)
         InvoiceTemplate.entries.forEach { t ->
             val texts = InvoiceLayoutEngine.layout(LayoutInput(doc, InvoiceStyle(t, Accent.PEACOCK, PrintOptions()), metrics, null, null, null)).texts().map { it.text }
-            assertTrue(texts.none { it.equals("Qty", ignoreCase = true) || it.equals("Item", ignoreCase = true) }, t.id)
+            assertTrue(texts.none { it.equals("Qty", ignoreCase = true) || it.equals("Item", ignoreCase = true) || it == "Items" || it == "Total qty" }, t.id)
         }
     }
 

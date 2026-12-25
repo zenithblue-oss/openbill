@@ -38,6 +38,8 @@ import app.openbill.core.domain.model.RecurringSchedule
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.usecase.GenerateRecurring
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.Session
 import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
@@ -132,7 +134,7 @@ import app.openbill.ui.res.rec_update_success_with_invoices
 
 /** Makes every invoice the firm's schedules owe up to today; safe to call any number of times. Ask `SyncManager.makesRecurring` first: with sync on, one device makes them. */
 suspend fun generateRecurring(container: AppContainer, session: Session): Int =
-    GenerateRecurring(container.repositories.recurring, container.repositories.vouchers) { id, at -> container.postVoucher(id, at) }
+    GenerateRecurring(container.repositories.recurring, container.repositories.vouchers) { id, at -> runCatching { container.postVoucher(id, at) }.recorded(container, ErrorCode.POST_DOCUMENT).getOrThrow() }
         .invoke(session.firm.id, container.today(), container.now(), container::newId) { session.financialYearFor(it)?.id }
 
 /** [generateRecurring] after a change on a screen, if this device makes them; out of reach of the server, it is left to the hourly run. */

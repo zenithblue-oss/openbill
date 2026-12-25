@@ -18,7 +18,9 @@
     <string name="more_invoice_templates">Invoice templates</string>
     <string name="more_print_options">%1$s · %2$s · print options</string>
     <string name="more_print_without_dialog">Print without dialog</string>
-    <string name="more_print_without_dialog_supporting">Print and bulk print go straight to the default printer</string>
+    <string name="more_print_without_dialog_supporting">Print and bulk print go straight to the printer</string>
+    <string name="more_printer">Printer</string>
+    <string name="more_printer_system_default">System default</string>
     <string name="more_serial_printer_speed">Serial printer speed</string>
     <string name="more_port_default_linux_serial">Port default (Linux serial thermal printers)</string>
     <string name="more_baud_linux_serial">%1$s baud (Linux serial thermal printers)</string>

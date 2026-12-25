@@ -143,8 +143,9 @@ interface PlatformServices {
     suspend fun thermalPrinters(): List<String> = emptyList()
     suspend fun thermalPrint(printer: String, bytes: ByteArray): String? = null
 
-    /** Desktop: Print can skip the dialog and use the default printer ([KEY_SILENT_PRINT]). */
+    /** Desktop: Print can skip the dialog ([KEY_SILENT_PRINT]) and use the default printer or a chosen one of [printers]. */
     val supportsSilentPrint: Boolean get() = false
+    suspend fun printers(): List<String> = emptyList()
 
     /**
      * Files attached to a voucher ([ownerId]), stored under the data directory and included in
@@ -225,6 +226,10 @@ class AppContainer(
 
     /** In-app notifications inbox, its preferences and recent errors (device setting). */
     val inbox by lazy { app.openbill.ui.notify.InboxController(platform.settingsStore) }
+
+    init {
+        sync?.onError = { inbox.recordError(now(), app.openbill.ui.notify.ErrorCode.SYNC_RUN, it) }
+    }
 
     /** A deep link (Android `openbill://` intent) waiting for the business shell to open it. */
     val pendingLink = kotlinx.coroutines.flow.MutableStateFlow<app.openbill.ui.nav.Route?>(null)

@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -31,6 +33,7 @@ import androidx.fragment.app.FragmentActivity
 import app.openbill.core.backup.AttachmentStore
 import app.openbill.ui.PlatformServices
 import app.openbill.ui.invoice.InvoiceDocument
+import app.openbill.ui.pdf.EscPos
 import app.openbill.ui.pdf.FontMetrics
 import app.openbill.ui.pdf.ImageKind
 import app.openbill.ui.pdf.InvoiceLayout
@@ -153,7 +156,8 @@ class AndroidPlatformServices(
                 socket.connect()
                 socket.outputStream.write(bytes)
                 socket.outputStream.flush()
-                Thread.sleep(500) // some printers drop the tail of the job when the link closes at once
+                // Some printers drop the tail of the job when the link closes at once; a receipt sent as a picture needs longer.
+                Thread.sleep(if (EscPos.isPicture(bytes)) 500L + minOf(bytes.size / 20, 5_000) else 500L)
             }
         }
         return "Sent to ${printer.substringBeforeLast(" · ")}"
@@ -195,7 +199,7 @@ class AndroidPlatformServices(
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
                 ?: error("Could not open the chosen location")
         }
-        return "Saved $fileName"
+        return "Saved $fileName".also { notifyExport(context, it, uri) }
     }
 
     override suspend fun saveStream(fileName: String, write: suspend (sink: (ByteArray) -> Unit) -> Unit): String? {
@@ -210,7 +214,7 @@ class AndroidPlatformServices(
                 throw e
             }
         }
-        return "Saved $fileName"
+        return "Saved $fileName".also { notifyExport(context, it, uri) }
     }
 
     override suspend fun shareFiles(subject: String, files: List<Pair<String, ByteArray>>, email: Boolean): String? {
@@ -412,6 +416,7 @@ class AndroidPlatformServices(
                     context.contentResolver.openOutputStream(uri, "wt")?.use { painter.writePdf(layout, it) }
                         ?: error("Could not open the chosen location")
                 }
+                notifyExport(context, "Saved $stem.pdf", uri)
                 return "PDF saved"
             }
         }
@@ -432,8 +437,27 @@ class AndroidPlatformServices(
             val decoded = resolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
             } ?: error("not a supported image")
-            toPng(decoded, maxEdgePx)
+            // Phones store the turn of a photo beside its pixels.
+            val turn = runCatching {
+                resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+            }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+            toPng(upright(decoded, turn), maxEdgePx)
         }
+    }
+
+    private fun upright(decoded: Bitmap, turn: Int): Bitmap {
+        val m = Matrix()
+        when (turn) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.setRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.setRotate(-90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.setRotate(-90f)
+            else -> return decoded
+        }
+        return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
     }
 
     private fun toPng(decoded: Bitmap, maxEdgePx: Int): LogoImage {

@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -96,6 +97,27 @@ class RoomMoneyTest {
         ledger.setCleared(txns.first().entry.id, null)
         assertNull(ledger.observeAccountTransactions("bank").first().first().entry.clearedOn)
         assertEquals(balances, ledger.observeAccountBalances("firm-1").first())
+
+        // Clearing is logged with the document it belongs to; repeating it is not.
+        ledger.setCleared(txns.first().entry.id, null)
+        assertFailsWith<IllegalArgumentException> { ledger.setCleared("unknown", null) }
+        val log = db.auditDao().observeForEntity("firm-1", "bank_entry", txns.first().entry.id).first()
+        assertEquals(setOf("bank_entry.cleared", "bank_entry.uncleared"), log.map { it.action }.toSet())
+        assertEquals(2, log.size)
+        assertEquals(setOf<String?>(txns.first().entry.voucherId), log.map { it.voucherId }.toSet())
+    }
+
+    @Test
+    fun accountChangesAreLoggedOnce(): Unit = runBlocking {
+        val cash = ledger.ensureSystemAccounts("firm-1", CREATED_AT).cash
+        val rent = Account("rent", "firm-1", "Rent", AccountType.EXPENSE, createdAt = CREATED_AT, updatedAt = CREATED_AT)
+        ledger.saveAccount(rent)
+        ledger.saveAccount(rent.copy(updatedAt = POSTED_AT)) // nothing changed
+        ledger.saveAccount(rent.copy(name = "Shop rent"))
+        val log = db.auditDao().observeForEntity("firm-1", "account", "rent").first()
+        assertEquals(listOf("account.created", "account.updated"), log.map { it.action }.sorted())
+        assertTrue(log.all { it.detailsJson == null })
+        assertTrue(db.auditDao().observeForEntity("firm-1", "account", cash.id).first().isEmpty(), "built-in accounts are not a user's change")
     }
 
     @Test

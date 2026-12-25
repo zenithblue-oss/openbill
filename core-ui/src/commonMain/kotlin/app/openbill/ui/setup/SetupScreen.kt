@@ -66,8 +66,8 @@ import app.openbill.ui.res.setup_fy_date_range
 import app.openbill.ui.res.setup_gstin_optional
 import app.openbill.ui.res.setup_intro
 import app.openbill.ui.res.setup_invoice_number_prefix
-import app.openbill.ui.res.setup_invoices_numbered_like
 import app.openbill.ui.res.setup_invoices_numbered_on
+import app.openbill.ui.res.setup_next_invoice_number
 import app.openbill.ui.res.setup_invoicing
 import app.openbill.ui.res.setup_leave_blank_gst
 import app.openbill.ui.res.setup_openbill_logo
@@ -82,6 +82,7 @@ import app.openbill.ui.res.setup_state
 import app.openbill.ui.res.setup_state_code_supporting
 import app.openbill.ui.res.setup_sync_connect_device
 import org.jetbrains.compose.resources.stringResource
+import app.openbill.core.domain.model.VoucherNumbering
 
 /** Searchable state / union territory picker. */
 @Composable
@@ -111,7 +112,11 @@ fun BusinessFields(
     onPickState: () -> Unit,
     onPickYear: (() -> Unit)?,
     stateLockedReason: String? = null,
+    /** Editing: the number the next invoice gets, or null while it is not known. */
+    nextNumber: String? = null,
 ) {
+    // A new business starts at 1; an existing one's counter goes on.
+    val preview = nextNumber ?: if (onPickYear == null) null else runCatching { VoucherNumbering.format(form.invoicePrefix.trim().ifBlank { "INV" }, 1L, 4) }.getOrNull()
     SectionHeader(stringResource(Res.string.setup_business))
     FormField(stringResource(Res.string.setup_business_name), form.name, { v -> edit { it.copy(name = v) } }, error = form.errors["name"]?.text(), capitalization = KeyboardCapitalization.Words)
     FormField(
@@ -143,8 +148,7 @@ fun BusinessFields(
         { v -> edit { it.copy(invoicePrefix = v.uppercase()) } },
         error = form.errors["prefix"]?.text(),
         capitalization = KeyboardCapitalization.Characters,
-        // Without a year to pick this is an existing business, whose counter goes on.
-        supporting = stringResource(if (onPickYear == null) Res.string.setup_invoices_numbered_on else Res.string.setup_invoices_numbered_like, form.invoicePrefix.ifBlank { "INV" }),
+        supporting = if (preview != null) stringResource(Res.string.setup_next_invoice_number, preview) else stringResource(Res.string.setup_invoices_numbered_on, form.invoicePrefix.ifBlank { "INV" }),
         imeAction = ImeAction.Done,
     )
     if (onPickYear != null) {
@@ -187,8 +191,8 @@ fun SetupScreen(container: AppContainer, onCancel: (() -> Unit)? = null) {
                 )
                 BusinessFields(form, model::edit, onPickState = { pickState = true }, onPickYear = { pickYear = true })
                 SectionHeader(stringResource(Res.string.setup_branding_optional))
-                PendingFirmImagePicker(container, logo, { v -> model.logo.value = v }, stringResource(Res.string.setup_business_logo), stringResource(Res.string.setup_business_logo_hint))
-                PendingFirmImagePicker(container, signature, { v -> model.signature.value = v }, stringResource(Res.string.setup_signature), stringResource(Res.string.setup_signature_hint))
+                PendingFirmImagePicker(container, logo, { v -> model.logo.value = v }, stringResource(Res.string.setup_business_logo), stringResource(Res.string.setup_business_logo_hint), crop = true)
+                PendingFirmImagePicker(container, signature, { v -> model.signature.value = v }, stringResource(Res.string.setup_signature), stringResource(Res.string.setup_signature_hint), crop = true)
                 form.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(Spacing.sm))
                 PrimaryButton(stringResource(Res.string.setup_start_billing), model::save, Modifier.fillMaxWidth(), busy = form.saving, busyText = stringResource(Res.string.setup_setting_up))

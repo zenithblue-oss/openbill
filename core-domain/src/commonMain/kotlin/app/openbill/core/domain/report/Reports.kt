@@ -52,6 +52,9 @@ private fun money(key: String, label: String) = col(key, label, ColumnKind.MONEY
 private val TAX_COLUMNS = listOf(money("taxable", "Taxable"), money("cgst", "CGST"), money("sgst", "SGST"), money("igst", "IGST"), money("cess", "Cess"))
 private fun TaxAmounts.cells() = listOf(taxable.cell(), cgst.cell(), sgst.cell(), igst.cell(), cess.cell())
 
+/** What a register is narrowed to; the default is every posted voucher, which is what ties to the books. */
+data class RegisterFilter(val partyId: String? = null, val status: VoucherStatus = VoucherStatus.POSTED, val type: VoucherType? = null)
+
 object Reports {
     fun run(kind: ReportKind, data: ReportData, partyId: String? = null): ReportTable = when (kind) {
         ReportKind.SALES_REGISTER -> register(data, sales = true)
@@ -93,15 +96,21 @@ object Reports {
     }
 
     /** Sales (with credit notes negative) or purchases (with debit notes negative). */
-    fun register(data: ReportData, sales: Boolean): ReportTable {
-        val r = Register(data, sales)
-        return ReportTable(r.title, r.columns, data.posted.filter { it.type in r.types }.map { r.row(it) }, r.totals())
+    fun register(data: ReportData, sales: Boolean, filter: RegisterFilter = RegisterFilter()): ReportTable {
+        val r = Register(data, sales, filter)
+        return ReportTable(r.title, r.columns, r.vouchers(data).map { r.row(it) }, r.totals())
     }
 
     /** Register rows one voucher at a time, so a streamed register ([writeRegisterCsv]) and [register] print the same. */
-    class Register(private val data: ReportData, private val sales: Boolean) {
-        val types = if (sales) setOf(VoucherType.SALE, VoucherType.CREDIT_NOTE) else setOf(VoucherType.PURCHASE, VoucherType.DEBIT_NOTE)
-        val title = if (sales) "Sales register" else "Purchase register"
+    class Register(private val data: ReportData, private val sales: Boolean, val filter: RegisterFilter = RegisterFilter()) {
+        val types: Set<VoucherType> = (if (sales) setOf(VoucherType.SALE, VoucherType.CREDIT_NOTE) else setOf(VoucherType.PURCHASE, VoucherType.DEBIT_NOTE))
+            .filter { filter.type == null || it == filter.type }.toSet()
+
+        /** Names the filters, so that a printed or shared register does not pass for the whole one. */
+        val title: String = listOfNotNull(
+            filter.partyId?.let { data.partyName(it) }, filter.type?.let { typeLabel(it) },
+            filter.status.takeIf { it != VoucherStatus.POSTED }?.let { s -> s.name.lowercase().replaceFirstChar { it.uppercase() } },
+        ).joinToString(", ").let { by -> (if (sales) "Sales register" else "Purchase register") + if (by.isEmpty()) "" else ": $by" }
         val columns = listOf(col("date", "Date", ColumnKind.DATE), col("type", "Type"), col("number", "Number")) +
             (if (sales) emptyList() else listOf(col("bill_no", "Supplier bill"))) +
             listOf(col("party", "Party"), col("gstin", "GSTIN"), col("pos", "POS")) + TAX_COLUMNS +
@@ -109,6 +118,11 @@ object Reports {
         private var sum = TaxAmounts()
         private var roundOff = Money.ZERO
         private var total = Money.ZERO
+
+        /** The register's vouchers in [data], oldest first. */
+        fun vouchers(data: ReportData): List<Voucher> = data.vouchers
+            .filter { it.type in types && it.status == filter.status && (filter.partyId == null || it.partyId == filter.partyId) }
+            .sortedWith(OLDEST_FIRST)
 
         /** Row of [v]; adds it to the totals. A streamed register passes the slice [v] came from as [data]. */
         fun row(v: Voucher, data: ReportData = this.data): List<String> {

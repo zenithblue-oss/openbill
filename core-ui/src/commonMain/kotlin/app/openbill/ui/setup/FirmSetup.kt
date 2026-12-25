@@ -218,7 +218,7 @@ class FirmSetupModel(private val container: AppContainer, private val scope: Cor
             val repos = container.repositories
             // Seed per unit, not "only when empty": an interrupted first run must be able to finish.
             val existingUnits = repos.catalog.observeUnits(firmId).first()
-            FirmSetupRules.defaultUnits(firmId, container, existingUnits).forEach { repos.catalog.saveUnit(it) }
+            FirmSetupRules.defaultUnits(firmId, container, existingUnits).forEach { repos.catalog.createSystemUnit(it) }
             // Make sure today's financial year exists so invoices can always be dated today.
             val today = container.today()
             val years = repos.firms.observeFinancialYears(firmId).first()

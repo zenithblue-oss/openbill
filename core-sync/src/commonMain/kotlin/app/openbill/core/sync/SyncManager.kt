@@ -143,6 +143,10 @@ class SyncManager(
     @Volatile
     private var kicked = false
 
+    /** Told when a sync fails, once until the problem changes (offline, every retry fails the same way). */
+    @Volatile
+    var onError: (Throwable) -> Unit = {}
+
     private val state = MutableStateFlow(SyncStatus())
     val status: StateFlow<SyncStatus> get() = state
 
@@ -401,13 +405,13 @@ class SyncManager(
             throw e
         } catch (e: SyncSignedOutException) {
             state.update { it.copy(signedOut = if (e.reused) SyncStatus.SignedOut.REUSED else SyncStatus.SignedOut.REMOVED) }
-            set(SyncStatus.Phase.ATTENTION, e.message ?: "The server signed this device out")
+            failed(e, SyncStatus.Phase.ATTENTION, e.message ?: "The server signed this device out")
         } catch (e: SyncRefusedException) {
-            set(SyncStatus.Phase.ATTENTION, e.message ?: "The server refused this device")
+            failed(e, SyncStatus.Phase.ATTENTION, e.message ?: "The server refused this device")
         } catch (e: SyncTransportException) {
-            set(SyncStatus.Phase.OFFLINE, "The server cannot be reached: ${e.message?.removePrefix("Server unreachable: ")}")
+            failed(e, SyncStatus.Phase.OFFLINE, "The server cannot be reached: ${e.message?.removePrefix("Server unreachable: ")}")
         } catch (e: Exception) {
-            set(SyncStatus.Phase.ATTENTION, e.message ?: e.toString())
+            failed(e, SyncStatus.Phase.ATTENTION, e.message ?: e.toString())
         }
         val pending = runCatching { outbox.size() }.getOrDefault(state.value.pending)
         state.update { it.copy(pending = pending) }
@@ -508,6 +512,11 @@ class SyncManager(
             )
         }
         save()
+    }
+
+    private fun failed(e: Throwable, phase: SyncStatus.Phase, message: String) {
+        if (state.value.message != message) onError(e)
+        set(phase, message)
     }
 
     private fun set(phase: SyncStatus.Phase, message: String? = null) {

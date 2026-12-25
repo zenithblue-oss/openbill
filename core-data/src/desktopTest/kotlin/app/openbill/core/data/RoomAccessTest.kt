@@ -90,6 +90,9 @@ class RoomAccessTest {
         assertFailsWith<PermissionDeniedException> { repos.catalog.saveItem(testItem().copy(salePrice = Money.of(1))) }
         assertFailsWith<PermissionDeniedException> { repos.firms.saveSettings(testSettings(negativeStockAllowed = false)) }
         assertFailsWith<PermissionDeniedException> { repos.parties.archiveParty("party-1", ARCHIVED_AT) }
+        assertFailsWith<PermissionDeniedException> { repos.parties.restoreParty("party-1", ARCHIVED_AT) }
+        assertFailsWith<PermissionDeniedException> { repos.catalog.restoreItem("item-1", ARCHIVED_AT) }
+        assertFailsWith<PermissionDeniedException> { repos.catalog.saveUnit(testUnit().copy(name = "Tray")) }
         assertFailsWith<PermissionDeniedException> { repos.users.saveUser(cashier.copy(role = Role.MANAGER)) }
         assertFailsWith<PermissionDeniedException> { repos.firms.eraseFirm("firm-1") }
         repos.parties.saveParty(testParty(id = "party-2", addresses = emptyList()).copy(creditLimit = null, openingBalance = Money.ZERO))

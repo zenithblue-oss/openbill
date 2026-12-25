@@ -1,7 +1,11 @@
 # Work left for full feature parity
 
-Date: 2026-12-24. This work is planned for later. The current focus is testing and fixing the
-features that exist.
+Date: 2026-12-25. The work goes on version by version:
+
+- 1.2.0: P0 rows that need no database change.
+- 1.3.0: the P0 rows that need one.
+- 1.4.0: P1.
+- After that: P2, in groups.
 
 [01-feature-inventory.md](01-feature-inventory.md) is the source for the status of every
 feature. When a status changes, change it there first, then here. The
@@ -12,16 +16,18 @@ Counted from docs/01 on that date, without the 11 rows that are not planned:
 
 | Priority | Done | Partial | Not started | Total |
 | --- | --- | --- | --- | --- |
-| P0 | 98 | 35 | 3 | 136 |
-| P1 | 68 | 6 | 6 | 80 |
+| P0 | 107 | 26 | 3 | 136 |
+| P1 | 70 | 4 | 6 | 80 |
 | P2 | 2 | 1 | 58 | 61 |
-| All | 168 | 42 | 67 | 277 |
+| All | 179 | 31 | 67 | 277 |
 
 **Outside service** marks work that needs a service from someone else. The user brings their own
 account or credentials, it is off by default, and the app must work without it. "Schema change"
 means a new database version with a migration. Plan for updating all synced devices together.
 
 ## Suggested build order
+
+This is the order by subject. The versions above decide what comes first.
 
 1. The 3 P0 features that are not started:
    - Discount before or after tax, together with the entry of an invoice-level discount.
@@ -44,23 +50,18 @@ means a new database version with a migration. Plan for updating all synced devi
 | Bank statement import (6) | Nothing. | Read a bank's CSV file, choose the columns, keep the statement lines, and suggest matches by rules. | New tables, so a schema change. Bank reconciliation (below) uses the result. |
 | Secure storage (12) | The sync token is plain text in the private file `sync.json`. | Keep tokens and credentials in Android Keystore, Windows DPAPI and Linux libsecret, and move the existing token there. | Operating system key stores only. The e-invoice and e-way credentials (P1) need this first. |
 
-### Partial (35)
+### Partial (26)
 
 | Feature (docs/01 section) | Today | Missing | Depends on |
 | --- | --- | --- | --- |
 | Business creation (1) | Name, address, city, GSTIN with a checksum check, state, financial year. | A business type field. Address and city are required but should be optional. | Business type is a new column, so a schema change. |
-| Business logo and signature (1) | An image picker, and images that print on PDFs. | Crop. | None. |
-| Sales summary (2) | The dashboard card shows this month. | Today, this week and a custom range on the dashboard. | None. Reports already take any range. |
-| Invoice type filters (2) | Chips filter by status. | Filters for GST, non-GST and credit note. | The non-GST filter needs non-GST lines (see Sales invoice). |
+| Invoice type filters (2) | Filters by status, for GST invoices and for credit notes. | A filter for non-GST invoices. | Non-GST lines (see Sales invoice). |
 | Business switcher (2) | Switching works. | Keep the open screen and its state for each business. | None. |
 | Command palette (2) | Ctrl or Cmd+K on desktop. | A way to open it on Android. | None. |
-| Delete and restore (3) | A removed party can be restored only with Undo right after removal. | Removed parties in the recycle bin. | Same work as Recycle bin. |
-| Item master (4) | Goods and services with category, unit, HSN/SAC and tax rate. | A SKU field in the item form. Today only CSV import and the CLI set it. | None. The column exists. |
-| Multiple prices (4) | Sale and purchase price; special rates per party. | Entry of MRP and wholesale price, and their use on bills. There are no price categories either. | None for MRP and wholesale: the columns exist. Price categories are not in the schema. |
-| Units (4) | Built-in units, and an alternate unit with conversion. | Custom units. | None. Units are already stored per business; only the entry is missing. GST returns need an official unit code for each. |
+| Multiple prices (4) | Sale and purchase price; entry of MRP and wholesale price; special rates per party. | Use of MRP and wholesale price on bills. There are no price categories either. | None for MRP and wholesale: the columns exist. Price categories are not in the schema. |
 | Low-stock alerts (4) | A threshold per item, a dashboard card and the in-app inbox. | A global threshold and an operating system notification. | The global threshold is a new setting, so a schema change. |
 | Barcode generation (4) | Code 128 per item. | QR labels, and codes per item variant. | Item variants do not exist; they would need a schema change. |
-| Wholesale price (4) | A data field only. | Entry in the item form, and a switch between sale and wholesale price. | Same work as Multiple prices. |
+| Wholesale price (4) | Entry in the item form. | A switch between sale and wholesale price on bills. | Same work as Multiple prices. |
 | Sales invoice (5) | GST invoices are complete. | Marking a line exempt, nil-rated or non-GST. Using the business's tax on/off setting, which is stored but has no effect. | Reports already read a tax treatment per line. GSTR-1 and GSTR-3B must be checked with it. |
 | Invoice numbering (5) | A series per document type with a yearly reset; the sales invoice prefix can be changed. | A suffix, and a prefix for the other document types. | New settings, so a schema change. The GST limit of 16 characters and the device series of sync apply. |
 | Due date and payment terms (5) | The due date comes from the customer's credit days on sales invoices. | Due date and terms fields in the editor, also on purchase bills. Ageing by due date. | The due date column exists; a terms field does not. |
@@ -69,20 +70,16 @@ means a new database version with a migration. Plan for updating all synced devi
 | Receivables aging (6) | Fixed buckets. | Buckets the user can set. | A new setting. |
 | Bank reconciliation (6) | Ledger entries are ticked as cleared by hand. | Matching statement lines to vouchers. | Bank statement import. |
 | Multiple bank accounts with deactivation (6) | Several accounts work. | Deactivating an account and keeping its history. | A new column, so a schema change. |
-| Sales register (7) | A date filter. | Filters by party, status and type. | None. |
 | Stock summary (7) | Per item. | A breakdown by godown and by category. | None. Quantity by godown is already on the item's stock screen. |
-| Thermal 58 mm (8) | Direct (ESC/POS) printing over Android Bluetooth and desktop USB or CUPS. The PDF receipt through a printer driver is complete. | In direct printing: Hindi and other non-English text (it prints as "????"), the UPI QR, logo, notes and terms. | Printer code pages differ, so text may have to be sent as an image. Needs real printers to test. |
+| Thermal 58 mm (8) | Direct (ESC/POS) printing over Android Bluetooth and desktop USB or CUPS: text by default, or the full receipt as a picture with Hindi, logo, UPI QR, notes and terms. The PDF receipt through a printer driver is complete. | A test on paper with real printers. | The picture needs a printer that knows the command `GS v 0`. |
 | Thermal 80 mm (8) | Same as 58 mm. | Same as 58 mm. | Same as 58 mm. |
 | Terms and conditions (8) | One plain text per business. | Terms per document type. | New storage, so a schema change. |
-| Export notification (8) | Desktop: after bulk PDF export and bulk print. | After backups and other exports, on Android too, with a show-in-folder action. | None. |
-| Silent print to default printer (8) | Desktop, always to the default printer. | A chosen printer for normal printing. | None. Direct thermal printing already has the choice. |
+| Export notification (8) | Desktop and Android 8 to 12: after exports and backups, with an action to show the file in its folder. | Android 13 and later: the app does not request the notification permission. | None. |
 | Show bank details, phone, timestamp, alternate unit, discount-on-MRP on document (8) | A bank details switch per business, for all templates, and the code that prints them. Nothing prints, because the bank data cannot be entered; only the sample invoice has it. | Bank name, account number, IFSC and branch fields in the business details. Switches for phone, time, alternate unit and discount on MRP, per template. | Bank fields: none, the columns exist. Discount on MRP needs MRP entry (Multiple prices). New settings. |
 | Payment reminder templates (11) | The text can be edited; the default is English. | Default texts in other languages. | Language selection (P1). |
-| Invoice numbering settings (12) | The prefix with a fixed sample (`INV-0001`). | A preview of the real next number. | None. |
 | Tax rate management (12) | Rates with effective dates are built into the app. | A screen to manage them. | Storage for the user's rates, so a schema change. |
 | Backup schedule (12) | A daily copy in the app's own storage; the newest 7 are kept. | Choice of folder and schedule. | On Android, lasting access to a folder the user picks. |
-| Data deletion (12) | Export first, then delete one business. | "Delete all data". | None. It must respect the sync guard. |
-| Recycle bin (12) | Deleted drafts can be restored. | A preview, and removed parties and items. | None. Parties and items are already soft-deleted. |
+| Data deletion (12) | Export first, then delete one business. | "Delete all data". | A decision about users, the app's own automatic backups and a connected sync server. |
 
 ## P1
 
@@ -97,16 +94,14 @@ means a new database version with a migration. Plan for updating all synced devi
 | Sales return e-invoice (5) | Nothing. | E-invoices for credit notes. | **Outside service**. E-invoice. |
 | E-invoice and e-way settings (12) | Nothing. | A screen for the user's credentials and a test of the connection. | **Outside service** for the test. Secure storage. |
 
-### Partial (6)
+### Partial (4)
 
 | Feature (docs/01 section) | Today | Missing | Depends on |
 | --- | --- | --- | --- |
 | Language selection (1) | A device language setting; about 20 main screens use string resources. The settings row is hidden because no translation ships. | The remaining screens, then Hindi and the regional languages. | Translated text and a check by native speakers. |
 | GSTIN autofill (3) | State and PAN are read from the GSTIN offline. | Legal name and address. | **Outside service** (same lookup as above). |
 | Delivery challan with e-way bill (5) | Transport details and a typed e-way bill number print. | Generating the e-way bill from the challan. | **Outside service**. E-way bill. |
-| User activity log (10) | Sign-ins and party, item, voucher and settings changes are logged with the user. | Changes to accounts, godowns, units, categories, recurring schedules and bank clearing. | None. |
 | App lock (12) | Biometric on Android; PIN on desktop. | Use of the operating system's keyring on desktop. | Secure storage. |
-| Diagnostics export (12) | Versions, device, schema and settings; recent errors from backup and restore. | Recent errors from the other parts of the app, still without business data. | None. |
 
 ## P2
 
@@ -241,6 +236,7 @@ under the right heading, and remove a bullet when it is fixed.
 - **The payment reminder counts the opening balance in the total but does not list it.**
 - **System printing on Android starts with the paper size Letter,** not A4.
 - **A party statement as CSV does not name the party,** neither in the file name nor inside.
+- **In the CSV import of items, a column named "mrp" still fills the sale price,** although MRP now has its own field (`MasterCsv.kt`).
 - **The labels "Previous balance" and "Current balance" stay English** on Hindi invoices.
 - **Very large amounts in the tax table of a 58 mm receipt** are complete, but the smallest digits are only about 1.1 mm high. They are clear in the PDF; not tried on a real printer.
 - **Foreign prices have two decimals.** 2 x 100.00 at a rate of 85.50 becomes 200.07. For very cheap items (below about ₹1) the value can change clearly, and a price below about half a cent becomes 0.00. When setting, changing or clearing the currency moves a line's rupee value by more than 1%, the app names the line with both values before saving. Still open: a very cheap item added after the currency was set can start at 0.00, and small charges that round to 0 are not named.
@@ -260,7 +256,8 @@ under the right heading, and remove a bullet when it is fixed.
 - **The field names of the `nil` section (table 8) come from an unofficial source.** Try a file in the official offline tool before the first upload.
 - **Sales at 0 % through an e-commerce operator are in table 8,** which has no field for the operator. Tables 14 and 15 are still missing.
 - **GSTR-1 uses the party's current GSTIN, also for earlier months.** After a GSTIN is changed, added or removed, a new export of an earlier month shows the new one, and invoices can move between the B2B and B2C tables (`Gstr1.kt`).
-- **Pieces are reported with the unit code NOS** (`Gstr1.uqcOf`). NOS is a valid code. *Not confirmed: the GST unit list may also have its own code PCS.*
+- **Pieces are reported with the unit code NOS** (`Gstr1.uqcOf`). Published unit lists contain both NOS and PCS.
+- **Litres are reported with the unit code LTR.** Three published unit lists do not contain it; one source does. Check it in the GST offline tool.
 
 ### Payments and balances
 
@@ -272,12 +269,7 @@ under the right heading, and remove a bullet when it is fixed.
 
 - **Copies made before a restore pile up.** Each `restore-safety-...` folder is kept and the app has no way to delete it. On Android the user cannot reach the folder.
 - **Automatic backups dated in the future keep their places** among the newest 7, so fewer real daily backups are kept. This happens after the device clock was wrong.
-- **Close this gap first: an open invoice or POS bill is lost when Android ends the app's process.** The editor keeps its state in memory only. Seen on the tablet on 2026-12-24. It happens, for example, about a minute after leaving the scanner when the camera was allowed "Only this time", or in the background when memory is low.
-  - Proposed design, not built: one private snapshot file in the app's no-backup folder. The open editor writes it in `MainActivity.onStop`. The POS and the invoice editor share `InvoiceEditorModel`, so one solution covers both.
-  - On start, the snapshot is loaded over the normal load. It is deleted after restoring, when the app returns to the foreground, and when the business, user or screen differs.
-  - The snapshot does not touch the database or sync, takes no invoice number and posts nothing.
-  - Rejected: automatic drafts or held bills (they fill the activity log, sync, reserve order quantities and leave leftovers), Android's saved instance state (size limit, protection of the data), and a new table (needs a migration).
-  - Size estimate: about 170 lines plus tests.
+- **An unsaved bill is restored only when Android ended the app in the background.** It is lost after a crash, a forced stop, or when the app is swiped away from Recents. A line or payment dialog that was still open is not restored. Other forms (receipts, items, parties) and the desktop app are not covered. *Built on 25 December 2026, not yet tested on a tablet.*
 
 ### Numbering and sync
 
@@ -300,7 +292,6 @@ under the right heading, and remove a bullet when it is fixed.
 - **A cashier can still record a transfer between cash and bank accounts,** of any amount. Payments out and expenses are for owners and managers only.
 - **The audit log as CSV has only internal ids and UTC times.** The list in the app shows the document and the local time.
 - **On the Lenovo TB336FU, screenshots stayed black after the app lock was turned off** until the app was left and opened again. Not seen on the OnePlus Pad 2.
-- **The diagnostics text contains full internal file paths** of a failed restore. It contains no names or amounts.
 
 ### Project
 

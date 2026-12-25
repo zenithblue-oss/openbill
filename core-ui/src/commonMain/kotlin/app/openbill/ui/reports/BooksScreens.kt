@@ -35,6 +35,8 @@ import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.report.ReportTable
 import app.openbill.core.domain.usecase.BooksLock
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.Session
 import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
@@ -172,6 +174,18 @@ internal fun documentSummary(v: Voucher, type: String, draft: String, party: Str
     Fmt.date(v.date).takeIf { v.number == null },
 ).joinToString(" · ")
 
+/** Today's name of the record an audit event is about (the log keeps only its id); null for documents and unknown records. */
+internal suspend fun auditedName(repos: app.openbill.core.domain.repository.Repositories, type: String, id: String): String? = when (type) {
+    "party" -> repos.parties.findParty(id)?.name
+    "item" -> repos.catalog.findItem(id)?.name
+    "category" -> repos.catalog.findCategory(id)?.name
+    "unit" -> repos.catalog.findUnit(id)?.name
+    "godown" -> repos.catalog.findGodown(id)?.name
+    "account" -> repos.ledger.findAccountById(id)?.name
+    "recurring_schedule" -> repos.recurring.findSchedule(id)?.name
+    else -> null
+}
+
 /** Newest audit events with who made each, filterable by user and exportable as CSV. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -198,7 +212,7 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
                             listOf("at", "user", "action", "entity_type", "entity_id", "voucher_id", "details").map { app.openbill.core.domain.report.ReportColumn(it, it) },
                             events.map { listOf(it.createdAt.toLocalDateTime(TimeZone.UTC).toString() + "Z", who(it), it.action, it.entityType, it.entityId, it.voucherId.orEmpty(), it.detailsJson.orEmpty()) },
                         )
-                        (runCatching { container.platform.saveTextFile("activity-log.csv", table.toCsv()) }.getOrElse { it.message })?.let { messages?.show(it) }
+                        (runCatching { container.platform.saveTextFile("activity-log.csv", table.toCsv()) }.recorded(container, ErrorCode.EXPORT_FILE).getOrElse { it.message })?.let { messages?.show(it) }
                     }
                 }) { Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.books_export_csv)) }
             }
@@ -220,7 +234,8 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
                 }
                 if (events.isEmpty()) item { SectionHeader(stringResource(Res.string.books_no_activity_yet), Modifier.padding(horizontal = pageGutter)) }
                 items(events, key = { it.id }) { e ->
-                    LaunchedEffect(e.voucherId) {
+                    LaunchedEffect(e.id) {
+                        if (e.entityId !in documents) auditedName(container.repositories, e.entityType, e.entityId)?.let { documents[e.entityId] = it }
                         val v = e.voucherId?.takeIf { it !in documents }?.let { container.repositories.vouchers.findVoucher(it) } ?: return@LaunchedEffect
                         val party = v.partyId?.let { container.repositories.parties.findParty(it)?.name }
                         documents[v.id] = documentSummary(v, getString(moneyTitle(v.type)), getString(Res.string.comp_status_draft), party)
@@ -231,8 +246,8 @@ fun AuditLogScreen(container: AppContainer, session: Session, onBack: () -> Unit
                             // Flat JSON details read as "name: Ravi, role: cashier"; the CSV keeps the JSON.
                             val details = e.detailsJson?.removePrefix("{")?.removeSuffix("}")?.replace("\"", "")?.replace(",", ", ")?.replace(":", ": ")?.ifBlank { null }
                             Column {
-                                e.voucherId?.let { documents[it] }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                                Text(listOfNotNull(at(e), who(e), e.entityType, details).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                (documents[e.entityId] ?: e.voucherId?.let { documents[it] })?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                Text(listOfNotNull(at(e), who(e), e.entityType.replace('_', ' '), details).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         },
                     )

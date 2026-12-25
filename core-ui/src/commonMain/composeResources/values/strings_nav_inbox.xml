@@ -35,4 +35,8 @@
     <string name="inbox_off">Off</string>
     <string name="inbox_after_days_without_backup">After %1$d days without a backup · tap to change</string>
     <string name="inbox_change">Change</string>
+
+    <!-- ExportNotice.kt -->
+    <string name="notice_exports_channel">Exports and backups</string>
+    <string name="notice_show_in_folder">Show in folder</string>
 </resources>

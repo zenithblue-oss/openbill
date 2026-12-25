@@ -60,4 +60,10 @@ interface ItemDao {
             "WHERE id = :id AND deletedAt IS NULL",
     )
     suspend fun softDelete(id: String, deletedAt: Long, updatedAt: Long): Int
+
+    @Query("SELECT * FROM items WHERE firmId = :firmId AND deletedAt IS NOT NULL ORDER BY deletedAt DESC, id")
+    fun observeDeleted(firmId: String): Flow<List<ItemEntity>>
+
+    @Query("UPDATE items SET deletedAt = NULL, updatedAt = :at, revision = revision + 1 WHERE id = :id AND deletedAt IS NOT NULL")
+    suspend fun restore(id: String, at: Long): Int
 }

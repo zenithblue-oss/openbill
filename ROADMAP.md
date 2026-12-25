@@ -28,7 +28,7 @@ listed in those phases is P0 and required for 1.0. P1 work follows 1.0, and P2 w
 or optional. Phases 7, 8, and 9 are post-1.0. README.md, docs/01-feature-inventory.md, and
 docs/04-implementation-plan.md defer to this section.
 
-Status (code review, 2026-12-23): 98 of the 136 P0 rows are done, 35 are partial and 3 are not
+Status (code review, 2026-12-23): 107 of the 136 P0 rows are done, 26 are partial and 3 are not
 started. Version 1.0 shipped without them. The phase lists below are the scope, not the status;
 docs/01 has the status of each row.
 
@@ -401,10 +401,10 @@ S = self-hosted server, C = CLI. In OpenBill every row is free. The work left, r
 | Core invoicing, parties, items, payments, reports, GSTR-1, backup | Free tier (limited) and paid tiers | Phases 1-6 (1.0) | A W L C | Mostly done; open P0 rows are listed in docs/01 (for example invoice-level discount, exempt and non-GST lines, MRP and wholesale prices, bank statement import, secure storage). Built (split tender, voucher attachments, daily backups, HSN/SAC search, business switcher; app lock with PIN backoff and idle relock, encrypted backups, business erasure with files; shipping addresses with ship-to GSTIN, party notes and attachments; low-stock report) |
 | Multi-godown, batch and serial, barcode labels, low-stock alerts | Paid tiers | Phases 4 and 6 (1.0) | A W L C | Mostly done; no QR labels, no global low-stock threshold, no OS notification (FEFO batch picker on sale lines; alternate units with conversion; batch or serial per item, not both) |
 | Windows and Linux desktop app | Top paid tier | Phase 3 (1.0) | W L | Stable; EXE, MSI, portable ZIP, DEB, and tar.gz packages ship; code signing pending |
-| Silent print, bulk print, bulk PDF/ZIP export, export notification | Top paid tier (desktop) | Phase 3 (1.0) | W L | Mostly done; default printer only, and the OS notification covers bulk export and bulk print only (silent print setting, tray notification, portable mode, Ctrl+K palette; ESC/POS thermal printing on all surfaces) |
+| Silent print, bulk print, bulk PDF/ZIP export, export notification | Top paid tier (desktop) | Phase 3 (1.0) | W L | Mostly done; the export notification is missing on Android 13 and later (silent print setting, tray notification, portable mode, Ctrl+K palette; ESC/POS thermal printing on all surfaces) |
 | Purchase orders, sales orders, delivery challans, reverse charge | Paid tiers | Phase 7 | A W L C | Done (orders with partial conversion and status; CLI `order` commands) |
 | Recurring invoices (unlimited) and automated reminders | Paid tiers with schedule limits | Phase 7 | A W L | Recurring invoices done (unlimited; made on app open, no OS background job); editable reminder message done; automated reminders planned |
-| Staff users, roles, CA seat, activity log | Paid tiers | Phase 7 | A W L S C | Done locally (users with PINs, schema v16; Owner/Manager/Cashier/Accountant roles enforced in shared code; deactivation; activity log and sales/day book by user); some master changes are not logged yet; roles on the server planned (S2) |
+| Staff users, roles, CA seat, activity log | Paid tiers | Phase 7 | A W L S C | Done locally (users with PINs, schema v16; Owner/Manager/Cashier/Accountant roles enforced in shared code; deactivation; activity log and sales/day book by user); roles on the server planned (S2) |
 | Multi-currency and export billing | Paid tiers | Phase 7 | A W L | Done (export/SEZ invoices in a foreign currency with an exchange rate, schema v15; GST, ledger and returns in rupees; both currencies printed) |
 | GSTR-3B and GSTR-2 working reports, CA report pack | Paid tiers | Phase 7 | A W L C | Done: GSTR-3B summary, GSTR-2 working, CA pack ZIP (app and `report ca-pack`) |
 | POS counter workflow (held bills, multi-tender, keyboard) | Top paid tier | Phase 7 | A W L | Done (item-first counter screen, held bills persisted in schema v14, cash/UPI/card/bank split with change, F-key shortcuts, tablet layout, thermal receipt) |

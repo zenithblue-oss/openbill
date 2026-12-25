@@ -3,6 +3,7 @@ package app.openbill.core.data
 import app.openbill.core.database.AuditTriggers
 import app.openbill.core.database.DatabaseTransactionRunner
 import app.openbill.core.database.OpenBillDatabase
+import app.openbill.core.database.VoucherNumberSequenceEntity
 import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.FinancialYear
 import app.openbill.core.domain.model.Firm
@@ -16,6 +17,7 @@ import app.openbill.core.domain.repository.SyncActiveException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -139,10 +141,27 @@ class RoomFirmRepository(
         for (sequence in sequences.allYears(firmId, type)) {
             // A late invoice of a finished year keeps that year's prefix.
             if (financialYears.findById(sequence.financialYearId)?.let { it.endDate < today } == true) continue
-            val stem = VoucherNumbering.format(prefix, 1L, 1).dropLast(1)
-            val used = database.voucherDao().numbersIn(firmId, type, sequence.financialYearId)
-                .filter { it.startsWith(stem) }.mapNotNull { it.removePrefix(stem).toLongOrNull() }.maxOrNull() ?: 0L
-            sequences.upsert(sequence.copy(prefix = prefix, nextNumber = maxOf(sequence.nextNumber, used + 1L), updatedAt = at.toEpochMillis()))
+            sequences.upsert(sequence.copy(prefix = prefix, nextNumber = goOnFrom(sequence, prefix), updatedAt = at.toEpochMillis()))
+        }
+    }
+
+    /** The counter of [sequence] under a new [prefix]: never back, and past any number that prefix has used. */
+    private suspend fun goOnFrom(sequence: VoucherNumberSequenceEntity, prefix: String): Long {
+        val stem = VoucherNumbering.format(prefix, 1L, 1).dropLast(1)
+        val used = database.voucherDao().numbersIn(sequence.firmId, sequence.documentType, sequence.financialYearId)
+            .filter { it.startsWith(stem) }.mapNotNull { it.removePrefix(stem).toLongOrNull() }.maxOrNull() ?: 0L
+        return maxOf(sequence.nextNumber, used + 1L)
+    }
+
+    override suspend fun nextInvoiceNumber(firmId: String, invoicePrefix: String, date: LocalDate): String {
+        val prefix = VoucherNumbering.seriesPrefix(invoicePrefix, database.syncDao().state()?.series)
+        val year = financialYears.observeForFirm(firmId).first().firstOrNull { date.toString() in it.startDate..it.endDate }
+        val sequence = year?.let { database.voucherNumberSequenceDao().get(firmId, VoucherType.SALE.documentTypeCode(), it.id) }
+        return when {
+            sequence == null -> VoucherNumbering.format(prefix, 1L, 4)
+            // An unchanged prefix is not saved again, so the counter goes on exactly as it is.
+            invoicePrefix.trimEnd() == settings.findByFirm(firmId)?.invoicePrefix?.trimEnd() -> VoucherNumbering.format(sequence.prefix, sequence.nextNumber, sequence.padding)
+            else -> VoucherNumbering.format(prefix, goOnFrom(sequence, prefix), sequence.padding)
         }
     }
 

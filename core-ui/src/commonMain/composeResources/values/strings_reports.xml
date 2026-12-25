@@ -4,6 +4,7 @@
     <string name="rep_custom">Custom</string>
     <string name="rep_from">From</string>
     <string name="rep_to">To</string>
+    <string name="rep_all_parties">All parties</string>
     <string name="rep_apply_range">Apply range</string>
     <string name="rep_export_cancelled">Export cancelled</string>
     <string name="rep_export_failed">Export failed</string>

@@ -44,7 +44,7 @@ class TranslationsTest {
         "invoice/InvoiceEditorScreen.kt", "invoice/InvoiceDetailScreen.kt", "invoice/InvoiceListScreen.kt", "invoice/DocumentFieldsEditor.kt",
         "invoice/ChargesEditor.kt", "parties/PartyScreens.kt", "items/ItemScreens.kt", "inventory/InventoryScreens.kt",
         "sync/SyncServerScreen.kt", "pos/PosScreen.kt", "more/MoreScreen.kt", "money/MoneyEditorScreen.kt", "money/MoneyScreen.kt",
-        "reports/ReportScreens.kt", "reports/BooksScreens.kt", "recurring/RecurringScreens.kt", "more/CsvSection.kt", "more/BackupSection.kt",
+        "reports/ReportScreens.kt", "reports/BooksScreens.kt", "recurring/RecurringScreens.kt", "more/CsvSection.kt", "more/RecycleBin.kt", "more/BackupSection.kt",
     )
 
     @Test

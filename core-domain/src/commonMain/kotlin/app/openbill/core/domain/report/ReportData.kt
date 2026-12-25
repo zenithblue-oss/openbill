@@ -80,8 +80,7 @@ class ReportData(
 
     /** Posted vouchers of the period, oldest first. */
     val posted: List<Voucher> by lazy {
-        vouchers.filter { it.status == VoucherStatus.POSTED }
-            .sortedWith(compareBy<Voucher>({ it.date }, { it.number ?: "" }, { it.id }))
+        vouchers.filter { it.status == VoucherStatus.POSTED }.sortedWith(OLDEST_FIRST)
     }
 
     fun partyName(id: String?): String = id?.let { partyById[it]?.name } ?: ""
@@ -89,6 +88,8 @@ class ReportData(
     /** Tally ledger name by party id; see [TallyXml.partyNames]. */
     internal val tallyPartyNames: Map<String, String> by lazy { TallyXml.partyNames(parties) }
 }
+
+internal val OLDEST_FIRST: Comparator<Voucher> = compareBy({ it.date }, { it.number ?: "" }, { it.id })
 
 /** Party master opening balance, signed: positive = they owe us. */
 val Party.signedOpening: Money

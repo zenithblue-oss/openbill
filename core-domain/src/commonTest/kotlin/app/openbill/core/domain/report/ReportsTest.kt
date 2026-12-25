@@ -11,6 +11,7 @@ import app.openbill.core.domain.model.AccountCode
 import app.openbill.core.domain.model.Batch
 import app.openbill.core.domain.model.StockMovement
 import app.openbill.core.domain.model.VoucherStatus
+import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.model.booksLockedThrough
 import app.openbill.core.domain.model.requireBooksOpen
 import app.openbill.core.domain.repository.Repositories
@@ -41,6 +42,17 @@ class ReportsTest {
         assertEquals(Money.parse("121400.00"), t.total("taxable"))
         assertEquals(ledgerNet(AccountCode.AR), t.total("total"))
         assertEquals(-ledgerNet(AccountCode.OUTPUT_GST), t.total("cgst") + t.total("sgst") + t.total("igst") + t.total("cess"))
+    }
+
+    @Test
+    fun salesRegisterFiltersByPartyStatusAndType() {
+        fun numbers(filter: RegisterFilter) = Reports.register(data, sales = true, filter).rows.map { it[2] }
+        assertEquals(listOf("INV-0001", "CN-0001"), numbers(RegisterFilter(partyId = "P1")))
+        assertEquals(listOf("INV-0004"), numbers(RegisterFilter(status = VoucherStatus.CANCELLED)))
+        assertEquals(listOf("CN-0001"), numbers(RegisterFilter(type = VoucherType.CREDIT_NOTE)))
+        val t = Reports.register(data, sales = true, RegisterFilter("P1", VoucherStatus.POSTED, VoucherType.CREDIT_NOTE))
+        assertEquals("Sales register: Acme Stores, Credit note", t.title)
+        assertEquals(Money.parse("-100.00"), t.total("taxable"), "totals of the listed rows only")
     }
 
     @Test
@@ -249,10 +261,18 @@ class ReportsTest {
         assertEquals(ReportPeriod(LocalDate(2026, 4, 1), LocalDate(2027, 3, 31)), PeriodPreset.THIS_FY.resolve(LocalDate(2026, 10, 26)))
         assertEquals(ReportPeriod(LocalDate(2026, 10, 1), LocalDate(2026, 12, 31)), PeriodPreset.THIS_QUARTER.resolve(LocalDate(2026, 10, 26)))
         assertEquals(ReportPeriod(LocalDate(2026, 9, 1), LocalDate(2026, 9, 30)), PeriodPreset.LAST_MONTH.resolve(LocalDate(2026, 10, 26)))
+        assertEquals(ReportPeriod(LocalDate(2026, 10, 26), LocalDate(2026, 11, 1)), PeriodPreset.THIS_WEEK.resolve(LocalDate(2026, 11, 1)), "Monday to Sunday")
         assertEquals("102026", data.period.returnPeriod)
         val lock = booksLockedThrough(LocalDate(2026, 6, 30), LocalDate(2026, 3, 31))
         assertEquals(LocalDate(2026, 6, 30), lock)
         assertFailsWith<IllegalArgumentException> { requireBooksOpen(LocalDate(2026, 6, 30), lock) }
         requireBooksOpen(LocalDate(2026, 7, 1), lock)
+    }
+
+    @Test
+    fun customUnitsGetTheirGstCode() {
+        assertEquals(listOf("BDL", "SQF", "BDL"), listOf("BDL", "sqf", " Bdl. ").map { Gstr1.uqcOf(it) })
+        assertEquals(listOf("OTH", "OTH", "OTH"), listOf(null, "", "Tray").map { Gstr1.uqcOf(it) })
+        assertEquals("NOS", Gstr1.uqcOf("NOS"))
     }
 }

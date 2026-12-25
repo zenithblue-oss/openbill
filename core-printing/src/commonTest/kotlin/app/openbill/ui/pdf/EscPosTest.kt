@@ -12,13 +12,15 @@ import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.ui.invoice.InvoiceDocument
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
 class EscPosTest {
-    private val doc = InvoiceDocument(
+    internal val doc = InvoiceDocument(
         fileStem = "INV-1",
         title = "Tax Invoice",
         statusNote = null,
@@ -52,6 +54,32 @@ class EscPosTest {
     @Test
     fun receipt58MatchesGolden() {
         assertEquals(GOLDEN_58, EscPos.receipt(doc, Paper.THERMAL_58).show())
+    }
+
+    @Test
+    fun aReturnWithoutItemsHasNoDoubledRule() {
+        val lines = EscPos.receipt(doc.copy(lines = emptyList()), Paper.THERMAL_58).show().lines()
+        assertTrue(lines.zipWithNext().none { (a, b) -> a.startsWith("---") && b.startsWith("---") }, lines.joinToString("\n"))
+    }
+
+    @Test
+    fun rasterCropsTheMarginsAndSplitsIntoBands() {
+        val width = EscPos.pagePixels(Paper.THERMAL_58)
+        val skip = (width - 384) / 2
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val pixels = IntArray(width * 140) { white }
+        pixels[skip - 1] = black // in the margin: not printed
+        pixels[skip] = black
+        pixels[129 * width + skip + 383] = black // the last printed row: the 10 white ones below are dropped
+        val firstBand = ByteArray(48 * 128).also { it[0] = 0x80.toByte() }
+        val secondBand = ByteArray(48 * 2).also { it[it.lastIndex] = 1 }
+        fun bytes(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
+        val expected = bytes(0x1B, 0x40, 0x1D, 0x76, 0x30, 0, 48, 0, 128, 0) + firstBand +
+            bytes(0x1D, 0x76, 0x30, 0, 48, 0, 2, 0) + secondBand + bytes(0x0A, 0x0A, 0x0A, 0x1D, 0x56, 0x42, 0)
+        assertContentEquals(expected, EscPos.raster(pixels, width, 140, Paper.THERMAL_58))
+        assertTrue(EscPos.isPicture(expected))
+        assertFalse(EscPos.isPicture(EscPos.receipt(doc, Paper.THERMAL_58)))
     }
 
     @Test

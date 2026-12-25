@@ -55,6 +55,22 @@ interface VoucherDao {
         limit: Int,
     ): Flow<List<VoucherEntity>>
 
+    /** The register's vouchers; `+` keeps the planner on the (firmId, date) index, as in [observePage]. */
+    @Query(
+        "SELECT * FROM vouchers WHERE firmId = :firmId AND deletedAt IS NULL " +
+            "AND date >= :fromDate AND date <= :toDate AND +type IN (:types) AND +status = :status " +
+            "AND (:partyId IS NULL OR partyId = :partyId) " +
+            "ORDER BY date DESC, createdAt DESC, id",
+    )
+    fun observeRegister(
+        firmId: String,
+        types: List<String>,
+        status: String,
+        partyId: String?,
+        fromDate: String,
+        toDate: String,
+    ): Flow<List<VoucherEntity>>
+
     @Query(
         "SELECT status, COUNT(*) AS count, COALESCE(SUM(total), 0) AS total FROM vouchers " +
             "WHERE firmId = :firmId AND deletedAt IS NULL AND type IN (:types) " +

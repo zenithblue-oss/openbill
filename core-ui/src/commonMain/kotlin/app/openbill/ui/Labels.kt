@@ -75,6 +75,8 @@ import app.openbill.ui.res.lbl_period_last_fy
 import app.openbill.ui.res.lbl_period_last_month
 import app.openbill.ui.res.lbl_period_this_fy
 import app.openbill.ui.res.lbl_period_this_month
+import app.openbill.ui.res.lbl_period_this_week
+import app.openbill.ui.res.lbl_period_today
 import app.openbill.ui.res.lbl_period_this_quarter
 import app.openbill.ui.res.lbl_report_batch_expiry
 import app.openbill.ui.res.lbl_report_cash_bank_book
@@ -185,6 +187,8 @@ fun PaymentMethod.labelRes(): StringResource = when (this) {
 }
 
 fun PeriodPreset.labelRes(): StringResource = when (this) {
+    PeriodPreset.TODAY -> Res.string.lbl_period_today
+    PeriodPreset.THIS_WEEK -> Res.string.lbl_period_this_week
     PeriodPreset.THIS_MONTH -> Res.string.lbl_period_this_month
     PeriodPreset.LAST_MONTH -> Res.string.lbl_period_last_month
     PeriodPreset.THIS_QUARTER -> Res.string.lbl_period_this_quarter

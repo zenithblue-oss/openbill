@@ -300,6 +300,7 @@ fun MoreScreen(
                             store.putString(KEY_SILENT_PRINT, it.toString())
                         },
                     )
+                    if (silent) SilentPrinterRow(container.platform)
                     if (container.platform.supportsThermalPrint) {
                         var baud by remember { mutableStateOf(store.getString(app.openbill.ui.settings.KEY_THERMAL_BAUD).orEmpty()) }
                         ListItem(

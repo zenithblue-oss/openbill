@@ -76,6 +76,8 @@
     <string name="ipdf_share_pdf">Share PDF</string>
     <string name="ipdf_more_actions">More actions</string>
     <string name="ipdf_thermal_printer">Thermal printer</string>
+    <string name="ipdf_receipt_as_picture">Print full receipt as a picture</string>
+    <string name="ipdf_receipt_as_picture_supporting">With Hindi, logo, UPI QR, notes and terms, which plain text leaves out. Slower, and not every printer can do it.</string>
     <string name="ipdf_no_printer_found">No printer found. Pair the printer or connect it first.</string>
     <string name="ipdf_no_printer_access">No printer access</string>
     <string name="ipdf_saved_as_default">Saved as the default for new PDFs</string>

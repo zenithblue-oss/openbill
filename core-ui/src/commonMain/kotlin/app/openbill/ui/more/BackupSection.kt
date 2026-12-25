@@ -102,7 +102,7 @@ class BackupSummary(
     val password: String? = null,
 )
 
-/** The chosen file is damaged or no OpenBill backup. The message is technical and goes to the diagnostics only. */
+/** The chosen file is damaged or no OpenBill backup. The message is technical and is not shown. */
 class DamagedBackupException(cause: Throwable) : Exception(cause.message, cause)
 
 /** [createdAt] (an ISO instant from the backup) as local date and time; as it is when unreadable. */
@@ -134,9 +134,9 @@ interface BackupService {
 /** Setting in which a shell that restarts after a restore leaves the [restoreFailedText], for [RestoreFailedNotice]. */
 const val KEY_RESTORE_ERROR = "backup.restoreError"
 
-/** What the user reads after a failed restore: [userReason], or no reason. [detail] can hold paths, so it only goes to the diagnostics. */
-suspend fun restoreFailedText(store: app.openbill.ui.settings.SettingsStore, userReason: String?, detail: String): String {
-    app.openbill.ui.notify.InboxController(store).recordError(kotlin.time.Clock.System.now(), "Restore failed: $detail")
+/** What the user reads after a failed restore: [userReason], or no reason. [e] goes to the diagnostics, with [kind] saying which failure it was. */
+suspend fun restoreFailedText(store: app.openbill.ui.settings.SettingsStore, userReason: String?, e: Throwable, kind: Enum<*>? = null): String {
+    app.openbill.ui.notify.InboxController(store).recordError(kotlin.time.Clock.System.now(), app.openbill.ui.notify.ErrorCode.RESTORE, e, kind)
     return getString(Res.string.bak_restore_failed_message, userReason ?: getString(Res.string.bak_something_went_wrong))
 }
 
@@ -201,7 +201,7 @@ fun BackupSection(listColors: ListItemColors, container: app.openbill.ui.AppCont
             }.getOrElse { e ->
                 val text = if (e is DamagedBackupException) getString(Res.string.bak_damaged_file) else e.message ?: getString(Res.string.bak_something_went_wrong)
                 container?.let { c ->
-                    c.inbox.recordError(c.now(), "${if (creating) "Backup" else "Restore"} failed: ${e.message ?: text}")
+                    c.inbox.recordError(c.now(), if (creating) app.openbill.ui.notify.ErrorCode.BACKUP else app.openbill.ui.notify.ErrorCode.RESTORE, e)
                     if (creating) c.inbox.addEvent(null, app.openbill.ui.notify.InboxCategory.BACKUP, c.now(), "Backup failed", text)
                 }
                 text

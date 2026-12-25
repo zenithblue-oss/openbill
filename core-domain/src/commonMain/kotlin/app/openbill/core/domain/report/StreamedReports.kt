@@ -32,20 +32,22 @@ suspend fun Repositories.reportMasters(firmId: String, period: ReportPeriod, par
 /**
  * Calls [block] for each [days]-day slice of [masters]' period, oldest first, with the slice's
  * non-deleted vouchers and, if [withJournal], their journal lines (in account order, as the
- * full snapshot has them).
+ * full snapshot has them). With a [register], only the vouchers it lists.
  */
 suspend fun Repositories.forEachReportSlice(
     masters: ReportData,
     withJournal: Boolean = false,
     days: Int = 7,
+    register: Reports.Register? = null,
     block: suspend (ReportData) -> Unit,
 ) {
-    masters.period.slices(days).forEach { block(loadSlice(masters, it, withJournal)) }
+    masters.period.slices(days).forEach { block(loadSlice(masters, it, withJournal, register)) }
 }
 
-private suspend fun Repositories.loadSlice(masters: ReportData, slice: ReportPeriod, withJournal: Boolean): ReportData {
+private suspend fun Repositories.loadSlice(masters: ReportData, slice: ReportPeriod, withJournal: Boolean, register: Reports.Register? = null): ReportData {
     val accountOrder = masters.accounts.withIndex().associate { it.value.id to it.index }
-    val list = vouchers.observeVouchers(masters.firm.id, slice.from, slice.to).first().filter { it.deletedAt == null }
+    val list = if (register == null) vouchers.observeVouchers(masters.firm.id, slice.from, slice.to).first().filter { it.deletedAt == null }
+    else vouchers.observeRegister(masters.firm.id, register.types, register.filter.status, register.filter.partyId, slice.from, slice.to).first()
     val journal = if (!withJournal) emptyList() else {
         val byId = list.associateBy { it.id }
         ledger.journalEntriesForVouchers(list.filter { it.status == VoucherStatus.POSTED }.map { it.id })
@@ -64,8 +66,8 @@ private suspend fun Repositories.loadSlice(masters: ReportData, slice: ReportPer
  * Register rows a page at a time for the on-screen table: only the current week's vouchers are
  * loaded, and the rows come out exactly as in [Reports.register]. Not thread-safe.
  */
-class RegisterPager internal constructor(private val repos: Repositories, private val masters: ReportData, sales: Boolean) {
-    private val register = Reports.Register(masters, sales)
+class RegisterPager internal constructor(private val repos: Repositories, private val masters: ReportData, sales: Boolean, filter: RegisterFilter) {
+    private val register = Reports.Register(masters, sales, filter)
     val title get() = register.title
     val columns get() = register.columns
     private val slices = masters.period.slices().iterator()
@@ -74,39 +76,39 @@ class RegisterPager internal constructor(private val repos: Repositories, privat
 
     suspend fun next(limit: Int = REGISTER_PAGE): List<List<String>> {
         while (pending.size < limit && slices.hasNext()) {
-            val slice = repos.loadSlice(masters, slices.next(), false)
-            slice.posted.filter { it.type in register.types }.mapTo(pending) { it to slice }
+            val slice = repos.loadSlice(masters, slices.next(), false, register)
+            register.vouchers(slice).mapTo(pending) { it to slice }
         }
         return List(minOf(limit, pending.size)) { pending.removeFirst().let { (v, slice) -> register.row(v, slice) } }
     }
 }
 
-suspend fun Repositories.registerPager(firmId: String, period: ReportPeriod, sales: Boolean) =
-    RegisterPager(this, reportMasters(firmId, period), sales)
+suspend fun Repositories.registerPager(firmId: String, period: ReportPeriod, sales: Boolean, filter: RegisterFilter = RegisterFilter()) =
+    RegisterPager(this, reportMasters(firmId, period, listOfNotNull(filter.partyId)), sales, filter)
 
 /**
  * Totals row of the register without keeping any rows; same figures as [Reports.register].
  * shortcut: tax heads are derived per voucher (rounding, place of supply), so this walks the
  * period week by week instead of one SQL SUM; swap for SQL if heads are ever stored.
  */
-suspend fun Repositories.registerTotals(firmId: String, period: ReportPeriod, sales: Boolean): List<String> {
+suspend fun Repositories.registerTotals(firmId: String, period: ReportPeriod, sales: Boolean, filter: RegisterFilter = RegisterFilter()): List<String> {
     val masters = reportMasters(firmId, period)
-    val r = Reports.Register(masters, sales)
-    forEachReportSlice(masters) { slice -> slice.posted.filter { it.type in r.types }.forEach { r.row(it, slice) } }
+    val r = Reports.Register(masters, sales, filter)
+    forEachReportSlice(masters, register = r) { slice -> r.vouchers(slice).forEach { r.row(it, slice) } }
     return r.totals()
 }
 
 /** The sales or purchase register of [period] as CSV, exactly as `Reports.register(...).toCsv()`; progress counts weeks. */
-suspend fun Repositories.writeRegisterCsv(firmId: String, period: ReportPeriod, sales: Boolean, out: Appendable, onProgress: OnProgress = {}) {
+suspend fun Repositories.writeRegisterCsv(firmId: String, period: ReportPeriod, sales: Boolean, out: Appendable, onProgress: OnProgress = {}, filter: RegisterFilter = RegisterFilter()) {
     onProgress(Progress("Reading masters"))
     val masters = reportMasters(firmId, period)
-    val r = Reports.Register(masters, sales)
+    val r = Reports.Register(masters, sales, filter)
     val weeks = period.slices().size.toLong()
     var done = 0L
     out.append(ReportTable.csvRow(r.columns.map { it.label })).append("\r\n")
     onProgress(Progress(REGISTER_STAGE, 0, weeks))
-    forEachReportSlice(masters) { slice ->
-        slice.posted.filter { it.type in r.types }.forEach { out.append(ReportTable.csvRow(r.row(it, slice))).append("\r\n") }
+    forEachReportSlice(masters, register = r) { slice ->
+        r.vouchers(slice).forEach { out.append(ReportTable.csvRow(r.row(it, slice))).append("\r\n") }
         onProgress(Progress(REGISTER_STAGE, ++done, weeks))
     }
     out.append(ReportTable.csvRow(r.totals())).append("\r\n")

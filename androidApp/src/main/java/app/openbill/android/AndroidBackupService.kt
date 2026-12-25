@@ -17,6 +17,7 @@ import app.openbill.ui.more.BackupSummary
 import app.openbill.ui.more.DamagedBackupException
 import app.openbill.ui.more.KEY_RESTORE_ERROR
 import app.openbill.ui.more.restoreFailedText
+import app.openbill.ui.notify.ExportNotice
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +56,7 @@ class AndroidBackupService(
                 tmp.delete()
             }
         }
+        notifyBackup("Backup saved: $name", uri)
         return "Backup saved"
     }
 
@@ -63,7 +65,13 @@ class AndroidBackupService(
         withContext(Dispatchers.IO) {
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("Could not open the chosen location")
         }
+        notifyBackup("Saved $fileName", uri)
         return "Saved $fileName"
+    }
+
+    private suspend fun notifyBackup(text: String, file: Uri) {
+        val store = (context.applicationContext as OpenBillApplication).platformServices.settingsStore
+        if (ExportNotice.backupsOn(store)) notifyExport(context, text, file)
     }
 
     private fun verify(file: File, password: String?, onProgress: OnProgress) = try {
@@ -98,7 +106,7 @@ class AndroidBackupService(
             runCatching { OpenBillBackup.restore(file, androidDataLocation(context, databaseName), OPENBILL_DATABASE_VERSION, password = summary.password?.toCharArray(), onProgress = { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
                 .onFailure { e ->
                     val store = (context.applicationContext as OpenBillApplication).platformServices.settingsStore
-                    val text = restoreFailedText(store, (e as? BackupException)?.userMessage, e.message ?: e.toString())
+                    val text = restoreFailedText(store, (e as? BackupException)?.userMessage, e, (e as? BackupException)?.kind)
                     // The settings store's file; commit, not apply, because the process ends below (it also writes out the diagnostics entry).
                     context.getSharedPreferences("openbill_ui", Context.MODE_PRIVATE).edit().putString(KEY_RESTORE_ERROR, text).commit()
                 }

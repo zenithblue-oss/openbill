@@ -3,6 +3,43 @@
 All notable changes to OpenBill. Versions follow the git tags; release notes live in
 [docs/releases](docs/releases).
 
+## Unreleased
+
+New features:
+
+- Items: SKU, MRP and wholesale price in the item form. MRP and wholesale price are stored, but not
+  yet used on bills.
+- Units: add your own units. A short name that is an official GST unit code is used in GSTR-1. Others
+  are reported as OTH.
+- Recycle bin: removed parties and items are listed too, with a preview. An item is not restored while
+  another item uses its barcode or SKU.
+- Logo and signature: crop the picture after choosing it, or use the whole image. Photos taken with a
+  turned phone are upright.
+- Direct thermal printing can print the full receipt as a picture, with Hindi, logo, UPI QR, notes and
+  terms. The switch is in the printer dialog and is off by default. Not every printer can do it.
+- Desktop: printing without a dialog can use a chosen printer.
+- A notification after exports and backups, with a way to show the file in its folder (desktop, and
+  Android 8 to 12).
+- An invoice or POS bill you have not saved yet is no longer lost when Android closes OpenBill in the
+  background. It is there again when you return to the app, and only for the same user and business.
+- The sales card on the invoice list shows today, this week, this month or a range you choose.
+  Cashiers see this month only.
+- The invoice list can show only GST invoices or only credit notes.
+- The sales register can be filtered by party, status and type, and its CSV, JSON and PDF exports
+  contain the same filtered rows.
+- Business details show the real number your next invoice will get, also while you change the prefix.
+
+Improvements:
+
+- The diagnostics export lists the last 50 errors from all main parts of the app: only time, place,
+  error code and error type.
+- Activity log: changes to accounts, godowns, units, categories and recurring schedules, and bank
+  clearing, are now logged with the user. Entries show the name of the record.
+
+Fixes:
+
+- A return of freight alone no longer prints "Items 0 / Total qty" or a doubled line in text receipts.
+
 ## 1.1.1 - 2026-12-25
 
 Please check after the update:

@@ -9,8 +9,14 @@ import app.openbill.ui.res.aset_theme_system
 import app.openbill.ui.res.aset_theme_light
 import app.openbill.ui.res.aset_theme_dark
 
-/** Device setting: "true" sends Print straight to the default printer (desktop). */
+/** Device setting: "true" sends Print straight to a printer without a dialog (desktop). */
 const val KEY_SILENT_PRINT = "print.silent"
+
+/** Device setting: name of the printer for [KEY_SILENT_PRINT]; blank = the system default printer. */
+const val KEY_SILENT_PRINTER = "print.silentPrinter"
+
+/** Device setting: "true" sends thermal receipts as a picture; off by default, because it is slower and not every printer can. */
+const val KEY_THERMAL_PICTURE = "print.thermalPicture"
 
 /** Device setting: serial thermal printer speed set with `stty` on Linux; blank = leave the port as is. */
 const val KEY_THERMAL_BAUD = "print.thermalBaud"

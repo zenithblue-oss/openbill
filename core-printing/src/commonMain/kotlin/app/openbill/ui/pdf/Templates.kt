@@ -697,8 +697,10 @@ class CounterLayout(input: LayoutInput, paper: Paper, copy: String?) : BaseLayou
         val lab = ts(7.4f, color = Ink.MUTED)
         val v = ts(7.4f, color = Ink.BLACK)
         val leftContent = Block.stack(
-            listOf(
-                kvBlock(listOf("Items" to doc.itemCount.toString(), "Total qty" to doc.totalQuantity), 120f * k, lab, v.bold(), valueX = 50f * k),
+            listOfNotNull(
+                // A return of freight alone has no items to count.
+                if (doc.lines.isEmpty()) null
+                else kvBlock(listOf("Items" to doc.itemCount.toString(), "Total qty" to doc.totalQuantity), 120f * k, lab, v.bold(), valueX = 50f * k),
                 wordsBlock(leftW - 2 * pad, ts(6.8f, FontRole.BOLD, Ink.MUTED), ts(7.4f, FontRole.BOLD, Ink.BLACK)),
                 paymentBlock(leftW - 2 * pad, ts(6.8f, FontRole.BOLD, Ink.MUTED), lab, v.bold(), qrSize = 54f * k),
             ),

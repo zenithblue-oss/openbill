@@ -45,6 +45,14 @@ class InMemoryCatalogRepository : CatalogRepository {
         }
     }
 
+    override fun observeDeletedItems(firmId: String): Flow<List<Item>> =
+        items.map { values -> values.filter { it.firmId == firmId && it.deletedAt != null }.sortedByDescending { it.deletedAt } }
+
+    override suspend fun restoreItem(id: String, at: Instant) {
+        requireCodesFree(findItem(id)?.takeIf { it.deletedAt != null } ?: return)
+        items.update { current -> current.map { if (it.id == id) it.copy(deletedAt = null, updatedAt = at) else it } }
+    }
+
     override suspend fun searchItems(firmId: String, query: String): List<Item> {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return emptyList()

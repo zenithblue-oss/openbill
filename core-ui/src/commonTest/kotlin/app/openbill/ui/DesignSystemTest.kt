@@ -4,6 +4,7 @@ import app.openbill.core.domain.model.Firm
 import app.openbill.core.domain.model.FirmSettings
 import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.PartyType
+import app.openbill.core.domain.model.UnitOfMeasure
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
@@ -16,6 +17,9 @@ import app.openbill.ui.format.PickerDates
 import app.openbill.ui.invoice.LineForm
 import app.openbill.ui.invoice.LineRules
 import app.openbill.ui.invoice.SalesSummary
+import app.openbill.core.domain.report.PeriodPreset
+import app.openbill.core.domain.report.ReportPeriod
+import app.openbill.ui.items.CustomUnits
 import app.openbill.ui.items.ItemForm
 import app.openbill.ui.items.ItemRules
 import app.openbill.ui.more.SampleData
@@ -199,6 +203,22 @@ class DesignSystemTest {
         val base = ItemForm(loaded = true, name = "Rice", unitId = "u1")
         assertFalse(ItemRules.hasChanges(base, base.copy(saving = true, errors = mapOf("name" to UiText(Res.string.val_required)))))
         assertTrue(ItemRules.hasChanges(base, base.copy(gstRate = Rate.ofPercent(5))))
+        assertTrue(ItemRules.hasChanges(base, base.copy(sku = "R-1")))
+    }
+
+    @Test
+    fun itemFormChecksMrpAndWholesalePrice() {
+        val base = ItemForm(loaded = true, name = "Rice", unitId = "u1")
+        assertTrue(ItemRules.validate(base.copy(mrp = "120", wholesalePrice = "90.50")).isEmpty())
+        assertEquals(setOf("mrp", "wholesale"), ItemRules.validate(base.copy(mrp = "12x", wholesalePrice = "abc")).keys)
+    }
+
+    @Test
+    fun customUnitsNeedAFreeNameAndShortName() {
+        val units = listOf(UnitOfMeasure("u1", "f", "Pieces", "PCS", createdAt = at, updatedAt = at))
+        assertTrue(CustomUnits.validate("Bundles", "BDL", units).isEmpty())
+        assertEquals(setOf("name", "symbol"), CustomUnits.validate(" ", "", units).keys)
+        assertEquals(setOf("name", "symbol"), CustomUnits.validate("pieces ", "pcs", units).keys)
     }
 
     @Test
@@ -235,7 +255,7 @@ class DesignSystemTest {
     }
 
     @Test
-    fun salesSummaryCountsOnlyThisMonthsPostedSales() {
+    fun salesSummaryCountsOnlyPostedSalesOfTheChosenPeriod() {
         fun v(id: String, date: LocalDate, status: VoucherStatus, total: String, type: VoucherType = VoucherType.SALE) = Voucher(
             id = id, firmId = "f", financialYearId = "fy", type = type,
             number = if (status == VoucherStatus.DRAFT) null else "INV-$id",
@@ -254,10 +274,11 @@ class DesignSystemTest {
             v("5", LocalDate(2026, 10, 6), VoucherStatus.DRAFT, "70"),
             v("6", LocalDate(2025, 10, 6), VoucherStatus.POSTED, "70"),
         )
-        val summary = SalesSummary.of(sales, today)
-        assertEquals(Money.parse("350.50"), summary.monthTotal)
-        assertEquals(2, summary.postedThisMonth)
-        assertEquals(1, summary.drafts)
+        fun summary(preset: PeriodPreset) = SalesSummary.of(sales, preset.resolve(today))
+        assertEquals(SalesSummary(Money.parse("350.50"), posted = 2, drafts = 1), summary(PeriodPreset.THIS_MONTH))
+        assertEquals(SalesSummary(Money.parse("250.50"), posted = 1, drafts = 1), summary(PeriodPreset.THIS_WEEK), "Monday 19 to Sunday 25")
+        assertEquals(SalesSummary(Money.ZERO, posted = 0, drafts = 1), summary(PeriodPreset.TODAY))
+        assertEquals(SalesSummary(Money.parse("1349.50"), posted = 3, drafts = 1), SalesSummary.of(sales, ReportPeriod(LocalDate(2026, 9, 30), LocalDate(2026, 10, 20))))
     }
 
     // --- Line editor preview ----------------------------------------------------------------

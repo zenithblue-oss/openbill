@@ -8,9 +8,12 @@ import app.openbill.core.domain.model.PermissionDeniedException
 import app.openbill.core.domain.model.Role
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.domain.report.PeriodPreset
+import app.openbill.core.domain.report.ReportPeriod
 import app.openbill.core.model.Money
 import app.openbill.ui.invoice.LineForm
 import app.openbill.ui.invoice.LineRules
+import app.openbill.ui.invoice.salesPeriod
 import app.openbill.ui.nav.Route
 import app.openbill.ui.nav.Tab
 import app.openbill.ui.nav.showsHiddenPurchase
@@ -95,6 +98,22 @@ class RoleAccessUiTest {
         assertFailsWith<PermissionDeniedException> { vouchers.requireAttachmentAccess("bill") }
         Access.current = AppUser("u", "Asha", Role.ACCOUNTANT, pinHash = "h", createdAt = at)
         listOf("sale", "bill", "party").forEach { assertFailsWith<PermissionDeniedException>(it) { vouchers.requireAttachmentAccess(it) } }
+    }
+
+    @Test
+    fun cashierSeesOnlyThisMonthOnTheSalesCard() {
+        val today = LocalDate(2026, 12, 25)
+        val custom = "2026-01-01..2026-03-31"
+        fun signIn(role: Role) { Access.current = AppUser("u", "Ravi", role, pinHash = "h", createdAt = Instant.fromEpochMilliseconds(0)) }
+        fun choosesFreely(who: String) {
+            assertEquals(PeriodPreset.TODAY to ReportPeriod(today, today), salesPeriod("TODAY", today), who)
+            assertEquals(null to ReportPeriod(LocalDate(2026, 1, 1), LocalDate(2026, 3, 31)), salesPeriod(custom, today), who)
+        }
+        choosesFreely("owner")
+        listOf(Role.MANAGER, Role.ACCOUNTANT).forEach { signIn(it); choosesFreely(it.name) }
+        signIn(Role.CASHIER)
+        // Another user's choice left on the device does not apply.
+        listOf("TODAY", custom).forEach { assertEquals(PeriodPreset.THIS_MONTH to ReportPeriod.monthOf(today), salesPeriod(it, today), it) }
     }
 
     @Test

@@ -222,6 +222,6 @@ fun BulkItemEditDialog(container: AppContainer, firmId: String, selected: List<I
         // "Unchanged" marks nothing as selected; "No category" marks the none row.
         "category" -> ItemCategorySheet(container, firmId, when (categoryId) { null -> UNCHANGED; BulkItemEdit.NO_CATEGORY -> null; else -> categoryId }, { categoryId = it ?: BulkItemEdit.NO_CATEGORY; pick = null }, { pick = null })
         "rate" -> GstRateSheet(slabs, rate ?: Rate.ofPercent(18), { rate = it; pick = null }, { pick = null })
-        "unit" -> UnitSheet(units, unitId, { unitId = it.id; pick = null }, { pick = null })
+        "unit" -> UnitSheet(container, firmId, units, unitId, { unitId = it.id; pick = null }, { pick = null })
     }
 }

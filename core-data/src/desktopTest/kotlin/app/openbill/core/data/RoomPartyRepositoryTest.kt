@@ -9,6 +9,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -79,5 +80,11 @@ class RoomPartyRepositoryTest {
         assertTrue(repository.searchParties(party.firmId, "acme").isEmpty())
         assertEquals(ARCHIVED_AT, repository.observeParty(party.id).first()?.deletedAt)
         assertEquals(ARCHIVED_AT, repository.findParty(party.id)?.deletedAt)
+
+        assertEquals(replaced.addresses, repository.observeDeletedParties(party.firmId).first().single().addresses)
+        repository.restoreParty(party.id, POSTED_AT)
+        assertEquals(replaced.copy(updatedAt = POSTED_AT), repository.findParty(party.id))
+        assertTrue(repository.observeDeletedParties(party.firmId).first().isEmpty())
+        assertFailsWith<IllegalArgumentException>("not in the bin any more") { repository.restoreParty(party.id, POSTED_AT) }
     }
 }

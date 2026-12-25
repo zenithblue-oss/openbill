@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -153,6 +154,11 @@ fun BusinessEditScreen(
     val messages = LocalAppMessages.current
     val form = state
     LaunchedEffect(form?.rejectedSubmits) { if ((form?.rejectedSubmits ?: 0) > 0) scroll.animateScrollTo(0) }
+    val prefix = form?.invoicePrefix?.trim().orEmpty()
+    // A prefix the form refuses (blank, too long) has no next number; the field shows its error.
+    val nextNumber by produceState<String?>(null, prefix) {
+        value = if (prefix.isEmpty()) null else runCatching { container.repositories.firms.nextInvoiceNumber(session.firm.id, prefix, container.today()) }.getOrNull()
+    }
     val dirty = form != null && !form.saving && FirmSetupRules.hasChanges(model.baseline, form)
     val requestClose = { if (dirty) leaving = onDone else onDone() }
     backHandler(dirty) { leaving = onDone }
@@ -183,6 +189,7 @@ fun BusinessEditScreen(
                     onPickState = { pickState = true },
                     onPickYear = null,
                     stateLockedReason = if (model.stateLocked) stringResource(Res.string.biz_state_locked) else null,
+                    nextNumber = nextNumber,
                 )
                 if (form.stateCode != null && form.stateCode != model.originalStateCode) {
                     Text(

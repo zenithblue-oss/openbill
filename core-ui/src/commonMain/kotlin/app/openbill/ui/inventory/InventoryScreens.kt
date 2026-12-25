@@ -67,6 +67,8 @@ import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
 import app.openbill.core.model.Ulid
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
 import app.openbill.ui.components.AlertDialog
@@ -743,7 +745,7 @@ fun StockEntryScreen(
                 } else {
                     sv.adjust(id, firmId, fy.id, session.firm.stateCode, date, reason, listOf(line), { i -> "$id-$i" }, container.now())
                 }
-            }.onSuccess {
+            }.recorded(container, ErrorCode.POST_DOCUMENT).onSuccess {
                 messages?.show(if (transfer) msgTransferRecorded else msgStockAdjusted)
                 onDone()
             }.onFailure { e ->

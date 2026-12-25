@@ -71,7 +71,7 @@
 
     <!-- Dialogs -->
     <string name="party_remove_confirm_title">Remove this party?</string>
-    <string name="party_remove_confirm_message">It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after.</string>
+    <string name="party_remove_confirm_message">It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after, or restore it later in More → Recycle bin.</string>
     <string name="party_remove">Remove</string>
     <string name="party_keep">Keep</string>
     <string name="party_discard_changes_message">Your changes to this party have not been saved.</string>

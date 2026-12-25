@@ -50,6 +50,8 @@ data class ReportPeriod(val from: LocalDate, val to: LocalDate) {
 
 /** Date-range presets offered by report screens. */
 enum class PeriodPreset(val label: String) {
+    TODAY("Today"),
+    THIS_WEEK("This week"),
     THIS_MONTH("This month"),
     LAST_MONTH("Last month"),
     THIS_QUARTER("This quarter"),
@@ -58,10 +60,20 @@ enum class PeriodPreset(val label: String) {
     ;
 
     fun resolve(today: LocalDate, startMonth: Int = 4): ReportPeriod = when (this) {
+        TODAY -> ReportPeriod(today, today)
+        THIS_WEEK -> today.minus(DatePeriod(days = today.dayOfWeek.ordinal)).let { monday -> ReportPeriod(monday, monday.plus(DatePeriod(days = 6))) }
         THIS_MONTH -> ReportPeriod.monthOf(today)
         LAST_MONTH -> ReportPeriod.monthOf(today.minus(DatePeriod(months = 1)))
         THIS_QUARTER -> ReportPeriod.quarterOf(today, startMonth)
         THIS_FY -> ReportPeriod.financialYearOf(today, startMonth)
         LAST_FY -> ReportPeriod.financialYearOf(today.minus(DatePeriod(years = 1)), startMonth)
+    }
+
+    companion object {
+        /** The dashboard's sales card. */
+        val DASHBOARD = listOf(TODAY, THIS_WEEK, THIS_MONTH)
+
+        /** Report screens. */
+        val REPORTS = listOf(THIS_MONTH, LAST_MONTH, THIS_QUARTER, THIS_FY, LAST_FY)
     }
 }

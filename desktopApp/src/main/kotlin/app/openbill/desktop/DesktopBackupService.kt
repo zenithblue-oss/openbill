@@ -36,6 +36,8 @@ internal class DesktopBackupService(
     private val appVersion: String,
     /** See [DesktopPlatformServices.isLocked]. */
     private val isLocked: () -> Boolean,
+    /** Tells the operating system that a backup file was saved. */
+    private val onSaved: (text: String, file: File) -> Unit,
     private val closeDatabase: () -> Unit,
 ) : BackupService {
     override suspend fun createBackup(password: String?, onProgress: OnProgress): String? {
@@ -44,14 +46,14 @@ internal class DesktopBackupService(
         } ?: return null
         val out = if (target.name.endsWith(".zip")) target else File(target.path + ".openbill.zip")
         withContext(Dispatchers.IO) { OpenBillBackup.create(desktopDataLocation(dataDir), out, appVersion, password = password?.toCharArray(), onProgress = { stage, done, total -> onProgress(Progress(stage, done, total)) }) }
-        return "Backup saved to ${out.name}"
+        return "Backup saved to ${out.name}".also { onSaved(it, out) }
     }
 
     override suspend fun saveFile(fileName: String, bytes: ByteArray): String? {
         val target = withContext(Dispatchers.IO) { chooseFile("Save backup", FileDialog.SAVE, fileName) } ?: return null
         val out = if (target.name.endsWith(".zip")) target else File(target.path + ".openbill.zip")
         withContext(Dispatchers.IO) { out.writeBytes(bytes) }
-        return "Saved ${out.name}"
+        return "Saved ${out.name}".also { onSaved(it, out) }
     }
 
     private fun verify(file: File, password: String?, onProgress: OnProgress) = try {
@@ -77,7 +79,7 @@ internal class DesktopBackupService(
         }
         val text = result.fold(
             { "Backup restored. The previous data is kept in\n$it\n\nOpenBill will now close; start it again." },
-            { restoreFailedText(defaultSettingsStore(), (it as? BackupException)?.userMessage, it.message ?: it.toString()) + "\n\nOpenBill will now close; start it again." },
+            { restoreFailedText(defaultSettingsStore(), (it as? BackupException)?.userMessage, it, (it as? BackupException)?.kind) + "\n\nOpenBill will now close; start it again." },
         )
         // Off the EDT: restore() runs on the UI dispatcher, where invokeAndWait throws and the app would carry on with a closed database.
         withContext(Dispatchers.IO) { EventQueue.invokeAndWait { JOptionPane.showMessageDialog(Frame.getFrames().firstOrNull { it.isVisible }, text, "OpenBill", JOptionPane.INFORMATION_MESSAGE) } }

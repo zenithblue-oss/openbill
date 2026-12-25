@@ -4,6 +4,12 @@
     <string name="item_nil_rated_or_exempt">Nil-rated or exempt</string>
     <string name="item_gst_rate_label">GST rate</string>
     <string name="item_unit">Unit</string>
+    <string name="item_new_unit">New unit</string>
+    <string name="item_add_unit">Add</string>
+    <string name="item_unit_name_placeholder">e.g. Bundles</string>
+    <string name="item_unit_symbol">Short name *</string>
+    <string name="item_unit_symbol_placeholder">e.g. BDL</string>
+    <string name="item_unit_gst_code">Printed on bills. In GST returns: %1$s (OTH means other)</string>
     <string name="item_show_category">Show category</string>
 
     <!-- List & selection -->
@@ -66,7 +72,13 @@
     <string name="item_close">Close</string>
     <string name="item_sale_price_before_gst">Sale price (before GST)</string>
     <string name="item_sale_price_supporting">You can switch a line to GST-inclusive pricing on the invoice</string>
+    <string name="item_wholesale_price">Wholesale price (before GST)</string>
+    <string name="item_wholesale_price_supporting">Optional second selling price for bulk sales</string>
+    <string name="item_mrp">MRP (including GST)</string>
+    <string name="item_mrp_supporting">Optional; the maximum retail price printed on the pack</string>
     <string name="item_purchase_price">Purchase price</string>
+    <string name="item_sku">SKU / item code</string>
+    <string name="item_sku_supporting">Optional; your own code, found by item search and CSV import</string>
     <string name="item_track_stock">Track stock</string>
     <string name="item_track_stock_supporting">Purchases add stock, sales deduct it</string>
     <string name="item_batch_and_expiry">Batch and expiry</string>
@@ -89,7 +101,7 @@
 
     <!-- Dialogs & Actions -->
     <string name="item_remove_title">Remove this item?</string>
-    <string name="item_remove_description">It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after.</string>
+    <string name="item_remove_description">It will no longer appear in lists or pickers. Invoices that already use it are not changed. You can undo this right after, or restore it later in More → Recycle bin.</string>
     <string name="item_undo">Undo</string>
     <string name="item_removed">Removed %1$s</string>
     <string name="item_remove">Remove</string>

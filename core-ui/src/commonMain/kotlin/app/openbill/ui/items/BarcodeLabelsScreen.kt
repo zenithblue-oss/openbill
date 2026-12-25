@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.openbill.core.domain.model.Item
 import app.openbill.core.model.Money
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.errorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
 import app.openbill.ui.components.AppSnackbarHost
@@ -108,7 +110,7 @@ fun BarcodeLabelsScreen(
             runCatching {
                 val layout = withContext(Dispatchers.Default) { BarcodeLabels.layout(labels, container.platform.pdfFontMetrics, stock = stock) }
                 container.platform.pdfAction("Barcode-labels", layout, action)
-            }
+            }.recorded(container, action.errorCode)
                 .onSuccess { msg -> msg?.let { messages?.show(it) } }
                 .onFailure { messages?.show(getString(Res.string.bcl_could_not_action_labels, getString(action.labelRes()).lowercase(), it.message.orEmpty())) }
             busy = false

@@ -41,7 +41,29 @@ interface CatalogRepository {
 
     suspend fun archiveItem(id: String, at: Instant)
 
+    /** Removed items for the recycle bin, last removed first. */
+    fun observeDeletedItems(firmId: String): Flow<List<Item>>
+
+    /** Brings a removed item back; refused while another active item uses its barcode or SKU. */
+    suspend fun restoreItem(id: String, at: Instant)
+
     suspend fun searchItems(firmId: String, query: String): List<Item>
+
+    /** Another active item than [itemId] that has [sku], ignoring case. */
+    suspend fun findSkuOwner(firmId: String, sku: String, itemId: String?): Item? =
+        searchItems(firmId, sku).firstOrNull { it.id != itemId && it.sku.equals(sku, ignoreCase = true) }
+
+    /** The check of [restoreItem]: codes freed by the removal may have been given to another item since. */
+    suspend fun requireCodesFree(item: Item) {
+        item.barcode?.let { code ->
+            val clash = findItemByBarcode(item.firmId, code)?.takeIf { it.id != item.id && it.barcode == code }
+            require(clash == null) { "Barcode $code is now used by ${clash?.name}. Change it there first, then restore ${item.name}" }
+        }
+        item.sku?.let { sku ->
+            val clash = findSkuOwner(item.firmId, sku, item.id)
+            require(clash == null) { "SKU $sku is now used by ${clash?.name}. Change it there first, then restore ${item.name}" }
+        }
+    }
 
     /** Exact barcode match (then SKU) among the firm's active items, for scanners. */
     suspend fun findItemByBarcode(firmId: String, code: String): Item?
@@ -59,6 +81,9 @@ interface CatalogRepository {
     suspend fun findUnit(id: String): UnitOfMeasure?
 
     suspend fun saveUnit(unit: UnitOfMeasure)
+
+    /** Adds a built-in unit when a business is set up: any role may trigger it, and it is not a user's change to log. */
+    suspend fun createSystemUnit(unit: UnitOfMeasure) = saveUnit(unit)
 
     fun observeGodowns(firmId: String): Flow<List<Godown>>
 

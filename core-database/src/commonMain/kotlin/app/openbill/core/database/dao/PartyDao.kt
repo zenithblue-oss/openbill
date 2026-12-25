@@ -59,6 +59,12 @@ interface PartyDao {
     )
     suspend fun softDelete(id: String, deletedAt: Long, updatedAt: Long): Int
 
+    @Query("SELECT * FROM parties WHERE firmId = :firmId AND deletedAt IS NOT NULL ORDER BY deletedAt DESC, id")
+    fun observeDeleted(firmId: String): Flow<List<PartyEntity>>
+
+    @Query("UPDATE parties SET deletedAt = NULL, updatedAt = :at, revision = revision + 1 WHERE id = :id AND deletedAt IS NOT NULL")
+    suspend fun restore(id: String, at: Long): Int
+
     @Insert
     suspend fun insertAddress(address: PartyAddressEntity)
 
@@ -80,7 +86,7 @@ interface PartyDao {
     @Query(
         "SELECT party_addresses.* FROM party_addresses " +
             "INNER JOIN parties ON parties.id = party_addresses.partyId " +
-            "WHERE parties.firmId = :firmId AND parties.deletedAt IS NULL " +
+            "WHERE parties.firmId = :firmId " +
             "ORDER BY party_addresses.isDefault DESC, party_addresses.kind, " +
             "party_addresses.line1, party_addresses.id",
     )

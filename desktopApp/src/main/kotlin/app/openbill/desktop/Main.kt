@@ -224,5 +224,5 @@ private fun startUp(dataDir: File, platform: DesktopPlatformServices, onProgress
     sync.kick()
     val container = AppContainer(repositories, platform, sync = sync)
     platform.isLocked = { container.appLock.locked.value }
-    return container to DesktopBackupService(dataDir, platform.appVersion, platform.isLocked) { database.close() }
+    return container to DesktopBackupService(dataDir, platform.appVersion, platform.isLocked, platform::notifyBackup) { database.close() }
 }

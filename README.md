@@ -80,24 +80,23 @@ Method: every row in [docs/01-feature-inventory.md](docs/01-feature-inventory.md
 against the code on 2026-12-23. A feature counts as done only when the whole row works end to
 end; partial rows are counted separately. These are the maintainers' estimates, not a test metric.
 
-**1.0 scope: 72% done (98 of 136 P0 features; 35 more partial, 3 not started)** `██████████████░░░░░░`
-**Full parity: 61% done (168 of 277 P0+P1+P2 features; 42 more partial, 67 not started)** `████████████░░░░░░░░`
+**1.0 scope: 79% done (107 of 136 P0 features; 26 more partial, 3 not started)** `███████████████░░░░░`
+**Full parity: 65% done (179 of 277 P0+P1+P2 features; 31 more partial, 67 not started)** `████████████░░░░░░░░`
 
 An earlier version of this page said 100% of the 1.0 scope; a code review on 2026-12-23 corrected
 it. The open P1 rows need online services (sign-in, GSTIN lookup, e-invoice and e-way bill), or
-are app UI translation (invoices already print in Hindi) and gaps in the activity log, desktop app
-lock and diagnostics.
+are app UI translation (invoices already print in Hindi) and a gap in the desktop app lock.
 
 | Area | Status | Done |
 | --- | --- | --- |
 | Billing and vouchers | Invoices, quotations, proforma, challans, sales/purchase orders with partial conversion, recurring invoices, credit/debit notes, purchases, duplicate, recycle bin, restore cancelled, attachments. Open: invoice-level discount, exempt/nil/non-GST lines, number suffix, due date field, line description, discount after tax | 73% (16 / 22 P0) |
-| Parties and items | Masters, ledgers, statements, shipping addresses with ship-to GSTIN, party notes and attachments, alternate units, CSV import (one transaction) with opening stock, offline HSN/SAC search, business switcher; P1: item photos, bulk edit, custom fields, credit limit and terms, party groups, special party rates, contact picker and vCard import. Open: MRP and wholesale price entry, SKU field, custom units, restore of removed parties and items | 77% (24 / 31 P0, with inventory) |
+| Parties and items | Masters, ledgers, statements, shipping addresses with ship-to GSTIN, party notes and attachments, alternate units, CSV import (one transaction) with opening stock, offline HSN/SAC search, business switcher; P1: item photos, bulk edit, custom fields, credit limit and terms, party groups, special party rates, contact picker and vCard import. Open: use of MRP and wholesale prices on bills | 87% (27 / 31 P0, with inventory) |
 | Inventory | Godowns, batches (FEFO picker), serials (batch or serial per item), adjustments, transfers, valuation, labels, low-stock card and report. Open: global threshold and OS notification, QR labels | Counted above |
 | Payments and accounting | Payments, allocation, split tender, expenses, accounts, ageing, manual clearing, reminder templates. Open: bank statement import and matching, account deactivation, configurable ageing buckets | 71% (10 / 14 P0) |
-| Reports and GST | Registers, books, day summary, statements, stock, low stock, batch expiry, profit, GST/HSN, GSTR-1 JSON, GSTR-2/3B working, Tally XML, multi-report share/email/ZIP, CA pack. Open: sales register filters, stock summary per godown and category | 89% (17 / 19 P0) |
-| Printing and output | Templates, party balance, A4/A5/thermal PDF, print, silent print, bulk export/print with OS notification, ESC/POS thermal printing (Bluetooth, print service, serial), share with summary, share as image; P1: Hindi invoice labels, label-printer rolls, SMS/email with UPI payment link. Open: Hindi, QR and logo on direct thermal printing, terms per document type, more print toggles, chosen printer, more OS notifications | 60% (9 / 15 P0) |
+| Reports and GST | Registers, books, day summary, statements, stock, low stock, batch expiry, profit, GST/HSN, GSTR-1 JSON, GSTR-2/3B working, Tally XML, multi-report share/email/ZIP, CA pack. Open: stock summary per godown and category | 95% (18 / 19 P0) |
+| Printing and output | Templates, party balance, A4/A5/thermal PDF, print, silent print, bulk export/print with OS notification, ESC/POS thermal printing (Bluetooth, print service, serial), share with summary, share as image; P1: Hindi invoice labels, label-printer rolls, SMS/email with UPI payment link. Open: direct thermal printing tried on paper, terms per document type, more print toggles, export notification on Android 13 and later | 67% (10 / 15 P0) |
 | Data and backup | Backup/restore with attachments, password-encrypted backups, app lock (PIN with backoff, biometric on Android, desktop idle lock), daily automatic backups, portable desktop mode, local staff users with roles (owner, manager, cashier, accountant) and a per-user activity log, business erasure, CSV, Tally, GSTR-1; P1: attachment ZIP export, import from other software, notifications inbox, deep links, get-started checklist, modules screen, offline help, diagnostics | 100% (10 / 10 P0) |
-| Setup, dashboard, sharing, settings | Business profile, dashboard cards, quick actions, WhatsApp sharing, numbering, year close, audit log. Open: secure storage, backup folder and schedule choice, tax-rate screen, command palette on Android, sales summary ranges, invoice type filters | 48% (12 / 25 P0) |
+| Setup, dashboard, sharing, settings | Business profile, dashboard cards, quick actions, WhatsApp sharing, numbering, year close, audit log. Open: secure storage, backup folder and schedule choice, tax-rate screen, command palette on Android, non-GST invoice filter | 64% (16 / 25 P0) |
 | POS | Counter billing: scan or search items, Cash sale default, held bills, split tender with change, keyboard shortcuts, tablet layout, thermal receipt | 100% (5 / 5 P1) |
 | Desktop apps | Windows and Linux builds run the shared UI | Stable |
 | CLI | Direct mode: masters, invoices and PDF, orders, recurring, payments, stock, import/export, attachments, reports, GST, Tally, audit, staff sign-in with roles | C0 complete; C1-C3 work, some commands missing ([docs/11](docs/11-cli.md)) |

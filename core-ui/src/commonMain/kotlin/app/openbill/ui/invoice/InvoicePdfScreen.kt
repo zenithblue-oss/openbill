@@ -60,6 +60,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.errorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.BackHandlerSlot
 import app.openbill.ui.Session
 import app.openbill.ui.components.AlertDialog
@@ -72,6 +75,7 @@ import app.openbill.ui.components.PickerSheet
 import app.openbill.ui.labelRes
 import app.openbill.ui.titleRes
 import app.openbill.ui.descriptionRes
+import app.openbill.ui.inventory.SwitchRow
 import app.openbill.ui.pdf.CopyMode
 import app.openbill.ui.pdf.InvoiceLayout
 import app.openbill.ui.pdf.InvoicePdf
@@ -79,6 +83,7 @@ import app.openbill.ui.pdf.InvoiceTemplate
 import app.openbill.ui.pdf.PdfAction
 import app.openbill.ui.pdf.EscPos
 import app.openbill.ui.pdf.Paper
+import app.openbill.ui.settings.KEY_THERMAL_PICTURE
 import app.openbill.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -93,6 +98,8 @@ import app.openbill.ui.res.ipdf_draft
 import app.openbill.ui.res.ipdf_title
 import app.openbill.ui.res.ipdf_share_pdf
 import app.openbill.ui.res.ipdf_more_actions
+import app.openbill.ui.res.ipdf_receipt_as_picture
+import app.openbill.ui.res.ipdf_receipt_as_picture_supporting
 import app.openbill.ui.res.ipdf_thermal_printer
 import app.openbill.ui.res.ipdf_no_printer_found
 import app.openbill.ui.res.ipdf_no_printer_access
@@ -153,7 +160,7 @@ fun InvoicePdfScreen(
         val l = layout ?: return
         busy = true
         scope.launch {
-            runCatching { container.platform.invoicePdfAction(d, l, action) }
+            runCatching { container.platform.invoicePdfAction(d, l, action) }.recorded(container, action.errorCode)
                 .onSuccess { msg -> msg?.let { messages?.show(it) } }
                 .onFailure { messages?.show(getString(Res.string.ipdf_could_not_action_pdf, getString(action.labelRes()).lowercase(), it.message.orEmpty())) }
             busy = false
@@ -161,18 +168,26 @@ fun InvoicePdfScreen(
     }
 
     if (printers.isNotEmpty()) {
+        val store = container.platform.settingsStore
+        var picture by remember { mutableStateOf(store.getString(KEY_THERMAL_PICTURE) == "true") }
         AlertDialog(
             onDismissRequest = { printers = emptyList() },
             title = { Text(stringResource(Res.string.ipdf_print_receipt_mm, if (style.template.paper == Paper.THERMAL_58) "58" else "80")) },
             text = {
                 Column {
+                    SwitchRow(stringResource(Res.string.ipdf_receipt_as_picture), stringResource(Res.string.ipdf_receipt_as_picture_supporting), picture, {
+                        picture = it
+                        store.putString(KEY_THERMAL_PICTURE, it.toString())
+                    })
                     printers.forEach { p ->
                         TextButton(onClick = {
                             printers = emptyList()
                             val d = doc ?: return@TextButton
                             busy = true
                             scope.launch {
-                                runCatching { container.platform.thermalPrint(p, EscPos.receipt(d, style.template.paper)) }
+                                runCatching {
+                                    container.platform.thermalPrint(p, if (picture) InvoicePdf.thermalImage(container, firmId, d, style) else EscPos.receipt(d, style.template.paper))
+                                }.recorded(container, ErrorCode.PRINT_RECEIPT)
                                     .onSuccess { msg -> msg?.let { messages?.show(it) } }
                                     .onFailure { messages?.show(getString(Res.string.ipdf_could_not_print, it.message.orEmpty())) }
                                 busy = false

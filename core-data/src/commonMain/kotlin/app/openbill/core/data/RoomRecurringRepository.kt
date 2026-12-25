@@ -33,11 +33,23 @@ class RoomRecurringRepository(
             // Only claimOccurrence moves the latest invoice forward.
             lastVoucherId = stored.lastVoucherId ?: schedule.lastVoucherId,
         )
-        dao.upsert(merged.toEntity())
+        val entity = merged.toEntity()
+        dao.upsert(entity)
+        // The error note and the counters are the app's own bookkeeping, not a change by the user.
+        val unchanged = stored?.copy(
+            updatedAt = entity.updatedAt, lastError = entity.lastError, nextIndex = entity.nextIndex,
+            generatedCount = entity.generatedCount, lastVoucherId = entity.lastVoucherId,
+        ) == entity
+        // The template invoice says which schedule it was, also after the schedule is deleted.
+        database.auditSave(entity.firmId, "recurring_schedule", entity.id, stored == null, unchanged, voucherId = entity.templateVoucherId)
     }
 
     override suspend fun deleteSchedule(id: String) {
-        transactions.write("recurring.delete") { dao.deleteById(id) }
+        transactions.write("recurring.delete") {
+            val stored = dao.findById(id) ?: return@write
+            dao.deleteById(id)
+            database.audit(stored.firmId, "recurring_schedule", id, "recurring_schedule.deleted", voucherId = stored.templateVoucherId)
+        }
     }
 
     override suspend fun claimOccurrence(scheduleId: String, index: Int, draft: Voucher?): Boolean = transactions.write("recurring.claim") {

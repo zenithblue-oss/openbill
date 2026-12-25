@@ -257,6 +257,7 @@ fun InvoiceEditorScreen(
 ) {
     val scope = rememberCoroutineScope()
     val model = remember(voucherId) { InvoiceEditorModel(container, session, voucherId, scope, newType, returnOf) }
+    KeepUnsavedBill(model)
     val state by model.state.collectAsState()
     val doc = docLabels(state.type)
     val docTitle = stringResource(doc.title)

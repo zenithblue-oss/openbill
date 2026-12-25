@@ -45,6 +45,13 @@ class InMemoryPartyRepository : PartyRepository {
         }
     }
 
+    override fun observeDeletedParties(firmId: String): Flow<List<Party>> =
+        parties.map { values -> values.filter { it.firmId == firmId && it.deletedAt != null }.sortedByDescending { it.deletedAt } }
+
+    override suspend fun restoreParty(id: String, at: Instant) {
+        parties.update { current -> current.map { if (it.id == id && it.deletedAt != null) it.copy(deletedAt = null, updatedAt = at) else it } }
+    }
+
     override suspend fun searchParties(firmId: String, query: String): List<Party> {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return emptyList()

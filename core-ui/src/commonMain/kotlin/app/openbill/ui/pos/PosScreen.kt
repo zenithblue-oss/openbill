@@ -118,6 +118,7 @@ import app.openbill.ui.inventory.Inventory
 import app.openbill.ui.invoice.DraftLine
 import app.openbill.ui.invoice.InvoiceEditorModel
 import app.openbill.ui.invoice.InvoiceMath
+import app.openbill.ui.invoice.KeepUnsavedBill
 import app.openbill.ui.invoice.LineEditor
 import app.openbill.ui.invoice.LineForm
 import app.openbill.ui.invoice.LineRules
@@ -303,7 +304,8 @@ fun PosScreen(
     // A bill is a draft id (resumed) or null (new); the counter starts a fresh model per bill.
     var billId by rememberSaveable { mutableStateOf(voucherId) }
     var billSeq by rememberSaveable { mutableIntStateOf(0) }
-    val model = remember(billId, billSeq) { InvoiceEditorModel(container, session, billId, scope) }
+    val model = remember(billId, billSeq) { InvoiceEditorModel(container, session, billId, scope, pos = true) }
+    KeepUnsavedBill(model)
     val state by model.state.collectAsState()
     val items by remember { repos.catalog.observeItems(firm.id) }.collectAsState(initial = emptyList())
     val units by remember { repos.catalog.observeUnits(firm.id) }.collectAsState(initial = emptyList())
@@ -352,7 +354,8 @@ fun PosScreen(
 
     // New bills start on the walk-in "Cash sale" customer.
     LaunchedEffect(model) {
-        if (billId != null) return@LaunchedEffect
+        // A restored bill keeps its customer.
+        if (billId != null || (model.restored.await() && model.state.value.party != null)) return@LaunchedEffect
         runCatching {
             val (party, isNew) = PosCheckout.cashSaleParty(repos.parties.observeParties(firm.id).first(), firm.id, firm.stateCode, container.now())
             if (isNew) repos.parties.saveParty(party)

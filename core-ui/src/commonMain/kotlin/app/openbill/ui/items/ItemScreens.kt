@@ -59,7 +59,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.Item
+import app.openbill.core.domain.model.Permission
+import app.openbill.core.domain.report.Gstr1
 import app.openbill.core.domain.usecase.StockLineInput
 import app.openbill.core.domain.usecase.StockVouchers
 import app.openbill.ui.barcode.BarcodeScanButton
@@ -71,6 +74,7 @@ import androidx.compose.material3.OutlinedButton
 import app.openbill.core.domain.model.UnitOfMeasure
 import app.openbill.core.model.Money
 import app.openbill.core.model.Rate
+import app.openbill.core.model.Ulid
 import app.openbill.core.tax.GstRateSchedules
 import app.openbill.ui.AppContainer
 import app.openbill.ui.components.LocalWidthClass
@@ -125,6 +129,21 @@ import app.openbill.ui.res.val_item_alt_factor
 import app.openbill.ui.res.val_item_not_found
 import app.openbill.ui.res.val_item_could_not_remove
 import app.openbill.ui.res.val_item_could_not_save
+import app.openbill.ui.res.val_item_sku_used
+import app.openbill.ui.res.val_required
+import app.openbill.ui.res.val_unit_exists
+import app.openbill.ui.res.item_add_unit
+import app.openbill.ui.res.item_mrp
+import app.openbill.ui.res.item_mrp_supporting
+import app.openbill.ui.res.item_new_unit
+import app.openbill.ui.res.item_sku
+import app.openbill.ui.res.item_sku_supporting
+import app.openbill.ui.res.item_unit_gst_code
+import app.openbill.ui.res.item_unit_name_placeholder
+import app.openbill.ui.res.item_unit_symbol
+import app.openbill.ui.res.item_unit_symbol_placeholder
+import app.openbill.ui.res.item_wholesale_price
+import app.openbill.ui.res.item_wholesale_price_supporting
 import app.openbill.ui.res.item_added
 import app.openbill.ui.res.item_alt_holds
 import app.openbill.ui.res.item_alt_supporting
@@ -230,9 +249,29 @@ fun GstRateSheet(slabs: List<Rate>, selected: Rate, onPick: (Rate) -> Unit, onDi
     )
 }
 
-/** Unit picker sheet shared by the item form. */
+/** A unit the business adds itself, next to the built-in ones. */
+object CustomUnits {
+    /** Errors by field ("name", "symbol"). Both stay unique: CSV files and pickers find a unit by either. */
+    fun validate(name: String, symbol: String, units: List<UnitOfMeasure>): Map<String, UiText> = buildMap {
+        if (name.isBlank()) put("name", UiText(Res.string.val_item_name_required))
+        else if (units.any { it.name.equals(name.trim(), true) }) put("name", UiText(Res.string.val_unit_exists))
+        if (symbol.isBlank()) put("symbol", UiText(Res.string.val_required))
+        else if (units.any { it.symbol.equals(symbol.trim(), true) }) put("symbol", UiText(Res.string.val_unit_exists))
+    }
+
+    suspend fun add(container: AppContainer, firmId: String, name: String, symbol: String): UnitOfMeasure {
+        val catalog = container.repositories.catalog
+        // Same id for the same name on every device, like the built-in units, so two offline devices add one unit.
+        val id = Ulid.derived("unit", firmId, name.trim()).toString().takeIf { catalog.findUnit(it) == null } ?: container.newId()
+        val now = container.now()
+        return UnitOfMeasure(id, firmId, name.trim(), symbol.trim(), decimalPlaces = 3, createdAt = now, updatedAt = now).also { catalog.saveUnit(it) }
+    }
+}
+
+/** Unit picker sheet of the item form and bulk edit; users who may change masters can add a unit, which is then picked. */
 @Composable
-fun UnitSheet(units: List<UnitOfMeasure>, selectedId: String?, onPick: (UnitOfMeasure) -> Unit, onDismiss: () -> Unit) {
+fun UnitSheet(container: AppContainer, firmId: String, units: List<UnitOfMeasure>, selectedId: String?, onPick: (UnitOfMeasure) -> Unit, onDismiss: () -> Unit) {
+    var adding by remember { mutableStateOf(false) }
     PickerSheet(
         title = stringResource(Res.string.item_unit),
         options = units,
@@ -241,7 +280,46 @@ fun UnitSheet(units: List<UnitOfMeasure>, selectedId: String?, onPick: (UnitOfMe
         key = { it.id },
         onSelect = onPick,
         onDismiss = onDismiss,
+        header = if (Access.can(Permission.MANAGE_MASTERS)) ({ TextButton(onClick = { adding = true }) { Text(stringResource(Res.string.item_new_unit)) } }) else null,
     )
+    if (adding) {
+        val scope = rememberCoroutineScope()
+        var name by remember { mutableStateOf("") }
+        var symbol by remember { mutableStateOf("") }
+        var errors by remember { mutableStateOf(emptyMap<String, UiText>()) }
+        var failure by remember { mutableStateOf<String?>(null) }
+        var saving by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(stringResource(Res.string.item_new_unit)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    FormField(stringResource(Res.string.item_name_required), name, { name = it.take(30); errors = errors - "name" }, error = errors["name"]?.text(), placeholder = stringResource(Res.string.item_unit_name_placeholder))
+                    FormField(
+                        stringResource(Res.string.item_unit_symbol), symbol, { symbol = it.take(10); errors = errors - "symbol" }, error = errors["symbol"]?.text(),
+                        placeholder = stringResource(Res.string.item_unit_symbol_placeholder),
+                        supporting = stringResource(Res.string.item_unit_gst_code, Gstr1.uqcOf(symbol)),
+                    )
+                    failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !saving, onClick = {
+                    errors = CustomUnits.validate(name, symbol, units)
+                    if (errors.isEmpty()) {
+                        saving = true
+                        scope.launch {
+                            runCatching { CustomUnits.add(container, firmId, name, symbol) }
+                                .onSuccess { adding = false; onPick(it) }
+                                .onFailure { failure = it.message ?: getString(Res.string.val_item_could_not_save) }
+                            saving = false
+                        }
+                    }
+                }) { Text(stringResource(Res.string.item_add_unit)) }
+            },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(Res.string.item_close)) } },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -447,6 +525,10 @@ data class ItemForm(
     val gstRate: Rate = Rate.ofPercent(18),
     val salePrice: String = "",
     val purchasePrice: String = "",
+    /** Optional: second selling price before GST, and the printed maximum price including GST. */
+    val wholesalePrice: String = "",
+    val mrp: String = "",
+    val sku: String = "",
     val trackInventory: Boolean = false,
     val trackBatch: Boolean = false,
     val trackSerial: Boolean = false,
@@ -483,6 +565,8 @@ object ItemRules {
         Validation.hsnError(form.hsnSac)?.let { put("hsn", it) }
         Validation.moneyError(form.salePrice)?.let { put("sale", it) }
         Validation.moneyError(form.purchasePrice)?.let { put("purchase", it) }
+        Validation.moneyError(form.wholesalePrice)?.let { put("wholesale", it) }
+        Validation.moneyError(form.mrp)?.let { put("mrp", it) }
         if (form.lowStock.isNotBlank() && Parse.quantity(form.lowStock) == null) put("low", UiText(Res.string.val_item_quantity))
         if (form.trackInventory && !form.isService && form.reorder.isNotBlank() && Parse.quantity(form.reorder)?.let { it.scaledUnits > 0 } != true) put("reorder", UiText(Res.string.val_item_quantity_positive))
         if (form.openingQty.isNotBlank() && (Parse.quantity(form.openingQty)?.let { it.scaledUnits < 0 } != false)) put("opening", UiText(Res.string.val_item_quantity))
@@ -536,6 +620,9 @@ class ItemEditorModel(
                         gstRate = item.taxRate,
                         salePrice = if (item.salePrice.paise == 0L) "" else item.salePrice.format(),
                         purchasePrice = if (item.purchasePrice.paise == 0L) "" else item.purchasePrice.format(),
+                        wholesalePrice = item.wholesalePrice?.format().orEmpty(),
+                        mrp = item.mrp?.format().orEmpty(),
+                        sku = item.sku.orEmpty(),
                         trackInventory = item.trackInventory,
                         trackBatch = item.trackBatch,
                         trackSerial = item.trackSerial,
@@ -582,6 +669,13 @@ class ItemEditorModel(
         }
         _state.update { it.copy(saving = true, failure = null) }
         scope.launch {
+            val sku = form.sku.trim().ifBlank { null }
+            // Only a changed SKU is checked, so an item that shares one from before stays editable.
+            val skuOwner = sku?.takeIf { it != existing?.sku }?.let { runCatching { container.repositories.catalog.findSkuOwner(firmId, it, itemId) }.getOrNull() }
+            if (skuOwner != null) {
+                _state.update { it.copy(saving = false, errors = mapOf("sku" to UiText(Res.string.val_item_sku_used, skuOwner.name)), rejectedSaves = it.rejectedSaves + 1) }
+                return@launch
+            }
             runCatching {
                 val now = container.now()
                 val old = existing
@@ -601,6 +695,9 @@ class ItemEditorModel(
                     taxRate = form.gstRate,
                     salePrice = Parse.money(form.salePrice) ?: Money.ZERO,
                     purchasePrice = Parse.money(form.purchasePrice) ?: Money.ZERO,
+                    wholesalePrice = form.wholesalePrice.takeIf { it.isNotBlank() }?.let(Parse::money),
+                    mrp = form.mrp.takeIf { it.isNotBlank() }?.let(Parse::money),
+                    sku = sku,
                     trackInventory = form.trackInventory && !form.isService,
                     trackBatch = form.trackBatch && form.trackInventory && !form.isService,
                     trackSerial = form.trackSerial && form.trackInventory && !form.isService,
@@ -803,6 +900,24 @@ fun ItemEditScreen(
                     supporting = stringResource(Res.string.item_sale_price_supporting),
                 )
                 FormField(
+                    stringResource(Res.string.item_wholesale_price),
+                    form.wholesalePrice,
+                    { v -> model.edit { it.copy(wholesalePrice = v) } },
+                    error = form.errors["wholesale"]?.text(),
+                    keyboardType = KeyboardType.Decimal,
+                    prefix = "₹",
+                    supporting = stringResource(Res.string.item_wholesale_price_supporting),
+                )
+                FormField(
+                    stringResource(Res.string.item_mrp),
+                    form.mrp,
+                    { v -> model.edit { it.copy(mrp = v) } },
+                    error = form.errors["mrp"]?.text(),
+                    keyboardType = KeyboardType.Decimal,
+                    prefix = "₹",
+                    supporting = stringResource(Res.string.item_mrp_supporting),
+                )
+                FormField(
                     stringResource(Res.string.item_purchase_price),
                     form.purchasePrice,
                     { v -> model.edit { it.copy(purchasePrice = v) } },
@@ -873,6 +988,14 @@ fun ItemEditScreen(
                     }
                 }
                 FormField(
+                    stringResource(Res.string.item_sku),
+                    form.sku,
+                    { v -> model.edit { it.copy(sku = v.take(40)) } },
+                    error = form.errors["sku"]?.text(),
+                    capitalization = KeyboardCapitalization.Characters,
+                    supporting = stringResource(Res.string.item_sku_supporting),
+                )
+                FormField(
                     stringResource(Res.string.item_barcode),
                     form.barcode,
                     { v -> model.edit { it.copy(barcode = v.trim()) } },
@@ -927,10 +1050,10 @@ fun ItemEditScreen(
         )
     }
     if (pickUnit) {
-        UnitSheet(units, form.unitId, { u -> model.edit { it.copy(unitId = u.id) }; pickUnit = false }, { pickUnit = false })
+        UnitSheet(container, session.firm.id, units, form.unitId, { u -> model.edit { it.copy(unitId = u.id) }; pickUnit = false }, { pickUnit = false })
     }
     if (pickAltUnit) {
-        UnitSheet(units, form.altUnitId, { u -> model.edit { it.copy(altUnitId = u.id) }; pickAltUnit = false }, { pickAltUnit = false })
+        UnitSheet(container, session.firm.id, units, form.altUnitId, { u -> model.edit { it.copy(altUnitId = u.id) }; pickAltUnit = false }, { pickAltUnit = false })
     }
     if (pickRate) {
         GstRateSheet(slabs, form.gstRate, { r -> model.edit { it.copy(gstRate = r) }; pickRate = false }, { pickRate = false })

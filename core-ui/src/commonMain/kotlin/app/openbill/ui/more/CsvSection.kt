@@ -3,13 +3,6 @@ package app.openbill.ui.more
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircle
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.collectAsState
-import app.openbill.ui.format.Fmt
-import app.openbill.ui.invoice.isPurchaseSide
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -39,6 +32,8 @@ import app.openbill.core.domain.model.Item
 import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.Session
 import app.openbill.ui.components.LocalAppLocked
 import app.openbill.ui.components.LocalAppMessages
@@ -66,14 +61,6 @@ import app.openbill.ui.res.csv_export_attachments_supporting
 import app.openbill.ui.res.csv_collecting_attachments
 import app.openbill.ui.res.csv_no_attachments_in
 import app.openbill.ui.res.csv_writing_zip
-import app.openbill.ui.res.csv_recycle_bin_count
-import app.openbill.ui.res.csv_recycle_bin_supporting
-import app.openbill.ui.res.csv_recycle_bin
-import app.openbill.ui.res.csv_empty
-import app.openbill.ui.res.csv_draft_headline
-import app.openbill.ui.res.csv_dated
-import app.openbill.ui.res.csv_draft_restored
-import app.openbill.ui.res.csv_restore
 import app.openbill.ui.res.csv_close
 import app.openbill.ui.res.csv_import_confirm_title
 import app.openbill.ui.res.csv_nothing_imported
@@ -127,17 +114,17 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
     var progress by remember { mutableStateOf<Progress?>(null) }
     var preview by remember { mutableStateOf<Pair<String, CsvImport<*>>?>(null) }
 
-    fun run(block: suspend () -> String?) {
+    fun run(code: ErrorCode = ErrorCode.EXPORT_FILE, block: suspend () -> String?) {
         busy = true
         scope.launch {
-            val msg = runCatching { block() }.getOrElse { it.message ?: getString(Res.string.csv_something_went_wrong) }
+            val msg = runCatching { block() }.recorded(container, code).getOrElse { it.message ?: getString(Res.string.csv_something_went_wrong) }
             busy = false
             progress = null
             msg?.let { messages?.show(it) }
         }
     }
 
-    fun import(entity: String) = run {
+    fun import(entity: String) = run(ErrorCode.IMPORT_CSV) {
         val text = container.platform.openTextFile() ?: return@run null
         progress = Progress(getString(Res.string.csv_checking_rows))
         preview = entity to withContext(Dispatchers.Default) {
@@ -233,42 +220,7 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
         },
     )
 
-    val deleted by remember(firmId) { repos.vouchers.observeRecycleBin(firmId) }.collectAsState(initial = emptyList())
-    val bin = deleted.filter { !it.type.isPurchaseSide() || can(app.openbill.core.domain.model.Permission.VIEW_PURCHASES) }
-    var binOpen by remember { mutableStateOf(false) }
-    val binParties = remember(firmId) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
-    androidx.compose.runtime.LaunchedEffect(deleted, binOpen) {
-        if (binOpen) bin.mapNotNull { it.partyId }.distinct().filterNot { it in binParties }
-            .forEach { id -> repos.parties.findParty(id)?.let { binParties[id] = it.name } }
-    }
-    if (can(app.openbill.core.domain.model.Permission.CREATE_VOUCHERS)) ListItem(
-        headlineContent = { Text(stringResource(Res.string.csv_recycle_bin_count, bin.size)) },
-        supportingContent = { Text(stringResource(Res.string.csv_recycle_bin_supporting)) },
-        leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-        colors = listColors,
-        modifier = Modifier.clickable(enabled = bin.isNotEmpty(), role = Role.Button) { binOpen = true },
-    )
-    if (binOpen) {
-        AlertDialog(
-            onDismissRequest = { binOpen = false },
-            title = { Text(stringResource(Res.string.csv_recycle_bin)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (bin.isEmpty()) Text(stringResource(Res.string.csv_empty))
-                    bin.forEach { v ->
-                        ListItem(
-                            headlineContent = { Text(stringResource(Res.string.csv_draft_headline, stringResource(app.openbill.ui.money.moneyTitle(v.type)), Fmt.inr(v.total))) },
-                            supportingContent = { Text(listOfNotNull(v.partyId?.let { binParties[it] }, stringResource(Res.string.csv_dated, Fmt.date(v.date))).joinToString(" · ")) },
-                            trailingContent = {
-                                TextButton(onClick = { run { repos.vouchers.restoreDraft(v.id, container.now()); getString(Res.string.csv_draft_restored) } }) { Text(stringResource(Res.string.csv_restore)) }
-                            },
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { binOpen = false }) { Text(stringResource(Res.string.csv_close)) } },
-        )
-    }
+    RecycleBin(container, session, listColors)
 
     preview?.let { (entity, result) ->
         val ok = result.errors.isEmpty() && result.valid.isNotEmpty()
@@ -297,7 +249,7 @@ fun CsvSection(container: AppContainer, session: Session, listColors: ListItemCo
                 if (ok) {
                     TextButton(onClick = {
                         preview = null
-                        run {
+                        run(ErrorCode.IMPORT_CSV) {
                             val total = result.valid.size.toLong()
                             progress = Progress(getString(Res.string.csv_importing_entity, entity), 0, total)
                             withContext(Dispatchers.Default) {

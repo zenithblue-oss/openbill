@@ -18,19 +18,25 @@ internal suspend fun OpenBillDatabase.audit(
     action: String,
     details: String? = null,
     at: Instant = kotlin.time.Clock.System.now(),
+    voucherId: String? = null,
 ) = auditDao().insert(
     AuditEventEntity(
         id = app.openbill.core.model.Ulid.create(at.toEpochMilliseconds()).toString(),
         firmId = firmId,
         entityType = type,
         entityId = id,
-        voucherId = null,
+        voucherId = voucherId,
         action = action,
         detailsJson = details,
         actor = Access.actorId,
         createdAt = at.toEpochMilliseconds(),
     ),
 )
+
+/** Logs a save as created or updated; [unchanged] (nothing but the time differs) leaves no entry. */
+internal suspend fun OpenBillDatabase.auditSave(firmId: String, type: String, id: String, isNew: Boolean, unchanged: Boolean, voucherId: String? = null) {
+    if (isNew || !unchanged) audit(firmId, type, id, if (isNew) "$type.created" else "$type.updated", voucherId = voucherId)
+}
 
 class RoomAuditRepository(
     private val database: OpenBillDatabase,

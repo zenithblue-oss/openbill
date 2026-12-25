@@ -39,6 +39,18 @@ interface VoucherRepository {
         }.take(limit)
     }
 
+    /** Non-deleted vouchers of [types] and [status] dated [fromDate]..[toDate], optionally of one party, with lines: the registers. */
+    fun observeRegister(
+        firmId: String,
+        types: Set<VoucherType>,
+        status: VoucherStatus,
+        partyId: String?,
+        fromDate: LocalDate,
+        toDate: LocalDate,
+    ): Flow<List<Voucher>> = observeVouchers(firmId, fromDate, toDate).map { all ->
+        all.filter { it.deletedAt == null && it.type in types && it.status == status && (partyId == null || it.partyId == partyId) }
+    }
+
     /** Count and total by status of non-deleted vouchers of [types] dated [fromDate]..[toDate]. */
     fun observeVoucherStats(
         firmId: String,

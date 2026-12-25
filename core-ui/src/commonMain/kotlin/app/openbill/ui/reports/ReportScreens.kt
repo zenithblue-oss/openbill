@@ -54,6 +54,7 @@ import app.openbill.core.domain.report.ReportKind
 import app.openbill.core.domain.report.ReportPeriod
 import app.openbill.core.domain.report.ReportTable
 import app.openbill.core.domain.report.Reports
+import app.openbill.core.domain.report.RegisterFilter
 import app.openbill.core.domain.report.RegisterPager
 import app.openbill.core.domain.report.registerPager
 import app.openbill.core.domain.report.registerTotals
@@ -65,13 +66,19 @@ import app.openbill.core.domain.report.caPack
 import app.openbill.core.domain.report.reportFiles
 import app.openbill.core.domain.report.zipBytes
 import app.openbill.core.domain.model.Access
+import app.openbill.core.domain.model.Party
 import app.openbill.core.domain.model.Permission
+import app.openbill.ui.invoice.SALE_TYPES
+import app.openbill.ui.invoice.StatusFilter
+import app.openbill.ui.invoice.saleTypeLabel
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import app.openbill.ui.AppContainer
+import app.openbill.ui.notify.ErrorCode
+import app.openbill.ui.notify.recorded
 import app.openbill.ui.Session
 import app.openbill.ui.components.AlertDialog
 import app.openbill.ui.components.AppSnackbarHost
@@ -98,6 +105,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import app.openbill.ui.res.Res
+import app.openbill.ui.res.rep_all_parties
 import app.openbill.ui.res.rep_apply_range
 import app.openbill.ui.res.rep_audit_log
 import app.openbill.ui.res.rep_books
@@ -159,12 +167,12 @@ private fun periodLabel(p: ReportPeriod) = "${Fmt.date(p.from)} to ${Fmt.date(p.
 
 /** Preset chips plus a custom from/to range. */
 @Composable
-fun PeriodPicker(period: ReportPeriod, today: kotlinx.datetime.LocalDate, startMonth: Int, onChange: (ReportPeriod) -> Unit) {
-    var custom by remember { mutableStateOf(false) }
+fun PeriodPicker(period: ReportPeriod, today: kotlinx.datetime.LocalDate, startMonth: Int, presets: List<PeriodPreset> = PeriodPreset.REPORTS, onChange: (ReportPeriod) -> Unit) {
+    var custom by remember { mutableStateOf(presets.none { it.resolve(today, startMonth) == period }) }
     var from by remember(period) { mutableStateOf(Fmt.date(period.from)) }
     var to by remember(period) { mutableStateOf(Fmt.date(period.to)) }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PeriodPreset.entries.forEach { p ->
+        presets.forEach { p ->
             val r = p.resolve(today, startMonth)
             SelectableChip(stringResource(p.labelRes()), !custom && r == period, { custom = false; onChange(r) })
         }
@@ -212,7 +220,7 @@ fun ReportsScreen(
         busy = true
         progress = null
         job = scope.launch {
-            val msg = runCatching { block { progress = it } }
+            val msg = runCatching { block { progress = it } }.recorded(container, ErrorCode.EXPORT_FILE)
                 .getOrElse { if (it is CancellationException) exportCancelled else it.message ?: exportFailed }
             busy = false
             job = null
@@ -338,19 +346,26 @@ fun ReportsScreen(
         )
     }
     if (pickParty) {
-        AlertDialog(
-            onDismissRequest = { pickParty = false },
-            title = { Text(stringResource(Res.string.rep_choose_a_party)) },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(parties.sortedBy { it.name.lowercase() }, key = { it.id }) { p ->
-                        ListItem(headlineContent = { Text(p.name) }, modifier = Modifier.clickable { pickParty = false; onOpen(ReportKind.PARTY_STATEMENT, period, p.id) })
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { pickParty = false }) { Text(stringResource(Res.string.rep_cancel)) } },
-        )
+        PartyPickerDialog(parties, onDismiss = { pickParty = false }) { p -> pickParty = false; p?.let { onOpen(ReportKind.PARTY_STATEMENT, period, it.id) } }
     }
+}
+
+/** [offerAll] adds "All parties" on top, picked as null. */
+@Composable
+private fun PartyPickerDialog(parties: List<Party>, onDismiss: () -> Unit, offerAll: Boolean = false, onPick: (Party?) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.rep_choose_a_party)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                if (offerAll) item(key = "all") { ListItem(headlineContent = { Text(stringResource(Res.string.rep_all_parties)) }, modifier = Modifier.clickable { onPick(null) }) }
+                items(parties.sortedBy { it.name.lowercase() }, key = { it.id }) { p ->
+                    ListItem(headlineContent = { Text(p.name) }, modifier = Modifier.clickable { onPick(p) })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.rep_cancel)) } },
+    )
 }
 
 private enum class BundleChoice { CA_PACK, SELECTED }
@@ -396,18 +411,22 @@ fun ReportScreen(
     var progress by remember { mutableStateOf<Progress?>(null) }
     // Registers page their rows (one week of vouchers at a time) instead of holding the whole period.
     val paged = kind == ReportKind.SALES_REGISTER || kind == ReportKind.PURCHASE_REGISTER
-    var pager by remember(period, partyId) { mutableStateOf<RegisterPager?>(null) }
-    var pageRows by remember(period, partyId) { mutableStateOf<List<List<String>>>(emptyList()) }
-    var pageTotals by remember(period, partyId) { mutableStateOf<List<String>?>(null) }
-    var loadingMore by remember(period, partyId) { mutableStateOf(false) }
-    val result by produceState<Result<ReportTable>?>(null, period, partyId) {
+    // The sales register's own filters: party, status and type. Every read and export below takes them.
+    var party by remember { mutableStateOf<Party?>(null) }
+    var filter by remember { mutableStateOf(RegisterFilter()) }
+    var pickParty by remember { mutableStateOf(false) }
+    var pager by remember(period, partyId, filter) { mutableStateOf<RegisterPager?>(null) }
+    var pageRows by remember(period, partyId, filter) { mutableStateOf<List<List<String>>>(emptyList()) }
+    var pageTotals by remember(period, partyId, filter) { mutableStateOf<List<String>?>(null) }
+    var loadingMore by remember(period, partyId, filter) { mutableStateOf(false) }
+    val result by produceState<Result<ReportTable>?>(null, period, partyId, filter) {
         value = null
         progress = null
         // Off the main thread; leaving the screen (Cancel) cancels the coroutine.
         value = withContext(Dispatchers.Default) {
             runCatching {
                 if (paged) {
-                    val p = container.repositories.registerPager(session.firm.id, period, kind == ReportKind.SALES_REGISTER)
+                    val p = container.repositories.registerPager(session.firm.id, period, kind == ReportKind.SALES_REGISTER, filter)
                     pageRows = p.next()
                     pager = p
                     ReportTable(p.title, p.columns, emptyList())
@@ -417,10 +436,10 @@ fun ReportScreen(
             }
         }
         // After the first page is on screen: the totals row, from one streamed pass over the period.
-        if (paged) pageTotals = withContext(Dispatchers.Default) { runCatching { container.repositories.registerTotals(session.firm.id, period, kind == ReportKind.SALES_REGISTER) }.getOrNull() }
+        if (paged) pageTotals = withContext(Dispatchers.Default) { runCatching { container.repositories.registerTotals(session.firm.id, period, kind == ReportKind.SALES_REGISTER, filter) }.getOrNull() }
     }
     val table = result?.getOrNull()?.let { if (paged) it.copy(rows = pageRows, totals = pageTotals.takeIf { _ -> pager?.exhausted == true }) else it }
-    val stem = "${kind.key}-${period.from}-${period.to}"
+    val stem = "${kind.key}-${period.from}-${period.to}" + if (filter == RegisterFilter()) "" else "-filtered"
 
     fun loadMore() {
         val p = pager ?: return
@@ -433,23 +452,23 @@ fun ReportScreen(
     }
     // Exports of a register read the whole period again rather than the loaded page.
     suspend fun fullTable(t: ReportTable) =
-        if (paged) withContext(Dispatchers.Default) { Reports.run(kind, container.repositories.loadReportData(session.firm.id, period, kind, today = container.today()), partyId) } else t
+        if (paged) withContext(Dispatchers.Default) { Reports.register(container.repositories.loadReportData(session.firm.id, period, kind, today = container.today()), kind == ReportKind.SALES_REGISTER, filter) } else t
 
     val exportFailed = stringResource(Res.string.rep_export_failed)
 
     fun act(block: suspend (ReportTable) -> String?) {
         val t = table ?: return
-        scope.launch { (runCatching { block(fullTable(t)) }.getOrElse { it.message ?: exportFailed })?.let { messages?.show(it) } }
+        scope.launch { (runCatching { block(fullTable(t)) }.recorded(container, ErrorCode.EXPORT_FILE).getOrElse { it.message ?: exportFailed })?.let { messages?.show(it) } }
     }
     // A register's CSV is streamed from the database rather than built from the whole period in memory.
     fun csvAct(block: suspend (title: String, csv: String) -> String?) {
         val t = table ?: return
         scope.launch {
             (runCatching {
-                val text = if (paged) withContext(Dispatchers.Default) { buildString { container.repositories.writeRegisterCsv(session.firm.id, period, kind == ReportKind.SALES_REGISTER, this) } }
+                val text = if (paged) withContext(Dispatchers.Default) { buildString { container.repositories.writeRegisterCsv(session.firm.id, period, kind == ReportKind.SALES_REGISTER, this, filter = filter) } }
                 else t.toCsv()
                 block(t.title, text)
-            }.getOrElse { it.message ?: exportFailed })?.let { messages?.show(it) }
+            }.recorded(container, ErrorCode.EXPORT_FILE).getOrElse { it.message ?: exportFailed })?.let { messages?.show(it) }
         }
     }
     fun pdf(action: PdfAction) = act { t ->
@@ -477,6 +496,11 @@ fun ReportScreen(
         Column(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.padding(horizontal = pageGutter, vertical = Spacing.xs)) {
                 PeriodPicker(period, container.today(), session.settings.financialYearStartMonth) { period = it }
+                if (kind == ReportKind.SALES_REGISTER) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    SelectableChip(party?.name ?: stringResource(Res.string.rep_all_parties), party != null, { pickParty = true })
+                    StatusFilter.entries.forEach { f -> f.status?.let { s -> SelectableChip(stringResource(f.labelRes), filter.status == s, { filter = filter.copy(status = s) }) } }
+                    SALE_TYPES.forEach { t -> SelectableChip(saleTypeLabel(t, session.firm.gstin), filter.type == t, { filter = filter.copy(type = t.takeIf { it != filter.type }) }) }
+                }
                 Text(periodLabel(period), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val r = result
@@ -485,6 +509,14 @@ fun ReportScreen(
                 r.isFailure -> Text(r.exceptionOrNull()?.message ?: stringResource(Res.string.rep_could_not_run_report), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(pageGutter))
                 else -> ReportTableView(table ?: r.getOrThrow(), onEnd = if (paged) ::loadMore else null)
             }
+        }
+    }
+    if (pickParty) {
+        val parties by remember { container.repositories.parties.observeParties(session.firm.id) }.collectAsState(initial = emptyList())
+        PartyPickerDialog(parties, onDismiss = { pickParty = false }, offerAll = true) { p ->
+            pickParty = false
+            party = p
+            filter = filter.copy(partyId = p?.id)
         }
     }
 }

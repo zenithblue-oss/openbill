@@ -111,6 +111,23 @@ class RoomPartyRepository(
         }
     }
 
+    override fun observeDeletedParties(firmId: String): Flow<List<Party>> = combine(
+        parties.observeDeleted(firmId),
+        parties.observeAddressesForFirm(firmId),
+    ) { values, addresses ->
+        val addressesByParty = addresses.groupBy { it.partyId }
+        values.map { party -> party.toDomain(addressesByParty[party.id].orEmpty()) }
+    }
+
+    override suspend fun restoreParty(id: String, at: Instant) {
+        Access.require(Permission.CANCEL_DELETE)
+        transactions.write("party.restore") {
+            val party = parties.findById(id)
+            require(party != null && parties.restore(id, at.toEpochMillis()) == 1) { "Party is not in the recycle bin" }
+            database.audit(party.firmId, "party", id, "party.restored", at = at)
+        }
+    }
+
     override fun observeCategories(firmId: String): Flow<List<String>> = parties.observeCategories(firmId)
 
     override fun observePrices(partyId: String): Flow<List<PartyItemPrice>> =

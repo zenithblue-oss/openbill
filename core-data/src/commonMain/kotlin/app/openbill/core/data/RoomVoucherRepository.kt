@@ -99,6 +99,22 @@ class RoomVoucherRepository(
         limit = limit,
     ).map { values -> values.map { it.toDomain(emptyList(), emptyList()) } }
 
+    override fun observeRegister(
+        firmId: String,
+        types: Set<VoucherType>,
+        status: VoucherStatus,
+        partyId: String?,
+        fromDate: LocalDate,
+        toDate: LocalDate,
+    ): Flow<List<Voucher>> = vouchers.observeRegister(
+        firmId = firmId,
+        types = types.map { it.name.lowercase() },
+        status = status.code(),
+        partyId = partyId,
+        fromDate = fromDate.toString(),
+        toDate = toDate.toString(),
+    ).map { values -> withDetails(values) }
+
     override fun observeVoucherStats(
         firmId: String,
         types: Set<VoucherType>,

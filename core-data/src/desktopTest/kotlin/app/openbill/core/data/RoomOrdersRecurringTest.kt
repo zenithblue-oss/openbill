@@ -208,7 +208,17 @@ class RoomOrdersRecurringTest {
         assertEquals(3, r.recurring.findSchedule("rs")!!.nextIndex)
         assertEquals(3, r.recurring.findSchedule("rs")!!.generatedCount)
         assertTrue(r.recurring.findSchedule("rs")!!.paused)
+        // Neither the app's error note nor an unchanged save is logged; billing itself logs only the invoices.
+        r.recurring.saveSchedule(r.recurring.findSchedule("rs")!!.copy(lastError = "No price"))
+        r.recurring.saveSchedule(r.recurring.findSchedule("rs")!!.copy(updatedAt = POSTED_AT))
+        r.recurring.deleteSchedule("rs")
         r.recurring.deleteSchedule("rs")
         assertTrue(r.recurring.observeSchedules("firm-1").first().isEmpty())
+        val log = r.audit.observeRecent("firm-1", 100).first().filter { it.entityType == "recurring_schedule" }
+        assertEquals(
+            listOf("recurring_schedule.created", "recurring_schedule.deleted", "recurring_schedule.updated", "recurring_schedule.updated"),
+            log.map { it.action }.sorted(),
+        )
+        assertTrue(log.all { it.voucherId == "tpl" }, "the template names the schedule after it is gone")
     }
 }

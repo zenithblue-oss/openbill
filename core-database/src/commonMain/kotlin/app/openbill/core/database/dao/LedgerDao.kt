@@ -103,6 +103,9 @@ interface LedgerDao {
     )
     suspend fun accountTotalsInRange(firmId: String, fromDate: String, toDate: String): List<AccountBalanceRow>
 
+    @Query("SELECT * FROM journal_entries WHERE id = :id")
+    suspend fun findEntry(id: String): JournalEntryEntity?
+
     @Query("UPDATE journal_entries SET clearedOn = :clearedOn WHERE id = :id")
     suspend fun setCleared(id: String, clearedOn: String?): Int
 

@@ -78,6 +78,7 @@ import app.openbill.ui.res.inbox_notifications
 import app.openbill.ui.res.inbox_notifications_unread
 import app.openbill.ui.res.inbox_off
 import app.openbill.ui.res.inbox_open
+import kotlin.coroutines.cancellation.CancellationException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -110,7 +111,7 @@ data class InboxEvent(val id: String, val firmId: String?, val category: InboxCa
 
 /**
  * Device-local inbox state (settings store, never the database): stored events, which entries
- * were read, categories switched off, the last successful backup and recent error messages for
+ * were read, categories switched off, the last successful backup and recent errors for
  * the diagnostics export. Every change bumps [version] so screens recompute.
  */
 class InboxController(private val store: SettingsStore) {
@@ -162,15 +163,26 @@ class InboxController(private val store: SettingsStore) {
         get() = get(KEY_LAST_BACKUP)?.toLongOrNull()?.let { Instant.fromEpochMilliseconds(it) }
         set(value) = put(KEY_LAST_BACKUP, value?.toEpochMilliseconds()?.toString().orEmpty())
 
-    /** Recent error messages (no business data is added on purpose; callers pass only the message). */
-    fun recordError(at: Instant, message: String) {
-        val line = "${at.toEpochMilliseconds()}$SEP${clean(message).take(300)}"
-        put(KEY_ERRORS, (listOf(line) + get(KEY_ERRORS).orEmpty().lines().filter { it.isNotBlank() }).take(MAX_ERRORS).joinToString("\n"))
+    /** Notes a failure for the diagnostics export: the classes of [e] and its causes, never their messages. A cancelled action is no failure. */
+    fun recordError(at: Instant, code: ErrorCode, e: Throwable, reason: Enum<*>? = null) {
+        if (e is CancellationException) return
+        val classes = generateSequence(e) { it.cause }.take(3).joinToString(" < ") { it::class.simpleName ?: "Exception" }
+        val line = listOf(at.toEpochMilliseconds().toString(), code.name, reason?.name.orEmpty(), classes).joinToString(SEP.toString())
+        val kept = get(KEY_ERRORS).orEmpty().lines().filter { errorEntry(it) != null }
+        // Not put(): no screen has to redraw for this.
+        runCatching { store.putString(KEY_ERRORS, (listOf(line) + kept).take(MAX_ERRORS).joinToString("\n")) }
     }
 
-    fun errors(): List<Pair<Instant, String>> = get(KEY_ERRORS).orEmpty().lines().mapNotNull { l ->
-        val ms = l.substringBefore(SEP).toLongOrNull() ?: return@mapNotNull null
-        Instant.fromEpochMilliseconds(ms) to l.substringAfter(SEP)
+    /** Recent failures, newest first. */
+    fun errors(): List<ErrorEntry> = get(KEY_ERRORS).orEmpty().lines().mapNotNull(::errorEntry)
+
+    /** Null also for the lines up to version 1.1.1: they hold a message, which could quote a file path. */
+    private fun errorEntry(line: String): ErrorEntry? {
+        val p = line.split(SEP)
+        if (p.size != 4) return null
+        val at = p[0].toLongOrNull() ?: return null
+        val code = ErrorCode.entries.firstOrNull { it.name == p[1] } ?: return null
+        return ErrorEntry(Instant.fromEpochMilliseconds(at), code, p[2].ifEmpty { null }, p[3])
     }
 
     companion object {
@@ -183,7 +195,7 @@ class InboxController(private val store: SettingsStore) {
         private const val KEY_ERRORS = "diag.errors"
         private const val MAX_EVENTS = 100
         private const val MAX_READ = 1000
-        private const val MAX_ERRORS = 30
+        private const val MAX_ERRORS = 50
     }
 }
 

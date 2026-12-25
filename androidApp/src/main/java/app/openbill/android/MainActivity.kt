@@ -242,13 +242,23 @@ class MainActivity : FragmentActivity() {
     // App lock: relock after a minute away (short trips to a picker or share sheet do not count).
     override fun onStart() {
         super.onStart()
+        // Deleted before the bill is shown, so a bill that crashes the app cannot do it again at the next start.
+        app.openbill.ui.invoice.UnsavedBill.onForeground(runCatching { openBillFile.takeIf { it.exists() }?.readText() }.getOrNull())
+        openBillFile.delete()
         appLock()?.onForeground(System.currentTimeMillis())
         // Back in the foreground: send what waited and fetch what others did.
         (application as OpenBillApplication).takeIf { it.isStarted }?.container?.sync?.kick()
     }
 
+    /** The unsaved bill while the app is in the background; private to the app and never in a backup. */
+    private val openBillFile get() = java.io.File(noBackupFilesDir, "open-bill")
+
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) {
+            val bill = app.openbill.ui.invoice.UnsavedBill.onBackground()
+            runCatching { if (bill == null) openBillFile.delete() else openBillFile.writeText(bill) }
+        }
         if (!isChangingConfigurations) appLock()?.onBackground(System.currentTimeMillis())
         // Leaving the failure screen ends the process, so opening the app again retries the recovery.
         if (!isChangingConfigurations && (application as OpenBillApplication).failedRecovery != null) Runtime.getRuntime().exit(0)
