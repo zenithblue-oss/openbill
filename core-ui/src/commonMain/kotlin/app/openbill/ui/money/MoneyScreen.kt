@@ -44,6 +44,7 @@ import app.openbill.core.domain.model.Account
 import app.openbill.core.domain.model.AccountType
 import app.openbill.core.domain.model.Voucher
 import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.domain.model.recordPermission
 import app.openbill.core.domain.model.usesPaymentAccount
 import app.openbill.core.model.Money
 import app.openbill.ui.AppContainer
@@ -196,7 +197,7 @@ fun MoneyScreen(
                         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = pageGutter, vertical = Spacing.sm),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        listOf(VoucherType.PAYMENT_IN, VoucherType.PAYMENT_OUT, VoucherType.EXPENSE, VoucherType.CONTRA).forEach { t ->
+                        listOf(VoucherType.PAYMENT_IN, VoucherType.PAYMENT_OUT, VoucherType.EXPENSE, VoucherType.CONTRA).filter { can(it.recordPermission) }.forEach { t ->
                             FilledTonalButton(onClick = { onNew(t) }) { Text(stringResource(moneyTitle(t))) }
                         }
                     }

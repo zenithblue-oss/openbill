@@ -65,6 +65,15 @@ class InvoiceLayoutTest {
     }
 
     @Test
+    fun aReturnWithoutItemsPrintsNoItemTable() {
+        val doc = SampleInvoice.document().copy(lines = emptyList(), itemCount = 0)
+        InvoiceTemplate.entries.forEach { t ->
+            val texts = InvoiceLayoutEngine.layout(LayoutInput(doc, InvoiceStyle(t, Accent.PEACOCK, PrintOptions()), metrics, null, null, null)).texts().map { it.text }
+            assertTrue(texts.none { it.equals("Qty", ignoreCase = true) || it.equals("Item", ignoreCase = true) }, t.id)
+        }
+    }
+
+    @Test
     fun largeAmountsAreNeverCut() {
         val big = "12,34,567.89"
         val sample = SampleInvoice.document(lineCount = 2)

@@ -38,6 +38,9 @@ class RoleAccessUiTest {
         assertEquals(Permission.MANAGE_USERS, Route.Users.permission)
         assertEquals(Permission.CREATE_VOUCHERS, Route.InvoiceEditor(null).permission)
         assertEquals(Permission.MANAGE_MASTERS, Route.ItemEdit(null).permission)
+        assertEquals(Permission.CREATE_VOUCHERS, Route.MoneyEditor(VoucherType.PAYMENT_IN).permission)
+        assertEquals(Permission.MANAGE_MASTERS, Route.MoneyEditor(VoucherType.PAYMENT_OUT).permission)
+        assertEquals(Permission.MANAGE_MASTERS, Route.MoneyEditor(VoucherType.EXPENSE).permission)
         // Lists open the read-only item stock / party ledger for users without edit rights.
         assertEquals(Permission.MANAGE_MASTERS, Route.ItemEdit("i").permission)
         assertEquals(Permission.EDIT_PARTIES, Route.PartyEdit("p").permission)
@@ -100,7 +103,7 @@ class RoleAccessUiTest {
         val owner = app.openbill.ui.nav.paletteCommands(nav) {}.map { it.first }
         Access.current = AppUser("u", "Ravi", Role.CASHIER, pinHash = "h", createdAt = Instant.fromEpochMilliseconds(0))
         val cashier = app.openbill.ui.nav.paletteCommands(nav) {}.map { it.first }
-        assertEquals(listOf("New purchase bill", "New item", "Purchases", "Purchase orders", "Recurring invoices", "Reports", "Audit log", "Books lock", "Business details", "Invoice templates"), owner - cashier.toSet())
+        assertEquals(listOf("New purchase bill", "Record payment out", "Record expense", "New item", "Purchases", "Purchase orders", "Recurring invoices", "Reports", "Audit log", "Books lock", "Business details", "Invoice templates"), owner - cashier.toSet())
     }
 
     @Test

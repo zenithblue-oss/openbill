@@ -187,6 +187,7 @@ import app.openbill.ui.res.ied_new_doc
 import app.openbill.ui.res.ied_new_party
 import app.openbill.ui.res.ied_no_item_has_barcode
 import app.openbill.ui.res.ied_no_items_picker
+import app.openbill.ui.res.ied_no_items_on_return
 import app.openbill.ui.res.ied_no_items_yet
 import app.openbill.ui.res.ied_no_input_credit
 import app.openbill.ui.res.ied_no_parties_yet
@@ -400,11 +401,14 @@ fun InvoiceEditorScreen(
                         PickerField(stringResource(Res.string.ied_place_of_supply), Fmt.stateName(state.placeOfSupply), { pickPos = true }, supporting = supplyNote)
                     }
 
+                    // On a return, a line that is not the invoice's own needs price rights; the repository refuses it otherwise.
+                    val canAddItem = state.type != VoucherType.CREDIT_NOTE ||
+                        app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
                     SectionHeader(if (state.lines.isEmpty()) stringResource(Res.string.ied_items) else stringResource(Res.string.ied_items_count, state.lines.size))
                     Column(Modifier.animateContentSize(motionTween(Motion.MEDIUM1, Motion.Emphasized)), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         if (state.lines.isEmpty()) {
                             Text(
-                                stringResource(Res.string.ied_no_items_yet),
+                                stringResource(if (canAddItem) Res.string.ied_no_items_yet else Res.string.ied_no_items_on_return),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -423,9 +427,6 @@ fun InvoiceEditorScreen(
                     }
                     if (notice == null) state.errors["lines"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     state.calcError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    // On a return, a line that is not the invoice's own needs price rights; the repository refuses it otherwise.
-                    val canAddItem = state.type != VoucherType.CREDIT_NOTE ||
-                        app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.MANAGE_MASTERS)
                     if (canAddItem) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             FilledTonalButton(onClick = { pickItem = true }) {

@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import app.openbill.core.domain.model.AccountType
 import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.domain.model.recordPermission
 import app.openbill.core.domain.service.AgeingBuckets
 import app.openbill.core.model.Money
 import app.openbill.ui.AppContainer
@@ -321,7 +322,8 @@ fun PartyLedgerScreen(
                                 Icon(Icons.Filled.Share, contentDescription = null)
                                 Text(" " + stringResource(if (closing > Money.ZERO) Res.string.led_send_reminder else Res.string.led_share_statement_button))
                             }
-                            if (app.openbill.core.domain.model.Access.can(app.openbill.core.domain.model.Permission.CREATE_VOUCHERS)) OutlinedButton(onClick = { onRecordPayment(if (closing >= Money.ZERO) VoucherType.PAYMENT_IN else VoucherType.PAYMENT_OUT) }) {
+                            val payment = if (closing >= Money.ZERO) VoucherType.PAYMENT_IN else VoucherType.PAYMENT_OUT
+                            if (app.openbill.core.domain.model.Access.can(payment.recordPermission)) OutlinedButton(onClick = { onRecordPayment(payment) }) {
                                 Text(stringResource(if (closing >= Money.ZERO) Res.string.led_receive_payment else Res.string.led_make_payment))
                             }
                         }

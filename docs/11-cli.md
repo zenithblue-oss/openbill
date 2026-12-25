@@ -155,7 +155,7 @@ report role (`--user NAME --pin-stdin` or `OPENBILL_PIN`), or set the app-lock P
 app first. Data without staff users needs no PIN, which is why `--backup export.zip report run
 ...` works on a server export. Roles:
 
-- A cashier gets exit 8 on reports, exports, recurring, users and the activity log.
+- A cashier gets exit 8 on reports, exports, recurring, users, the activity log and `payment out`.
 - Writes are checked by the same repository rules as the app.
 
 `users add` reads the new PIN from `--new-pin-stdin`, `OPENBILL_NEW_PIN`, or a hidden

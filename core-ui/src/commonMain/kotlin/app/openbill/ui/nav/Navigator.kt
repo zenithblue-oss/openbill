@@ -3,6 +3,7 @@ package app.openbill.ui.nav
 import app.openbill.core.domain.model.Access
 import app.openbill.core.domain.model.Permission
 import app.openbill.core.domain.model.VoucherType
+import app.openbill.core.domain.model.recordPermission
 import app.openbill.core.domain.repository.VoucherRepository
 
 import androidx.compose.runtime.mutableStateListOf
@@ -78,7 +79,8 @@ sealed interface Route {
         get() = when (this) {
             // A return or conversion takes its real type from the original document: see [showsHiddenPurchase].
             is InvoiceEditor -> if (returnOf == null && type.isPurchaseSide() && !Access.can(Permission.VIEW_PURCHASES)) Permission.VIEW_PURCHASES else Permission.CREATE_VOUCHERS
-            is MoneyEditor, is Pos -> Permission.CREATE_VOUCHERS
+            is MoneyEditor -> type.recordPermission
+            is Pos -> Permission.CREATE_VOUCHERS
             Purchases -> Permission.VIEW_PURCHASES
             is Documents -> if (type.isPurchaseSide()) Permission.VIEW_PURCHASES else null
             is StockEntry, Recurring -> Permission.MANAGE_MASTERS

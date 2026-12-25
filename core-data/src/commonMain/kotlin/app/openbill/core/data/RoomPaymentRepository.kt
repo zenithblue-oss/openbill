@@ -14,6 +14,7 @@ import app.openbill.core.domain.model.VoucherStatus
 import app.openbill.core.domain.model.VoucherType
 import app.openbill.core.domain.model.isPayment
 import app.openbill.core.domain.model.needsReference
+import app.openbill.core.domain.model.requireRecordRight
 import app.openbill.core.domain.model.usesPaymentAccount
 import app.openbill.core.domain.model.isPaymentAccount
 import app.openbill.core.domain.repository.PaymentRepository
@@ -41,6 +42,7 @@ class RoomPaymentRepository(
         transactions.write("payment.saveDetails") {
             val voucher = loadVoucher(details.voucherId)
                 ?: throw IllegalArgumentException("Unknown voucher: ${details.voucherId}")
+            voucher.type.requireRecordRight()
             require(voucher.firmId == details.firmId) {
                 "Payment details belong to a different firm"
             }

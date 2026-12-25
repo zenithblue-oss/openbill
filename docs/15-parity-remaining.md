@@ -295,7 +295,7 @@ under the right heading, and remove a bullet when it is fixed.
 
 - **Purchases are hidden from cashiers in the app, not in the CLI.** No CLI command checks the permission to view purchases.
 - **A cashier can remove a file from a posted sales invoice,** because attaching and removing use the same right.
-- **A cashier can record a payment out or an expense of any amount to any party.** It is visible in the ledger, but there is no limit. *Decision for the owner: keep or restrict.*
+- **A cashier can still record a transfer between cash and bank accounts,** of any amount. Payments out and expenses are for owners and managers only.
 - **The audit log as CSV has only internal ids and UTC times.** The list in the app shows the document and the local time.
 - **On the Lenovo TB336FU, screenshots stayed black after the app lock was turned off** until the app was left and opened again. Not seen on the OnePlus Pad 2.
 - **The diagnostics text contains full internal file paths** of a failed restore. It contains no names or amounts.

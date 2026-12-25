@@ -76,7 +76,8 @@ The "Get started" card on the dashboard ticks these off as you go; hide it when 
 
 - The owner can add staff in More > Users and roles: manager, cashier and accountant (CA), each
   with their own PIN.
-- Roles limit what each person can do; a cashier bills, an accountant only reads and exports.
+- Roles limit what each person can do; a cashier bills and takes payments in, but
+  cannot record payments out or expenses. An accountant only reads and exports.
 - Forgot a staff PIN? The owner resets it. Keep the owner PIN safe.
 
 ## Import from other software

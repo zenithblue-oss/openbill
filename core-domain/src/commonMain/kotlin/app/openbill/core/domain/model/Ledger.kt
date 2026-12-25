@@ -197,6 +197,19 @@ fun VoucherType.postsLedger(): Boolean = when (this) {
 fun VoucherType.usesPaymentAccount(): Boolean =
     isPayment() || this == VoucherType.EXPENSE || this == VoucherType.CONTRA
 
+/** The right to record this type: paying money out is for owners and managers, a cashier only takes it in. */
+val VoucherType.recordPermission: Permission
+    get() = if (this == VoucherType.PAYMENT_OUT || this == VoucherType.EXPENSE) Permission.MANAGE_MASTERS else Permission.CREATE_VOUCHERS
+
+fun VoucherType.requireRecordRight() {
+    if (!Access.can(recordPermission)) {
+        throw PermissionDeniedException(
+            recordPermission, Access.role,
+            "A ${Access.role.label.lowercase()} cannot record a payment out or an expense. A manager or the owner must record it",
+        )
+    }
+}
+
 /** Ledger vouchers that move a party's receivable or payable. */
 fun VoucherType.requiresParty(): Boolean = postsLedger() && this != VoucherType.EXPENSE && this != VoucherType.CONTRA
 

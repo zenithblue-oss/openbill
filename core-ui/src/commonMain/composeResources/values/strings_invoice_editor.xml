@@ -32,6 +32,7 @@
     <string name="ied_place_of_supply">Place of supply</string>
     <string name="ied_items">Items</string>
     <string name="ied_items_count">Items (%1$d)</string>
+    <string name="ied_no_items_on_return">No items on this return. A charge of the invoice, such as freight, can be returned under Additional charges.</string>
     <string name="ied_no_items_yet">No items yet. Add one from your item list, or type a custom line.</string>
     <string name="ied_add_item">Add item</string>
     <string name="ied_custom_line">Custom line</string>

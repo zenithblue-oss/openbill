@@ -75,9 +75,11 @@ class ReceiptLayout(
 
         // Items: name on its own line(s), then qty x rate and the amount.
         val head = ts(7.4f, FontRole.BOLD, Ink.BLACK)
-        pen.text("Item", left, y + head.ascent, head)
-        pen.text("Amount", right, y + head.ascent, head, Align.RIGHT)
-        y += head.lineHeight
+        if (doc.lines.isNotEmpty()) {
+            pen.text("Item", left, y + head.ascent, head)
+            pen.text("Amount", right, y + head.ascent, head, Align.RIGHT)
+            y += head.lineHeight
+        }
         doc.lines.forEach { line ->
             val name = if (opt.showHsn && line.hsnSac.isNotEmpty()) "${line.description} (${line.hsnSac})" else line.description
             y += pen.paragraph(m.wrap("${line.index}. $name", body, cw, 3), left, y, body)
@@ -91,7 +93,7 @@ class ReceiptLayout(
             // Wrapped, not cut: the rate and discount are amounts.
             y += pen.paragraph(m.wrap(detail, small, cw - aw - 12f * k), left + 8f * k, y, small) + 2f * k
         }
-        dashed()
+        if (doc.lines.isNotEmpty()) dashed()
         doc.totals.forEach { (l, v) -> row(l, v) }
         val big = ts(12f, FontRole.BOLD, Ink.BLACK)
         y += 2f * k

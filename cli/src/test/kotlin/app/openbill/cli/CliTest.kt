@@ -204,6 +204,8 @@ class CliTest {
         ok("--user", "Ravi", "party", "list")
         ok("--user", "ravi", "invoice", "create", "--party", "Acme Stores", "--date", "2026-10-01", "--line", "BOLT:2", "--post")
         assertEquals(8, run("--user", "Ravi", "invoice", "create", "--party", "Acme Stores", "--date", "2026-10-01", "--line", "BOLT:2@1.00").code) // cashier price
+        assertEquals(8, run("--user", "Ravi", "payment", "out", "--party", "Acme Stores", "--amount", "1.00", "--date", "2026-10-02").code)
+        ok("--user", "Ravi", "payment", "in", "--party", "Acme Stores", "--amount", "1.00", "--date", "2026-10-02")
         assertEquals(8, run("--user", "Ravi", "report", "sales-register").code)
         assertEquals(8, run("--user", "Ravi", "audit", "list").code)
         assertEquals(8, run("--user", "Ravi", "export", "parties").code)

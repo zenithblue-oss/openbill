@@ -4,10 +4,13 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.openbill.core.database.OpenBillDatabase
 import app.openbill.core.domain.model.Access
+import app.openbill.core.domain.model.Account
+import app.openbill.core.domain.model.AccountType
 import app.openbill.core.domain.model.AppUser
 import app.openbill.core.domain.model.ExportDetails
 import app.openbill.core.domain.model.ExportType
 import app.openbill.core.domain.model.OpeningBalanceType
+import app.openbill.core.domain.model.PaymentMethod
 import app.openbill.core.domain.model.PermissionDeniedException
 import app.openbill.core.domain.model.Role
 import app.openbill.core.domain.model.VoucherCharge
@@ -18,6 +21,10 @@ import app.openbill.core.domain.report.ReportPeriod
 import app.openbill.core.domain.report.Reports
 import app.openbill.core.domain.report.loadReportData
 import app.openbill.core.domain.repository.Repositories
+import app.openbill.core.domain.usecase.MoneyVoucherInput
+import app.openbill.core.domain.usecase.MoneyVouchers
+import app.openbill.core.domain.usecase.PosCheckout
+import app.openbill.core.domain.usecase.PosTender
 import app.openbill.core.domain.usecase.PostVoucher
 import app.openbill.core.model.Money
 import app.openbill.core.model.Quantity
@@ -230,6 +237,43 @@ class RoomAccessTest {
 
         Access.current = manager
         repos.vouchers.post("m-1", POSTED_AT)
+    }
+
+    @Test
+    fun cashierTakesPaymentsInButRecordsNoPaymentOutOrExpense(): Unit = runBlocking {
+        val manager = AppUser("u-m", "Asha", Role.MANAGER, pinHash = "1:00:00", createdAt = CREATED_AT)
+        repos.users.saveUser(manager)
+        val ledger = repos.ledger as RoomLedgerRepository
+        val cash = ledger.ensureSystemAccounts("firm-1", CREATED_AT).cash
+        val rent = Account("rent", "firm-1", "Rent", AccountType.EXPENSE, createdAt = CREATED_AT, updatedAt = CREATED_AT)
+        ledger.saveAccount(rent)
+        val money = MoneyVouchers(repos.vouchers, repos.payments, repos.ledger)
+        fun input(type: VoucherType, id: String) = MoneyVoucherInput(
+            type = type, id = id, firmId = "firm-1", financialYearId = "fy-1", stateCode = "27", date = LocalDate(2026, 5, 20), amount = Money.of(100),
+            accountId = cash.id, partyId = "party-1".takeIf { type != VoucherType.EXPENSE }, ledgerAccountId = rent.id.takeIf { type == VoucherType.EXPENSE },
+        )
+        val out = listOf(VoucherType.PAYMENT_OUT, VoucherType.EXPENSE)
+        repos.vouchers.saveDraft(testPaymentVoucher("m-draft", type = VoucherType.PAYMENT_OUT))
+
+        Access.current = cashier
+        for (type in out) {
+            val refused = assertFailsWith<PermissionDeniedException>("$type") { money.record(input(type, "c-$type"), POSTED_AT) }
+            assertTrue("A manager or the owner must" in refused.message.orEmpty(), refused.message)
+            assertEquals(null, repos.vouchers.findVoucher("c-$type"))
+        }
+        assertFailsWith<PermissionDeniedException>("a manager's draft") { repos.vouchers.post("m-draft", POSTED_AT) }
+
+        money.record(input(VoucherType.PAYMENT_IN, "c-in"), POSTED_AT)
+        // A counter bill of 238.00, paid with 300.00 in cash.
+        repos.vouchers.saveDraft(service("pos"))
+        val tenders = listOf(PosTender(PaymentMethod.CASH, cash.id, Money.of(30_000)))
+        val settlement = PosCheckout.settle(Money.of(23_800), tenders, creditAllowed = false)
+        PosCheckout.postAndSettle(repos, PostVoucher(repos.vouchers), "pos", "27", tenders, settlement, { "pos-pay" }, POSTED_AT)
+        assertEquals(Money.of(23_900), repos.ledger.observeAccountBalances("firm-1").first()[cash.id])
+
+        Access.current = manager
+        for (type in out) money.record(input(type, "m-$type"), POSTED_AT)
+        assertEquals(Money.of(23_700), repos.ledger.observeAccountBalances("firm-1").first()[cash.id])
     }
 
     @Test

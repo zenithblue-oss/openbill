@@ -36,6 +36,7 @@ import app.openbill.core.domain.model.isPayment
 import app.openbill.core.domain.model.isPaymentAccount
 import app.openbill.core.domain.model.postsLedger
 import app.openbill.core.domain.model.requireLedgerAccount
+import app.openbill.core.domain.model.requireRecordRight
 import app.openbill.core.domain.model.requiresParty
 import app.openbill.core.domain.model.usesPaymentAccount
 import app.openbill.core.domain.repository.VoucherRepository
@@ -139,6 +140,7 @@ class RoomVoucherRepository(
     override suspend fun saveDraft(voucher: Voucher) {
         Access.require(Permission.CREATE_VOUCHERS)
         if (voucher.type == VoucherType.STOCK_ADJUSTMENT || voucher.type == VoucherType.STOCK_TRANSFER) Access.require(Permission.MANAGE_MASTERS)
+        voucher.type.requireRecordRight()
         require(voucher.status == VoucherStatus.DRAFT) { "Only drafts can be saved here" }
         require(voucher.number == null) { "Draft voucher must not have a number" }
         transactions.write("voucher.saveDraft") {
@@ -305,6 +307,7 @@ class RoomVoucherRepository(
         val lines = vouchers.linesFor(voucherId)
         val charges = vouchers.chargesFor(voucherId)
         val voucher = entity.toDomain(lines, charges)
+        voucher.type.requireRecordRight()
         if (lines.any { it.sourceLineId != null }) {
             val order = entity.referenceVoucherId?.let { vouchers.findById(it) }
             require(order?.shortClosedAt == null) { "Order ${order?.number.orEmpty()} was closed; what it still had pending is no longer billed from it".replace("  ", " ") }

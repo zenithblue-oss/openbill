@@ -53,6 +53,7 @@ Roles and lock:
 - On a sales return a cashier can only take back lines and charges of the invoice, at its prices and
   for the same customer. A custom line, another charge or a return without an invoice needs a manager
   or the owner. Freight left after all goods came back can be returned alone, for sales and purchases.
+- Only the owner and managers can record payments out and expenses. Cashiers still take payments in.
 - The app lock keeps open forms, blocks or allows screenshots as soon as you switch it, and stops the
   scanner's camera. More forms ask "Discard changes?". The activity log names each document.
 

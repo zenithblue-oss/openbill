@@ -355,7 +355,8 @@ abstract class BaseLayout(val input: LayoutInput, val paper: Paper, val copyLabe
         pageContentTop = y
         val table = lineTable()
         val rowsBottom = bottom - 14f * k
-        y += table.drawHeader(pen, left, y)
+        // A return of only freight has no items.
+        if (doc.lines.isNotEmpty()) y += table.drawHeader(pen, left, y)
         doc.lines.forEachIndexed { i, line ->
             val b = table.row(line, i)
             if (y + b.height > rowsBottom) {
@@ -366,7 +367,7 @@ abstract class BaseLayout(val input: LayoutInput, val paper: Paper, val copyLabe
             b.draw(pen, left, y)
             y += b.height
         }
-        lineTableEnd(table)?.let { place(it) }
+        if (doc.lines.isNotEmpty()) lineTableEnd(table)?.let { place(it) }
         summaryBlocks().forEach { b ->
             if (b.height > 0f) {
                 y += gap
